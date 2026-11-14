@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;using System.Text;using System.Runtime.InteropServices;
 internal static class Engine {
+ [DllImport("nightclaw-engine.dll",CallingConvention=CallingConvention.Cdecl)] public static extern int pc_direction_get(int p);
+ [DllImport("nightclaw-engine.dll",CallingConvention=CallingConvention.Cdecl)] public static extern void pc_direction_set(int p,int v);
+ [DllImport("nightclaw-engine.dll",CallingConvention=CallingConvention.Cdecl)] public static extern int pc_direction_stat(int p);
+ [DllImport("nightclaw-engine.dll",CallingConvention=CallingConvention.Cdecl)] public static extern int pc_direction_preview(int bar);
  const string D="nightclaw-engine.dll";
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_init();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_scene_count();

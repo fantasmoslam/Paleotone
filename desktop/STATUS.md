@@ -1,28 +1,11 @@
-# PC milestone 0.1.0
+# PC milestone 0.2.0
 
-Completed:
-- Native Windows x64 application, mouse controls, resizable high-contrast interface.
-- Existing NightClaw synth engine, twenty scenes, fourteen beats, cello/pad voices and calls.
-- Windows shared-mode WASAPI output selection and safe startup/rest/silence.
-- Selected-track mixer, voice and ADSR editing; percussion decay remains available.
-- Versioned project snapshots with validation, scene state, envelopes, master and motif bank.
-- First PC-only 32-bar Lead planner, four phrase roles, scale/chord adaptation, eight remembered themes, seeded variation and room for manual playing.
-- Native Windows executable tests and actual form rendering.
+The optional desktop conductor coordinates admissions to the original Lead and two sequences over 32 bars. It preserves original motif generation, call/answer continuations, note lengths, harmony, envelopes and manual mix values. The earlier experimental Lead planner remains only for old-project compatibility and internal regression tests.
 
-Local evidence:
-- All twenty scenes generated finite, bounded, audible output in the compiled Windows DLL.
-- Deterministic lookahead, diatonic score, final tonic cadence and full-form rollover passed.
-- Save/load restored envelope, seed and planner settings; damaged snapshots were rejected without changing the current project.
-- Default-output WASAPI initialized, streamed muted audio and stopped successfully (HRESULT 0).
-- The documented PowerShell build ran successfully.
-- Runtime native DLL dependencies: KERNEL32, msvcrt and ole32.
-- Existing FM-1/browser binaries were not updated by this PC work.
+Validation: original-generator PCM is byte-identical to 0.1.0 for three independently initialized 70-second scenes (2, 6, 14). Directed output differs and remains finite/bounded. Version-1 project migration, version-2 round trips, malformed settings, manual held notes and panic pass. The native self-test covers twenty scenes with and without direction plus muted Windows WASAPI lifecycle. Actual Instrument and Composer forms are rendered for inspection. Non-desktop engine compilation is also checked.
 
-Next musical work:
-1. Listen to the first planner and tune phrase pacing against NightClaw's drum-led aesthetic.
-2. Introduce coordinated bass/cello responses and deliberate harmonic/structural planning.
-3. Expand expressive voices, percussion and effects, then recording/export.
-4. MIDI controller integration after PC musical expansion.
-5. Remote tablet controls.
+This is a direction schedule, not a complete adaptive ensemble composer. It does not detect whether another part is sounding or infer instrument-specific phrasing. Original scene arrangement and Lead In can defer music beyond the displayed foreground window. Musical listening assessment remains with the user.
 
-Limits: automated output checks are not a human listening assessment or a long-session/device-hotplug qualification. One Lead planner is implemented; a multi-instrument musical director is not yet implemented. This is a development build with versioned project files.
+Sound-library expansion is paused at 232 synth definitions. Those offline definitions and recovered dinosaur work remain in desktop/sound-library and are not yet integrated into the executable.
+
+Next: responsive coordination based on actual part activity, instrument-aware phrase decisions, then integration of existing expanded voices. Recording/export, MIDI controller support and tablet control remain subsequent work.

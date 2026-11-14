@@ -1,40 +1,36 @@
-# NightClaw PC 0.1.0 — Windows development build
+# NightClaw PC 0.2.0 - Conductor development build
 
-Extract the ZIP into a folder, then open **NightClaw.exe**. Keep the DLL and configuration file beside it. Windows x64 and .NET Framework 4.8 are required. No browser, FM-1, MIDI device or network connection is needed.
+Extract the ZIP and open **NightClaw.exe**. Keep its DLL and configuration beside it. Requires Windows x64 and .NET Framework 4.8; no browser or music hardware is needed. Choose a scene and press Play. The app starts stopped.
 
-The application opens stopped. Choose a scene and press Play. Rest stops the generative transport while tails fade; Silence stops notes and effects. In Scene & effects choose the Windows output device and adjust Master.
+## Conductor
 
-## Instrument
+Open Composer and enable **Conductor**. The original NightClaw generator keeps writing the music. A 32-bar direction schedule gives Lead, Sequence and Sequence 2 foreground windows, ensemble windows and a closing breathing window. The display shows permissions to enter, not a score or a promise that every part will play. Existing Lead In, phrase density and scene arrangement still apply.
 
-Select a track on the left; choose its instrument/beat and use the large sliders. Attack, Decay, Sustain and Release accept **Voice** at their far-left position, meaning the instrument's original setting. Skin retains its percussion decay model rather than a held-note envelope. The bottom eight numbered pads play Lead: press and hold. The eight creature buttons trigger calls.
+- **Part separation:** reduces supporting sequence entries and starts of new Lead pairs outside their foreground windows. At 100%, only the foreground part receives new entries; ensemble windows admit all three parts.
+- **Closing space:** reduces new entries in the final four bars. Existing notes and Lead answers can carry through this window.
+- **Seed:** controls the sequence exchanges and development foreground choices. It does not reseed the original melody generator. Inner windows can change on each 32-bar passage.
+- **Original generator:** disables direction and any saved legacy Lead planner.
 
-All twenty scenes, fourteen beats, original voices and the appended cello/bass-pad instruments come from the existing NightClaw engine. This build retains the approved scenes and serial desktop synthesis. It does not update or alter FM-1 firmware.
+Conductor admission uses the engine's musical clock. It never changes pitches, envelopes, saved mix levels or held-note lengths. Lead call/answer and sentence continuations finish before yielding. Changes affect subsequent admissions immediately; they do not restart the musical clock. The conductor does not yet listen to activity in other tracks or choose roles based on instrument type.
 
-## First PC composition expansion
+## Instrument and scene controls
 
-Open Composer and enable **Expanded composer**. The app plans 32 bars ahead as four eight-bar phrases: Call, Answer, Develop and Resolve. The plot shows the actual planned notes. The last phrase closes on the scene tonic. Notes follow the current chord within the scene scale; mouse-played Lead takes priority. Enabling during playback waits for a bar boundary.
+Select a track on the left, choose its instrument or beat, and edit the large sliders. ADSR set to **Voice** uses the voice's original envelope. Skin drums retain their percussion decay model. Hold the lower numbered pads to play Lead manually; click the creature buttons to trigger calls. Manual Lead retains the original engine's priority and motif capture behavior.
 
-- **Variation:** how extensively the development phrase transforms the motif, including modest syncopation above 50.
-- **Space:** how often optional notes are omitted. Higher leaves more room.
-- **Theme reuse:** chance of drawing from the remembered bank (up to eight motifs) for the next plan.
-- **Lead register:** shifts planned notes by up to two octaves.
-- **Seed:** reproducible starting material. Changing it clears the theme bank.
-- **Develop next plan:** prepares and starts a new passage immediately.
-
-Variation, Space and Theme reuse affect newly prepared plans; register changes affect subsequent notes. Disable Expanded composer to return to the existing NightClaw generator. The original Lead In/Bridge/Arc/Memory settings remain in Scene & effects; Lead In and Memory govern the original generator, not the PC planner.
-
-This is the first PC planner, with one automatic Lead. Separate responsive instrumental composers, advanced harmony/phrase evaluation, recording/export and richer samples are subsequent work. MIDI and remote control remain deferred as requested.
+Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, effects, audio output selection and Master. Rest stops transport and permits tails; Silence stops notes and effects.
 
 ## Projects
 
-Save or Save as writes a **.nightclaw** file containing all twenty scenes, beat/voice/mix/effects/ADSR settings, master level, seed, planner settings and theme bank. Writes use a temporary file and atomic replacement. Open validates the snapshot before applying it and opens stopped.
+Save writes all scene settings, envelopes, master, conductor settings and legacy planner state to a version-2 **.nightclaw** snapshot. Version-1 projects open with their original settings, stopped. If an old project enabled the experimental Lead planner, it remains active and is identified in the status line. Click Original generator or enable Conductor to leave it. The legacy planner has no new editing interface.
 
-The saved format is versioned for this development build. Projects preserve musical state and planned material, not a sample-exact playback cursor. Scene edits persist in memory while switching scenes; save before closing. Generated themes evolve while playing, so save again to retain the latest bank.
+Version-2 projects require this build or newer. Snapshots preserve settings and motif material, not an exact playback cursor. Conductor seed alone does not reproduce an entire musical performance.
 
-## Build
+## Build and checks
 
-Native engine: WSL with gcc-mingw-w64-x86-64-posix, then run sh desktop/build-engine.sh. Windows interface: run desktop/build.ps1 from PowerShell. The compiler ships with the Windows .NET Framework. Only Windows system DLLs are runtime dependencies.
+Run desktop/build.ps1 -Gcc C:/path/to/gcc.exe with native MinGW-w64 GCC. Without -Gcc, the existing WSL cross-compiler route is used. The interface compiler ships with Windows .NET Framework. Both routes produce build/nightclaw-pc/NightClaw.exe.
 
-Run NightClaw.exe --self-test OUTPUT_DIRECTORY for native scene/audio, planner, project and muted WASAPI lifecycle checks. NightClaw.exe --smoke OUTPUT.png renders actual instrument and composer forms for layout inspection.
+NightClaw.exe --self-test OUTPUT_DIRECTORY checks all twenty scenes both with and without direction, legacy planner, envelopes, project validation, conductor persistence and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
 
-GPL-3.0 source and original synthesis credits remain in the repository. Taiko recordings carry separate CC BY-SA 4.0 attribution included in the ZIP.
+desktop/test_conductor.c checks direction permissions and seeds. The Python integration check takes baseline DLL, new DLL, a real version-1 project and output folder; it compares original audio, directed output and project migration. It uses Python standard-library modules only. Automated checks establish behavior and compatibility, not a human listening assessment.
+
+GPL-3.0 source and original synthesis credits remain in the repository. Included taiko assets have separate CC BY-SA 4.0 attribution in TAIKO-ATTRIBUTION.md.

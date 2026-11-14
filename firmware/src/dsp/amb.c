@@ -1970,6 +1970,25 @@ static int seq_note(const seq_t *q, int l, int s)   /* step s's note, transposed
     return n < 24 ? 24 : n > 108 ? 108 : n;
 }
 
+#ifdef EN_DESKTOP
+#include "../../../desktop/conductor.h"
+static pc_direction desktop_direction={0,70,85,7391};
+static unsigned desktop_counts[6];
+void en_desktop_direction(int enabled,int strength,int space,int seed){
+ desktop_direction=(pc_direction){enabled,strength,space,seed};
+}
+int en_desktop_direction_stat(int field){
+ if(field==0)return direction_role(&desktop_direction,sixteenth/16u);
+ if(field==1)return (int)(sixteenth/16u);
+ return field>=2&&field<8?(int)desktop_counts[field-2]:-1;
+}
+void en_desktop_direction_reset(void){memset(desktop_counts,0,sizeof desktop_counts);}
+static int desktop_admit(int part){
+ int yes=direction_admit(&desktop_direction,part,sixteenth);
+ if(yes)desktop_counts[part]++;else desktop_counts[part+3]++;
+ return yes;
+}
+#endif
 static void seq_tick(void)                       /* a sixteenth: the sequences' steps, the repeats */
 {
     static const uint8_t DT[6] = {2, 3, 4, 6, 8, 16};   /* the repeats' times (the echo's), in sixteenths */
@@ -1990,9 +2009,14 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             }
     for (l = 0; l < 2; l++) {
         int played = -1, vel = 0, n, v;
+#ifdef EN_DESKTOP
+        const int admitted=desktop_admit(l+1);
+#else
+        const int admitted=1;
+#endif
         if(l==1 && heavy_profile() && !par[P_SMODE]) {
             const unsigned phase=(sixteenth>>4)&15u;
-            if(!(sixteenth&15u) && !en_frozen && (phase==0||phase==4||phase==8||phase==10||phase==12||phase==14) && sq_audible(1) && (par[P_SCH1]>=100 || irand(100)<par[P_SCH1])) {
+            if(!(sixteenth&15u) && !en_frozen && (phase==0||phase==4||phase==8||phase==10||phase==12||phase==14) && admitted && sq_audible(1) && (par[P_SCH1]>=100 || irand(100)<par[P_SCH1])) {
                 const unsigned section=phase<8?4u:2u,requested=(unsigned)(par[P_SEQ2LEN]+3)/4u,bars=requested<section?requested:section;
                 const int note=48+par[P_ROOT]+12*par[P_SEQ2OCT]+heavy_offset();
                 if(pt_is(PT_SEQ2)){pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
@@ -2012,7 +2036,7 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
                 q.len = q.base_len = (uint8_t)par[l ? P_SEQ2LEN : P_SEQLEN];
             }
             st = sq_pos[l] < q.len ? sq_pos[l] : 0;
-            if ((q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
+            if (admitted && (q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
                 (sq_written[l] || pat || sq_prio[l][st] < 25 + 3 * pe(P_DENSITY) / 4) && (ch >= 100 || irand(100) < ch)) {
                 played = seq_note(&q, l, st) + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);   /* (the grid's Octave) */
                 vel = q.acc >> st & 1u ? 120 : 120 - 86 * par[P_SACCENT] / 100;   /* the root accented (Accent 50: 77,
@@ -2026,7 +2050,7 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             sq_wrap[l] = (uint8_t)(sq_pos[l] <= st);
             en_loop_pos[l] = (uint8_t)st;
         }
-        if (!l) {                                /* the repeats: A always, B only into a rest */
+        if (!l && admitted) {                    /* the repeats: A always, B only into a rest */
             if (pe(P_TAPA) && (n = seq_tap(&sq_hist[0], DT[par[P_TAPAT] % 6], &v)) >= 0)
                 pluck_voice(0, n, v * pe(P_TAPA) / 100, 1);   /* (pe: PERFORM's Energy moves them too) */
             if (pe(P_TAPB) && (!on_grid || played < 0) && (n = seq_tap(&sq_hist[0], DT[par[P_TAPBT] % 6], &v)) >= 0)
@@ -3395,6 +3419,9 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
         if (ld_rest)
             ld_rest--;
         else if (ar_sec != EN_SEC_EMERGE && ar_bar >= par[P_LDIN] && (ld_blen || ld_prep >= 4 || ld_next >= 0) &&
+#ifdef EN_DESKTOP
+                 desktop_admit(0) &&
+#endif
                  (ld_due || ld_cb || seq_rand(&ld_rng) % 100u < (uint32_t)(20 + 6 * pe(P_LDENS) / 10) /
                                                                    (ar_sec == EN_SEC_FLOW ? 3u : 1u)))
             lead_plan(), planned = 1;            /* (the block's next pair, or the theme due, at once; a block not

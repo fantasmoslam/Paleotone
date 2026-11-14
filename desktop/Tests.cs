@@ -19,6 +19,13 @@ static class Tests {
   File.WriteAllBytes(Path.Combine(dir,"test-project.nightclaw"),data);
   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0,"load project");Check(Engine.pc_envelope_get(2,0)==100,"ADSR persisted");Check(Engine.pc_planner_get(5)==12345,"seed persisted");Check(Engine.pc_planner_get(0)==1,"planner mode persisted");
   byte[] bad=(byte[])data.Clone();bad[bad.Length-4]^=1;Check(Engine.pc_load(bad,bad.Length)!=0,"corrupt file rejected");Check(Engine.pc_envelope_get(2,0)==100,"failed load leaves current project intact");
+  Engine.pc_direction_set(0,1);Check(Engine.pc_planner_get(0)==0,"conductor restores original Lead generator");
+  Engine.pc_direction_set(1,93);Engine.pc_direction_set(2,77);Engine.pc_direction_set(3,123456);
+  data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save conductor");
+  Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0,"load conductor");
+  Check(Engine.pc_direction_get(0)==1&&Engine.pc_direction_get(1)==93&&Engine.pc_direction_get(2)==77&&Engine.pc_direction_get(3)==123456,"direction persisted");
+  for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);Engine.pc_play(0);}
+  log.AppendLine("PASS: conductor persisted; all twenty directed scenes finite, bounded and audible.");
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}
