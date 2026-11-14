@@ -11,6 +11,8 @@ static class Tests {
   Check(Engine.pc_plan_count()>30,"nonempty developed plan");int prior=-1;
   for(int i=0;i<Engine.pc_plan_count();i++){int tick=Engine.pc_plan_event(i,0);Check(tick>prior&&tick<512,"ordered plan");prior=tick;Check(Engine.pc_plan_event(i,2)>=0&&Engine.pc_plan_event(i,2)<=6,"diatonic notes");}
   int last=Engine.pc_plan_count()-1;Check(Engine.pc_plan_event(last,0)==500&&Engine.pc_plan_event(last,2)==0,"tonic resolution");
+  Engine.pc_planner_set(0,0);Engine.pc_play(1);for(int g=0;g<4000&&Engine.pc_sixteenth()%16!=5;g++)Render(128);Check(Engine.pc_sixteenth()%16==5,"reached mid-bar");
+  Engine.pc_planner_set(0,1);for(int g=0;g<4000&&Engine.pc_tick()==0;g++)Render(128);int entry=Engine.pc_sixteenth()%16;Check(Engine.pc_tick()>0&&entry<=1,"planner enabled mid-bar waits for the next bar line (entered at sixteenth "+entry+")");
   Engine.pc_play(1);Check(Render(44100*15)>.001,"expanded composer audible");
   Engine.pc_set(Engine.pc_global_id(0),160);int cycle=Engine.pc_cycle();Render(44100*52);Check(Engine.pc_cycle()>cycle,"full 32-bar form completes and develops another plan");
   Engine.pc_note(60,1);Render(4410);Engine.pc_note(60,0);Engine.pc_play(0);Render(4410);

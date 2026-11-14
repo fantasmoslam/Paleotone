@@ -97,7 +97,7 @@ API void pc_call(int n){pc_lock();en_call(n);pc_unlock();}
 API void pc_panic(void){pc_lock();tools_release();release_note();manual_note=-1;playing=0;en_play(0);en_panic();pc_unlock();}
 API int pc_planner_get(int p){switch(p){case 0:return planner.enabled;case 1:return planner.variation;case 2:return planner.space;case 3:return planner.memory;case 4:return planner.register_oct;case 5:return planner.seed;}return 0;}
 API void pc_planner_set(int p,int v){
- pc_lock();if(p==0){planner.enabled=!!v;if(planner.enabled){direction.enabled=0;apply_direction();}en_lead_auto(!planner.enabled);reset_clock();if(planner.enabled&&playing)wait_bar=(int)en_bars+1;}
+ pc_lock();if(p==0){planner.enabled=!!v;if(planner.enabled){direction.enabled=0;apply_direction();}en_lead_auto(!planner.enabled);reset_clock();if(planner.enabled&&playing)wait_bar=(int)(en_bars/16u+1u)*16;}
  else if(p>=1&&p<=3){v=v<0?0:v>100?100:v;if(p==1)planner.variation=v;if(p==2)planner.space=v;if(p==3)planner.memory=v;}
  else if(p==4)planner.register_oct=v<-2?-2:v>2?2:v;
  else if(p==5){planner.seed=v;planner.rng=(uint32_t)v? (uint32_t)v:1;planner.theme_count=planner.theme_next=0;pc_plan(&planner);reset_clock();}
@@ -107,6 +107,8 @@ API void pc_replan(void){pc_lock();pc_plan(&planner);reset_clock();pc_unlock();}
 API int pc_plan_count(void){return planner.count;}
 API int pc_plan_event(int i,int field){if(i<0||i>=planner.count)return -1;pc_event *e=&planner.events[i];return field==0?e->tick:field==1?e->duration:field==2?e->degree:e->section;}
 API int pc_tick(void){return tick_index;}
+/* en_bars counts sixteenths, not bars (amb.h); a bar is 16 of them. */
+API int pc_sixteenth(void){return (int)en_bars;}
 API int pc_cycle(void){return (int)planner.cycles;}
 API float pc_peak(void){return peak;}
 static void planner_tick(void){
