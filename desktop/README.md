@@ -1,4 +1,4 @@
-# NightClaw PC 0.2.0 - Conductor development build
+# NightClaw PC 0.2.1 - Conductor development build
 
 Extract the ZIP and open **NightClaw.exe**. Keep its DLL and configuration beside it. Requires Windows x64 and .NET Framework 4.8; no browser or music hardware is needed. Choose a scene and press Play. The app starts stopped.
 

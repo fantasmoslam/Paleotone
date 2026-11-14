@@ -1,4 +1,4 @@
-# PC milestone 0.2.0
+# PC milestone 0.2.1
 
 The optional desktop conductor coordinates admissions to the original Lead and two sequences over 32 bars. It preserves original motif generation, call/answer continuations, note lengths, harmony, envelopes and manual mix values. The earlier experimental Lead planner remains only for old-project compatibility and internal regression tests.
 
@@ -9,3 +9,5 @@ This is a direction schedule, not a complete adaptive ensemble composer. It does
 Sound-library expansion is paused at 232 synth definitions. Those offline definitions and recovered dinosaur work remain in desktop/sound-library and are not yet integrated into the executable.
 
 Next: responsive coordination based on actual part activity, instrument-aware phrase decisions, then integration of existing expanded voices. Recording/export, MIDI controller support and tablet control remain subsequent work.
+
+0.2.1 fixes playback flicker: buffered conductor drawing, labels and layout containers; conductor repaints only on bar changes while visible; status refresh reduced to twice per second. Audio DLL and project format are unchanged.

@@ -6,18 +6,29 @@ class NightClaw : Form {
  readonly string[] tracks={"Drone","Sequence","Lead","Sequence 2","Atmosphere","Skin drums","Creature calls"};
  ComboBox scene,voice,device;Label state,trackName,voiceLabel;Button play;TableLayoutPanel mixer,editor,compose;
  Panel planView;TabControl tabs;SliderRow masterSlider;NumericUpDown seed;CheckBox expanded;Timer timer;
- bool refreshing,dirty,audio;int selected=2,seenCycle;string path="";
+ bool refreshing,dirty,audio;int selected=2,seenCycle,lastPaintedBar=-1,uiTicks;string path="";
  readonly List<SliderRow> soundRows=new List<SliderRow>(),globalRows=new List<SliderRow>(),composerRows=new List<SliderRow>();
  readonly List<TrackBar> levels=new List<TrackBar>();
  readonly List<Button> trackButtons=new List<Button>();
+ // Buffer the surfaces we paint and the containers whose children update.
+ // Avoid whole-window compositing: it adds latency to native sliders.
+ sealed class BufferedPanel : Panel {
+  public BufferedPanel(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);}
+ }
+ sealed class BufferedTable : TableLayoutPanel {
+  public BufferedTable(){DoubleBuffered=true;}
+ }
+ sealed class BufferedLabel : Label {
+  public BufferedLabel(){SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);}
+ }
  sealed class SliderRow {
   public TrackBar Bar;public Label Value,Name;public Func<int,string> Format;
   public void Set(int lo,int hi,int v){Bar.Minimum=lo;Bar.Maximum=hi;Bar.Value=Math.Max(lo,Math.Min(hi,v));Value.Text=Format(Bar.Value);}
  }
- static Label TextLabel(string text,int size,Color color){return new Label{Text=text,AutoSize=false,Font=new Font("Segoe UI",size),ForeColor=color,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};}
+ static Label TextLabel(string text,int size,Color color){return new BufferedLabel{Text=text,AutoSize=false,Font=new Font("Segoe UI",size),ForeColor=color,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};}
  static Button Btn(string text){return new Button{Text=text,AutoSize=true,MinimumSize=new Size(95,44),BackColor=PanelColor,ForeColor=Bone,FlatStyle=FlatStyle.Flat,Margin=new Padding(5),Font=new Font("Segoe UI",12)};}
  static ComboBox Combo(){return new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,BackColor=PanelColor,ForeColor=Bone,Font=new Font("Segoe UI",13),Dock=DockStyle.Fill,Margin=new Padding(5)};}
- static TableLayoutPanel Table(int cols){var t=new TableLayoutPanel{ColumnCount=cols,Dock=DockStyle.Fill,BackColor=Dark,Padding=new Padding(8)};return t;}
+ static TableLayoutPanel Table(int cols){var t=new BufferedTable{ColumnCount=cols,Dock=DockStyle.Fill,BackColor=Dark,Padding=new Padding(8)};return t;}
  void Changed(){if(!refreshing){dirty=true;Text="NightClaw PC — "+(path==""?"Untitled":Path.GetFileName(path))+" *";}}
  SliderRow AddSlider(TableLayoutPanel table,int row,string name,int lo,int hi,int v,Color color,Action<int> change,Func<int,string> format){
   var label=TextLabel(name,13,Bone);var bar=new TrackBar{Minimum=lo,Maximum=hi,Value=Math.Max(lo,Math.Min(hi,v)),TickStyle=TickStyle.None,SmallChange=1,LargeChange=1,Dock=DockStyle.Fill,AutoSize=false,Height=42,BackColor=Dark,Margin=new Padding(5,10,5,0),AccessibleName=name};
@@ -27,6 +38,7 @@ class NightClaw : Form {
  }
  TableLayoutPanel Sliders(){var t=Table(3);t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,145));t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));t.AutoScroll=true;return t;}
  public NightClaw(){
+  DoubleBuffered=true;
   Engine.pc_init();Text="NightClaw PC — Untitled";Font=new Font("Segoe UI",12);ForeColor=Bone;BackColor=Dark;
   AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(1280,900);MinimumSize=new Size(1080,760);StartPosition=FormStartPosition.CenterScreen;
   var root=Table(1);root.RowCount=5;root.RowStyles.Add(new RowStyle(SizeType.Absolute,58));root.RowStyles.Add(new RowStyle(SizeType.Absolute,66));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,112));root.RowStyles.Add(new RowStyle(SizeType.Absolute,40));Controls.Add(root);
@@ -54,7 +66,7 @@ class NightClaw : Form {
   voice.SelectedIndexChanged+=(s,e)=>{if(!refreshing&&voice.SelectedIndex>=0){if(selected==5)Engine.pc_beat_set(voice.SelectedIndex);else Engine.pc_set(Engine.pc_voice_param(selected),voice.SelectedIndex);Changed();}};
   var compRoot=Table(1);compRoot.RowStyles.Add(new RowStyle(SizeType.Absolute,64));compRoot.RowStyles.Add(new RowStyle(SizeType.Absolute,90));compRoot.RowStyles.Add(new RowStyle(SizeType.Absolute,60));compRoot.RowStyles.Add(new RowStyle(SizeType.Percent,100));compRoot.RowStyles.Add(new RowStyle(SizeType.Absolute,55));composer.Controls.Add(compRoot);
   expanded=new CheckBox{Text="Conductor - share the foreground across 32 bars",Font=new Font("Segoe UI",17),ForeColor=Yellow,Dock=DockStyle.Fill,Checked=false,AutoSize=false};expanded.CheckedChanged+=(s,e)=>{if(!refreshing){Engine.pc_planner_set(0,0);Engine.pc_direction_set(0,expanded.Checked?1:0);Changed();planView.Invalidate();}};compRoot.Controls.Add(expanded,0,0);
-  planView=new Panel{Dock=DockStyle.Fill,BackColor=PanelColor};planView.Paint+=PaintPlan;compRoot.Controls.Add(planView,0,1);
+  planView=new BufferedPanel{Dock=DockStyle.Fill,BackColor=PanelColor};planView.Paint+=PaintPlan;compRoot.Controls.Add(planView,0,1);
   var seedRow=Table(4);seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,180));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,190));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
   seedRow.Controls.Add(TextLabel("Seed",13,Bone),0,0);seed=new NumericUpDown{Minimum=1,Maximum=int.MaxValue,Value=7391,Font=new Font("Segoe UI",15),BackColor=PanelColor,ForeColor=Bone,Dock=DockStyle.Fill};seed.ValueChanged+=(s,e)=>{if(!refreshing){Engine.pc_direction_set(3,(int)seed.Value);planView.Invalidate();Changed();}};seedRow.Controls.Add(seed,1,0);
   var fresh=Btn("Original generator");fresh.Click+=(s,e)=>{Engine.pc_planner_set(0,0);Engine.pc_direction_set(0,0);expanded.Checked=false;planView.Invalidate();Changed();};seedRow.Controls.Add(fresh,2,0);compRoot.Controls.Add(seedRow,0,2);
@@ -76,14 +88,17 @@ class NightClaw : Form {
   pads.Controls.Add(padRow,0,1);root.Controls.Add(pads,0,3);
   state=TextLabel("Stopped — choose a scene, then Play.",12,Bone);root.Controls.Add(state,0,4);
   scene.SelectedIndexChanged+=(s,e)=>{if(!refreshing&&scene.SelectedIndex>=0){Engine.pc_scene(scene.SelectedIndex);RefreshAll();Changed();}};
-  timer=new Timer{Interval=100};timer.Tick+=(s,e)=>{UpdateStatus();if(expanded.Checked)planView.Invalidate();};timer.Start();
+  timer=new Timer{Interval=100};timer.Tick+=(s,e)=>{
+   if(++uiTicks%5==0)UpdateStatus();
+   if(expanded.Checked&&planView.Visible){int bar=Engine.pc_direction_stat(1);if(bar!=lastPaintedBar){lastPaintedBar=bar;planView.Invalidate();}}
+  };timer.Start();
   Deactivate+=(s,e)=>{Engine.pc_note(-1,0);};FormClosing+=OnClosing;RefreshAll();
  }
  void ReloadDevices(){device.Items.Clear();device.Items.Add("Windows default output");for(int i=0;i<Engine.pc_audio_devices();i++){var n=new StringBuilder(512);Engine.pc_audio_name(i,n,512);device.Items.Add(n.ToString());}device.SelectedIndex=0;device.SelectedIndexChanged+=(s,e)=>{if(audio)StopAudio();};}
  bool StartAudio(){if(audio)return true;int hr=Engine.pc_audio_start(device.SelectedIndex-1);if(hr!=0){Engine.pc_audio_stop();MessageBox.Show(this,"Could not open this audio output (0x"+hr.ToString("X8")+"). Choose another output and try again.","Audio output");return false;}audio=true;return true;}
  void StopAudio(){Engine.pc_play(0);Engine.pc_panic();Engine.pc_audio_stop();audio=false;UpdateStatus();}
  void TogglePlay(){if(Engine.pc_playing()!=0)Engine.pc_play(0);else if(StartAudio())Engine.pc_play(1);UpdateStatus();}
- void UpdateStatus(){play.Text=Engine.pc_playing()!=0?"Rest":"Play";string[] roles={"Lead","Sequence","Sequence 2","Ensemble","Breathing room"};int bar=Engine.pc_direction_stat(1);state.Text=(Engine.pc_playing()!=0?"Playing":"Stopped")+"  |  "+Engine.SceneName(Engine.pc_scene_current())+(expanded.Checked?"  |  "+roles[Engine.pc_direction_stat(0)]+" / bar "+(bar%32+1)+" of 32":Engine.pc_planner_get(0)!=0?"  |  Saved legacy Lead planner":"  |  Original generator")+"  |  audio render "+Engine.pc_audio_load().ToString("0.0")+"%";if(audio&&Engine.pc_audio_error()!=0){StopAudio();state.Text="Audio output disconnected. Select an output and press Play.";}}
+ void UpdateStatus(){string playText=Engine.pc_playing()!=0?"Rest":"Play";if(play.Text!=playText)play.Text=playText;string[] roles={"Lead","Sequence","Sequence 2","Ensemble","Breathing room"};int bar=Engine.pc_direction_stat(1);state.Text=(Engine.pc_playing()!=0?"Playing":"Stopped")+"  |  "+Engine.SceneName(Engine.pc_scene_current())+(expanded.Checked?"  |  "+roles[Engine.pc_direction_stat(0)]+" / bar "+(bar%32+1)+" of 32":Engine.pc_planner_get(0)!=0?"  |  Saved legacy Lead planner":"  |  Original generator")+"  |  audio render "+Engine.pc_audio_load().ToString("0.0")+"%";if(audio&&Engine.pc_audio_error()!=0){StopAudio();state.Text="Audio output disconnected. Select an output and press Play.";}}
  void SetSound(int c,int v){if(c<4){Engine.pc_set(Engine.pc_track_param(selected,c),v);if(c==0){refreshing=true;levels[selected].Value=v;refreshing=false;}}else if(selected==5&&c==5)Engine.pc_set(Engine.pc_percussion_decay_id(),v);else Engine.pc_envelope_set(selected,c-4,v);}
  string SoundText(int c,int v){if(c<4)return Engine.ValueText(Engine.pc_track_param(selected,c),v);if(selected==5)return c==5?Engine.ValueText(Engine.pc_percussion_decay_id(),v):"—";if(v<0)return "Voice";if(c==6)return (v*100/127)+"%";return EnvelopeTime(v)+" ms";}
  static int EnvelopeTime(int v){return (int)(Engine.pc_envelope_ms10(v)/10);}
