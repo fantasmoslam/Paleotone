@@ -89,6 +89,12 @@ $taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,0)
 $taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,21,127)) | Out-Null
 if([int]$taskEngine.GetMethod('pc_macro_get').Invoke($null,@(0)) -ne 50){throw 'MIDI macro learn not applied'}
 if($taskFormType.GetField('dirty',$taskFlags).GetValue($taskForm)){throw 'Temporary MIDI macro dirtied the project'}
+$taskTargetBox=$taskFormType.GetField('midiTarget',$taskFlags).GetValue($taskForm)
+if($taskTargetBox.SelectedIndex -ne 1){throw 'MIDI Learn did not advance to the next target'}
+$taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,$taskTargetBox.SelectedIndex)
+$taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,30,64)) | Out-Null
+$taskBindings=$taskFormType.GetField('midiBindings',$taskFlags).GetValue($taskForm)
+if($taskBindings.Find(0,21) -ne 0 -or $taskBindings.Find(0,30) -ne 1){throw 'Second learned knob overwrote the first target'}
 $taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,6)
 $taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,22,64)) | Out-Null
 $taskLeadParam=[int]$taskEngine.GetMethod('pc_track_param').Invoke($null,@(2,0))

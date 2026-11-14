@@ -51,7 +51,10 @@ partial class NightClaw {
  void ResetMidiNotes(){if(midiRouter!=null)midiRouter.Reset();midiOwnsLead=false;if(midiInput!=null)midiInput.Clear();}
  void MidiDeactivate(){midiAppActive=false;if(midiBackground==null||!midiBackground.Checked){ResetMidiNotes();Engine.pc_note(-1,0);}else if(!midiOwnsLead)Engine.pc_note(-1,0);}
  void MidiControl(int channel,int cc,int value){
-  if(midiLearnTarget>=0&&MidiBindings.AllowedCC(cc)){midiBindings.Assign(midiLearnTarget,channel,cc);midiLearnStatus.Text=MidiTargets[midiLearnTarget]+" learned channel "+(channel+1)+", CC "+cc+".";CancelMidiLearn();UpdateMidiMap();}
+  if(midiLearnTarget>=0&&MidiBindings.AllowedCC(cc)){int learned=midiLearnTarget;midiBindings.Assign(learned,channel,cc);CancelMidiLearn();UpdateMidiMap();
+   // Move the target list on to the next unassigned target, so learning knob after knob doesn't keep overwriting the first one.
+   int next=NextMidiTarget(learned);string done=MidiTargets[learned]+" learned channel "+(channel+1)+", CC "+cc+".";
+   if(next>=0){midiTarget.SelectedIndex=next;midiLearnStatus.Text=done+" Next: "+MidiTargets[next]+". Press Learn next knob.";}else midiLearnStatus.Text=done+" Every target is assigned.";}
   int target=midiBindings.Find(channel,cc);if(target<0)return;int scaled=MidiBindings.Scaled(target,value);midiValues[target]=value;
   int tempo=Engine.pc_global_id(0);
   if(target==15)scaled=Engine.pc_min(tempo)+(value*(Engine.pc_max(tempo)-Engine.pc_min(tempo))+63)/127;
@@ -71,6 +74,7 @@ partial class NightClaw {
   else globalRows[0].Set(Engine.pc_min(tempo),Engine.pc_max(tempo),scaled);
   refreshing=prior;
  }
+ int NextMidiTarget(int from){for(int i=1;i<=MidiTargets.Length;i++){int t=(from+i)%MidiTargets.Length;if(midiBindings.ForTarget(t)==null)return t;}return -1;}
  void CancelMidiLearn(){midiLearnTarget=-1;if(midiLearn!=null)midiLearn.Text="Learn next knob";}
  void UpdateMidiMap(){midiGrid.Rows.Clear();for(int i=0;i<MidiTargets.Length;i++){var b=midiBindings.ForTarget(i);midiGrid.Rows.Add(MidiTargets[i],b==null?"-":(b.Channel+1).ToString(),b==null?"-":b.CC.ToString(),b==null?"-":midiValues[i].ToString());}}
  void UpdateMidiValues(){if(midiGrid.Visible){for(int i=0;i<MidiTargets.Length;i++)if(midiBindings.ForTarget(i)!=null){string value=midiValues[i].ToString();if(Convert.ToString(midiGrid.Rows[i].Cells[3].Value)!=value)midiGrid.Rows[i].Cells[3].Value=value;}if(midiInput.Connected)midiStatus.Text=midiLast+(midiAppActive||midiBackground.Checked?"":" / background input disabled");}}
