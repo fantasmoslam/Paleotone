@@ -1,4 +1,4 @@
-# NightClaw desktop control audit - 0.4.0
+# NightClaw desktop control audit - 0.5.0
 
 Compared against firmware/src/app/ui.c (VIEW_NAME / VIEW_KNOB) and the existing engine interface, not a future feature wish list.
 
@@ -22,7 +22,8 @@ Compared against firmware/src/app/ui.c (VIEW_NAME / VIEW_KNOB) and the existing 
 | Automatic creature calls | No control | Explicit toggle, default off |
 | Engine parameter coverage | Small subset | All 141 reachable; MIDI routing control disabled |
 | FM-1 hardware LEDs, display and button gestures | Not represented | Hardware-specific; no direct PC equivalent |
-| MIDI and tablet remote | Unimplemented | Still unimplemented |
+| MIDI keyboard/controller input | Unimplemented | One input, sustain, channel filter, knob learning and optional creature pads |
+| Multi-device MIDI, general button mapping, MIDI output and tablet remote | Unimplemented | Still unimplemented |
 | Offline expanded sound collection | Unintegrated | Still unintegrated; sound expansion paused |
 | Positive conductor development | Unimplemented | Staged activity, pattern development and returns, testing feature |
 

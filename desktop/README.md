@@ -1,16 +1,32 @@
-# NightClaw PC 0.4.0 - Tools and development testing build
+# NightClaw PC 0.5.0 - MIDI input testing build
 
 Extract the ZIP and open **NightClaw.exe**. Keep its DLL and configuration beside it. Requires Windows x64 and .NET Framework 4.8; no browser or music hardware is needed. Choose a scene and press Play. The app starts stopped.
 
+## MIDI keyboard and knob input
+
+Open **MIDI**, select your keyboard input and click **Connect**. Inputs are opened only when you connect. MIDI notes play the existing monophonic Lead, follow the selected scale and the engine's pitch range, and have last-note priority: release the newest key to return to an older held key. Note-on with zero velocity is treated as note-off. Sustain CC64 is tracked per MIDI channel. Keyboard playing starts the audio output without starting generative transport; Play starts the composition as before.
+
+Select All channels or one Lead channel. **Play MIDI in the background** allows keyboard and learned knobs to keep working while you use another app. With it off, leaving the app releases MIDI-held notes and ignores background input. Mouse pads and MIDI take Lead ownership from each other; re-articulate a key after playing a mouse pad. Release keyboard clears incoming held notes and sustain without stopping the composition.
+
+**Creature pads** optionally routes MIDI channel 10 notes 48-55 to the existing eight calls. It is off by default. Program your controller's pad notes if its current preset uses other numbers. Other channel-10 notes are ignored while this option is enabled. This option is generic and does not depend on a controller brand.
+
+To map a knob or fader, choose one of four macros, seven track levels, master level, three conductor controls or tempo, press Learn next knob, then move the control. Pedal and panic CCs are reserved. Each target has one mapping, and each channel/CC pair controls one target. Macros are bipolar (-50 to +50, centred near CC64); track levels use 0-100. Save map and Load map transfer assignments in a separate XML file. Project files retain their version-3 format; controller maps are not embedded in them. Learned level changes are saved as scene edits, while macro moves remain temporary.
+
+Use normal absolute 7-bit CC messages. Relative encoders, velocity response, pitch bend, aftertouch/MPE, clock/transport input, generic effect-button learning, MIDI output/LED feedback and simultaneous input from multiple devices are not implemented in this first MIDI pass. The MPK can currently be used as the selected input; a future second control surface will require multi-device input and additional mappings.
+
+Device list changes release keyboard notes; when the MIDI input list changes, select an input and reconnect. Refresh inputs closes the current connection safely. Hardware drivers and the application must still be checked with the user's physical controller: automated checks inject messages and simulate focus/device-change handling, not a real cable-unplug test.
+
+The audio-engine DLL is byte-identical to the approved 0.4 build. MIDI changes sound only through the notes and controls you explicitly send.
+
 ## Restored NightClaw controls
 
-**NightClaw tools** exposes the existing engine controls through the original page groups: sequence density/length/octave/grid, Lead phrases/glide/vibrato, repeats, echo and space, five filter-motion pages, atmosphere sound, arc, Skin drums and creature controls. Additional engine parameters appear under Other engine controls. All 141 parameter entries are reachable; MIDI output is labelled Pending and cannot be edited because this build has no MIDI routing.
+**NightClaw tools** exposes the existing engine controls through the original page groups: sequence density/length/octave/grid, Lead phrases/glide/vibrato, repeats, echo and space, five filter-motion pages, atmosphere sound, arc, Skin drums and creature controls. Additional engine parameters appear under Other engine controls. All 141 parameter entries are reachable; MIDI output is labelled Pending and cannot be edited; input is configured separately on the MIDI page.
 
 **Pattern lanes** provides 16 numbered switches for both gate, octave and accent lanes plus skips. Set Pattern mode as in the original instrument to hear manual lanes. All sixteen bits, including bit 16, save correctly. Each **Chord slot** exposes its root, kind and voicing; Chord progression includes the existing walk/loop setting and Drift. **Custom scale** lets you select allowed notes while keeping the root and at least two others.
 
 **Perform** restores Filter, Dub, Energy and Space macros; the sixteen press-and-hold effects; Rise, Close, Transpose and the existing performance moves; Hold/Freeze, Lock, mutes and held solos. Next chord, Grow new patterns, Forget Lead theme, Rewalk chords and scene factory reset use the original engine actions. Automatic calls are off at startup as before; enable them explicitly here. Macros, mutes, holds and effects are temporary performance state, not saved scene settings. Held effects release on mouse capture loss or when leaving the application.
 
-This is a control-restoration pass, not a claim of complete desktop feature parity. Hardware LED/display options and physical button shortcuts do not map directly to this front end; MIDI input/output, controller mapping and remote control remain unimplemented. The expanded offline sound collection remains unintegrated.
+This is a control-restoration pass, not a claim of complete desktop feature parity. Hardware LED/display options and physical button shortcuts do not map directly to this front end; MIDI output, broader action mappings and remote control remain unimplemented. The expanded offline sound collection remains unintegrated.
 
 ## Conductor development
 
@@ -50,3 +66,5 @@ GPL-3.0 source and original synthesis credits remain in the repository. Included
 Activity regression checks: run desktop/test_responsive.py with baseline DLL, new DLL and output directory. Run desktop/test_ui.ps1 in Windows PowerShell STA mode to check buffered live playback, bounded redraws and no hidden-tab repainting.
 
 Additional tests: desktop/test_tools.py validates parameter persistence, signed pattern masks, custom scales, macros and effects. desktop/test_ui.ps1 checks all control entries are reachable, a real bit-16 checkbox edit, held effect routing/release, and bounded playback redraws.
+
+Run NightClaw.exe --midi-test OUTPUT_DIRECTORY for deterministic MIDI routing, sustain, channel, map validation, callback-queue and native held-note checks. The regular --self-test includes these checks.

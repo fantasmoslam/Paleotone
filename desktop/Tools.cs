@@ -14,7 +14,7 @@ partial class NightClaw {
   toolTree=new TreeView{Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Bone,Font=new Font("Segoe UI",13),ItemHeight=30,HideSelection=false,BorderStyle=BorderStyle.None};split.Controls.Add(toolTree,0,0);
   var right=Table(1);right.RowStyles.Add(new RowStyle(SizeType.Absolute,45));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,45));split.Controls.Add(right,1,0);
   toolTitle=TextLabel("NightClaw tools",18,Yellow);right.Controls.Add(toolTitle,0,0);toolEditor=Sliders();toolEditor.ColumnStyles[0].Width=190;right.Controls.Add(toolEditor,0,1);
-  right.Controls.Add(TextLabel("Scene edits are saved with your project. MIDI hardware routing is not connected yet.",11,Purple),0,2);
+  right.Controls.Add(TextLabel("Scene edits are saved with your project. MIDI input and knob mapping are on the MIDI page. Output routing is pending.",11,Purple),0,2);
   var covered=new HashSet<int>();
   for(int i=0;i<Engine.pc_tool_group_count();i++){
    var group=new ToolGroup{Name=PtrName(Engine.pc_tool_group_name(i))};
@@ -73,7 +73,7 @@ partial class NightClaw {
   left.Controls.Add(TextLabel("Perform macros",20,Yellow),0,0);var macros=Sliders();string[] labels={"Filter","Dub","Energy","Space"};for(int i=0;i<4;i++){int id=i;macroRows.Add(AddSlider(macros,i,labels[i],-50,50,0,Yellow,v=>Engine.pc_macro_set(id,v),v=>v.ToString("+0;-0;0"),false));}left.Controls.Add(macros,0,1);
   var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true};left.Controls.Add(actions,0,2);
   string[] actionNames={"Next chord","Grow new patterns","Forget Lead theme","Rewalk chords","Reset scene to factory","Stop creature call"};
-  for(int i=0;i<actionNames.Length;i++){int action=i;var b=Btn(actionNames[i]);b.Click+=(s,e)=>{if(action==4&&MessageBox.Show(this,"Reset the current scene to its factory settings?","Reset scene",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;Engine.pc_tool_action(action);RefreshAll();if(action!=0&&action!=5)Changed();};actions.Controls.Add(b);}
+  for(int i=0;i<actionNames.Length;i++){int action=i;var b=Btn(actionNames[i]);b.Click+=(s,e)=>{if(action==4&&MessageBox.Show(this,"Reset the current scene to its factory settings?","Reset scene",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;if(action==1||action==2||action==4)ResetMidiNotes();Engine.pc_tool_action(action);RefreshAll();if(action!=0&&action!=5)Changed();};actions.Controls.Add(b);}
   var reset=Btn("Release all performance");reset.Click+=(s,e)=>{ReleaseHeldTools();for(int k=0;k<6;k++)Engine.pc_tool_set(k,0);for(int k=0;k<4;k++)Engine.pc_macro_set(k,0);RefreshTools();};actions.Controls.Add(reset);
   actions.Controls.Add(ToolToggle("Hold / Freeze",0,1));actions.Controls.Add(ToolToggle("Lock patterns",1,1));actions.Controls.Add(ToolToggle("Automatic calls",6,1));
   string[] muteNames={"Mute Drone","Mute Sequence","Mute Lead","Mute Sequence 2","Mute Atmosphere","Mute drums / calls"};int[] muteFlags={1,2,4,24,32,64};for(int i=0;i<muteNames.Length;i++)actions.Controls.Add(ToolToggle(muteNames[i],2,muteFlags[i]));

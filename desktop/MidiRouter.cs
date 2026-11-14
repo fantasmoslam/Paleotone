@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;using System.Collections.Generic;using System.IO;using System.Xml;
+// Pure monophonic key ownership: last note priority, per-channel sustain,
+// channel-aware note-offs and no timeout on held notes.
+sealed class MidiRouter {
+ readonly bool[] down=new bool[2048],latched=new bool[2048],pedal=new bool[16];
+ readonly List<int> order=new List<int>();int active=-1,channel=-1;
+ public Action<int,bool> Note;public Action<int,int,int> Control;public Action<int> Creature;
+ public bool CreaturePads;public int Channel{get{return channel;}set{if(value<-1||value>15)throw new ArgumentOutOfRangeException();Reset();channel=value;}}
+ public int ActiveNote{get{return active<0?-1:active%128;}}
+ void Reconcile(bool retrigger){int next=order.Count>0?order[order.Count-1]:-1;if(next==active&&!retrigger)return;
+  int prior=active;active=next;if(prior>=0&&Note!=null)Note(prior%128,false);if(next>=0&&Note!=null)Note(next%128,true);
+ }
+ void ReleaseChannel(int ch,bool kill){for(int i=order.Count-1;i>=0;i--){int key=order[i];if(key/128!=ch)continue;down[key]=false;if(!kill&&pedal[ch])latched[key]=true;else{latched[key]=false;order.RemoveAt(i);}}if(kill)pedal[ch]=false;Reconcile(false);}
+ void Pedal(int ch,bool on){pedal[ch]=on;if(!on){for(int i=order.Count-1;i>=0;i--){int key=order[i];if(key/128==ch&&!down[key]){latched[key]=false;order.RemoveAt(i);}}Reconcile(false);}}
+ public void Packet(uint raw){int status=(int)(raw&255),type=status&240,ch=status&15,a=(int)(raw>>8&127),b=(int)(raw>>16&127);
+  if(status==255){Reset();return;}
+  if(status<128||status>=240)return;
+  if(CreaturePads&&ch==9&&(type==128||type==144)){if(type==144&&b>0&&a>=48&&a<56&&Creature!=null)Creature(a-48);return;}
+  if(channel>=0&&channel!=ch)return;
+  int key=ch*128+a;
+  if(type==144&&b>0){bool retrigger=active==key;down[key]=true;latched[key]=false;order.Remove(key);order.Add(key);Reconcile(retrigger);}
+  else if(type==128||type==144){if(!down[key]&&!latched[key])return;down[key]=false;if(pedal[ch])latched[key]=true;else{latched[key]=false;order.Remove(key);}Reconcile(false);}
+  else if(type==176){if(a==64)Pedal(ch,b>=64);else if(a==120)ReleaseChannel(ch,true);else if(a==123)ReleaseChannel(ch,false);else if(a==121)Pedal(ch,false);else if(Control!=null)Control(ch,a,b);}
+ }
+ public void Reset(){int prior=active;active=-1;Array.Clear(down,0,down.Length);Array.Clear(latched,0,latched.Length);Array.Clear(pedal,0,pedal.Length);order.Clear();if(prior>=0&&Note!=null)Note(prior%128,false);}
+}
+sealed class MidiBindings {
+ public sealed class Binding {public int Target,Channel,CC;}
+ public const int TargetCount=16;
+ readonly List<Binding> items=new List<Binding>();
+ public IList<Binding> Items{get{return items.AsReadOnly();}}
+ public static bool AllowedCC(int cc){return cc>=0&&cc<120&&cc!=64;}
+ public void Assign(int target,int channel,int cc){if(target<0||target>=TargetCount||channel<0||channel>15||!AllowedCC(cc))throw new InvalidDataException("Invalid controller mapping.");items.RemoveAll(b=>b.Target==target||b.Channel==channel&&b.CC==cc);items.Add(new Binding{Target=target,Channel=channel,CC=cc});}
+ public void Remove(int target){items.RemoveAll(b=>b.Target==target);}
+ public int Find(int channel,int cc){foreach(var b in items)if(b.Channel==channel&&b.CC==cc)return b.Target;return -1;}
+ public Binding ForTarget(int target){foreach(var b in items)if(b.Target==target)return b;return null;}
+ public string Export(){var d=new XmlDocument();var root=d.CreateElement("NightClawMidiMap");root.SetAttribute("version","1");d.AppendChild(root);foreach(var b in items){var e=d.CreateElement("Binding");e.SetAttribute("target",b.Target.ToString());e.SetAttribute("channel",b.Channel.ToString());e.SetAttribute("cc",b.CC.ToString());root.AppendChild(e);}return d.OuterXml;}
+ public void Import(string text){if(text.Length>262144)throw new InvalidDataException("Controller map is too large.");var d=new XmlDocument();d.XmlResolver=null;using(var reader=XmlReader.Create(new StringReader(text),new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null}))d.Load(reader);
+  if(d.DocumentElement==null||d.DocumentElement.Name!="NightClawMidiMap"||d.DocumentElement.GetAttribute("version")!="1")throw new InvalidDataException("Unsupported controller map.");
+  var next=new MidiBindings();foreach(XmlNode node in d.DocumentElement.ChildNodes){var e=node as XmlElement;if(e==null)continue;if(e.Name!="Binding")throw new InvalidDataException("Unknown controller-map entry.");int t,ch,cc;if(!int.TryParse(e.GetAttribute("target"),out t)||!int.TryParse(e.GetAttribute("channel"),out ch)||!int.TryParse(e.GetAttribute("cc"),out cc)||next.ForTarget(t)!=null||next.Find(ch,cc)>=0)throw new InvalidDataException("Duplicate or invalid controller mapping.");next.Assign(t,ch,cc);}items.Clear();foreach(var b in next.items)items.Add(b);
+ }
+ public static int Scaled(int target,int value){int v=Math.Max(0,Math.Min(127,value));return target==11?(v*4096+63)/127:(v*100+63)/127-(target<4?50:0);}
+}

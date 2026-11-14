@@ -29,6 +29,7 @@ static class Tests {
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}
+  Check(MidiTests.Run(dir)==0,"MIDI regression checks (see midi-tests.log)");
   log.AppendLine("PASS: native Windows engine, twenty scenes, lookahead, manual notes, ADSR, save/load/corruption, audio lifecycle.");
   File.WriteAllText(Path.Combine(dir,"self-test.log"),log.ToString());return 0;
  }catch(Exception e){log.AppendLine("FAIL "+e);File.WriteAllText(Path.Combine(dir,"self-test.log"),log.ToString());return 1;}}

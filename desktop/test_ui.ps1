@@ -70,9 +70,48 @@ if([int]$taskEngine.GetMethod('pc_tool_state').Invoke($null,@(3)) -ne 1){throw '
 $taskFormType.GetMethod('ReleaseHeldTools',$taskFlags).Invoke($taskForm,@()) | Out-Null
 if([int]$taskEngine.GetMethod('pc_tool_state').Invoke($null,@(3)) -ne 0){throw 'Effect did not release'}
 "PASS: all 141 controls reachable; pattern bit 16 toggles; held effect routes and releases."
+# Inject decoded MIDI without opening a physical controller port.
+$taskTabs.SelectedIndex=5
+[System.Windows.Forms.Application]::DoEvents()
+$taskMidi=$taskFormType.GetField('midiRouter',$taskFlags).GetValue($taskForm)
+$taskBackground=$taskFormType.GetField('midiBackground',$taskFlags).GetValue($taskForm)
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System;using System.Reflection;public static class MidiUiProbe{public static void Packet(object router,uint raw){router.GetType().GetMethod("Packet").Invoke(router,new object[]{raw});}public static int Active(object router){return (int)router.GetType().GetProperty("ActiveNote").GetValue(router,null);}}'
+$taskEngine.GetMethod('pc_master').Invoke($null,@(0)) | Out-Null
+$taskBackground.Checked=$true
+[MidiUiProbe]::Packet($taskMidi,[uint32](0x90 -bor (60 -shl 8) -bor (100 -shl 16)))
+$taskFormType.GetMethod('MidiDeactivate',$taskFlags).Invoke($taskForm,@()) | Out-Null
+if([MidiUiProbe]::Active($taskMidi) -ne 60){throw 'Background MIDI lost held note'}
+$taskBackground.Checked=$false
+if([MidiUiProbe]::Active($taskMidi) -ne -1){throw 'Focus release failed'}
+$taskFormType.GetField('midiAppActive',$taskFlags).SetValue($taskForm,$true)
+$taskFormType.GetField('dirty',$taskFlags).SetValue($taskForm,$false)
+$taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,0)
+$taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,21,127)) | Out-Null
+if([int]$taskEngine.GetMethod('pc_macro_get').Invoke($null,@(0)) -ne 50){throw 'MIDI macro learn not applied'}
+if($taskFormType.GetField('dirty',$taskFlags).GetValue($taskForm)){throw 'Temporary MIDI macro dirtied the project'}
+$taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,6)
+$taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,22,64)) | Out-Null
+$taskLeadParam=[int]$taskEngine.GetMethod('pc_track_param').Invoke($null,@(2,0))
+if([int]$taskEngine.GetMethod('pc_get').Invoke($null,@($taskLeadParam)) -ne 50){throw 'MIDI level learn not applied'}
+if(-not $taskFormType.GetField('dirty',$taskFlags).GetValue($taskForm)){throw 'MIDI mix edit not marked for save'}
+[MidiUiProbe]::Packet($taskMidi,[uint32](0x90 -bor (60 -shl 8) -bor (100 -shl 16)))
+$taskFormType.GetField('midiTopology',$taskFlags).SetValue($taskForm,$true)
+[System.Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 100;[System.Windows.Forms.Application]::DoEvents()
+if([MidiUiProbe]::Active($taskMidi) -ne -1){throw 'Device-change event did not release keyboard'}
+$taskEngine.GetMethod('pc_audio_stop').Invoke($null,@()) | Out-Null
+$taskFormType.GetField('audio',$taskFlags).SetValue($taskForm,$false)
+$taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,11)
+$taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,23,127)) | Out-Null
+if([int]$taskEngine.GetMethod('pc_master_get').Invoke($null,@()) -ne 4096){throw 'Master CC mapping not applied'}
+$taskEngine.GetMethod('pc_master').Invoke($null,@(0)) | Out-Null
+$taskFormType.GetField('midiLearnTarget',$taskFlags).SetValue($taskForm,14)
+$taskFormType.GetMethod('MidiControl',$taskFlags).Invoke($taskForm,@(0,24,127)) | Out-Null
+if([int]$taskEngine.GetMethod('pc_direction_get').Invoke($null,@(4)) -ne 100){throw 'Development CC mapping not applied'}
+"PASS: MIDI UI learn, macro/mix/master/conductor mapping, background hold, focus and device-change release."
 $taskEngine.GetMethod('pc_panic').Invoke($null,@()) | Out-Null
 $taskFormType.GetField('dirty',$taskFlags).SetValue($taskForm,$false)
 $taskForm.Close();$taskForm.Dispose()
 "PASS: buffered live form; $taskPrior conductor invalidations over six seconds of playback; no hidden-panel invalidations."
+
 
 

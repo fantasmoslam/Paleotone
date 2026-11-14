@@ -19,7 +19,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Native engine build failed' }
     }
     $compiler = Join-Path $windowsDir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\Tests.cs
+    & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiTests.cs desktop\Tests.cs
     if ($LASTEXITCODE -ne 0) { throw 'Desktop interface build failed' }
     Copy-Item -LiteralPath desktop/NightClaw.exe.config -Destination build/nightclaw-pc/NightClaw.exe.config
     Write-Host 'Built build/nightclaw-pc/NightClaw.exe'
