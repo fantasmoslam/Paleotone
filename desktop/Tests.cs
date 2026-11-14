@@ -19,6 +19,7 @@ static class Tests {
   File.WriteAllBytes(Path.Combine(dir,"test-project.nightclaw"),data);
   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0,"load project");Check(Engine.pc_envelope_get(2,0)==100,"ADSR persisted");Check(Engine.pc_planner_get(5)==12345,"seed persisted");Check(Engine.pc_planner_get(0)==1,"planner mode persisted");
   byte[] bad=(byte[])data.Clone();bad[bad.Length-4]^=1;Check(Engine.pc_load(bad,bad.Length)!=0,"corrupt file rejected");Check(Engine.pc_envelope_get(2,0)==100,"failed load leaves current project intact");
+  byte[] mislabeled=(byte[])data.Clone();mislabeled[4]=2;Check(Engine.pc_load(mislabeled,mislabeled.Length)!=0,"version-3-sized file labeled version 2 rejected");Check(Engine.pc_envelope_get(2,0)==100,"rejected version label leaves current project intact");
   Engine.pc_direction_set(0,1);Check(Engine.pc_planner_get(0)==0,"conductor restores original Lead generator");
   Engine.pc_direction_set(1,93);Engine.pc_direction_set(2,77);Engine.pc_direction_set(3,123456);
   data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save conductor");

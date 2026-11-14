@@ -149,7 +149,7 @@ API int pc_load(const uint8_t *data,int len){
  memcpy(&s,data,sizeof s);
  if(s.magic!=0x3150434e||s.size!=(uint32_t)len||s.hash!=checksum(data+16,len-16))return -1;
  if(s.version==1){if(len!=(int)sizeof s)return -1;}
- else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
+ else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
  else if(s.version==3){if(len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof d);}
  else return -1;
  if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&s.plan.enabled))return -1;
