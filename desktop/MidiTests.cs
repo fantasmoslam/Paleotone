@@ -27,6 +27,17 @@ static class MidiTests {
    inject(M(0x90,60,100));inject(M(0x80,60,0));string fault;var batch=input.Drain(out fault);Check(batch.Length==2&&fault==null&&wakes==1,"callback batching");
    for(int i=0;i<2052;i++)inject(M(0xb0,21,i%128));batch=input.Drain(out fault);Check(fault!=null&&batch.Length<=2048,"overflow fails safely");input.Close();inject(M(0x90,60,100));batch=input.Drain(out fault);Check(batch.Length==0,"closed input rejects stale packets");
   }
+  var hf=typeof(MidiInput).GetField("handle",BindingFlags.Instance|BindingFlags.NonPublic);var stop=MidiInput.StopDriver;var reset=MidiInput.ResetDriver;var close=MidiInput.CloseDriver;
+  try{int closes=0,resets=0;MidiInput.StopDriver=h=>0;MidiInput.ResetDriver=h=>{resets++;return 0;};
+   MidiInput.CloseDriver=h=>++closes==1?67u:0u;var retry=new MidiInput(null);hf.SetValue(retry,(IntPtr)1);Check(retry.Close()==null&&closes==2&&resets==2&&!retry.Connected&&MidiInput.StrandedCount==0,"close retried after reset");
+   MidiInput.CloseDriver=h=>67u;var stuck=new MidiInput(null);typeof(MidiInput).GetField("accepting",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(stuck,true);hf.SetValue(stuck,(IntPtr)1);
+   string failure=stuck.Close();Check(failure!=null&&!stuck.Connected&&MidiInput.StrandedCount==1,"close failure reported and callback kept alive");
+   var rx=typeof(MidiInput).GetMethod("Receive",BindingFlags.Instance|BindingFlags.NonPublic);rx.Invoke(stuck,new object[]{IntPtr.Zero,(uint)0x3c3,UIntPtr.Zero,(UIntPtr)M(0x90,60,100),UIntPtr.Zero});string f2;Check(stuck.Drain(out f2).Length==0,"stranded input ignores late callbacks");
+  }finally{MidiInput.StopDriver=stop;MidiInput.ResetDriver=reset;MidiInput.CloseDriver=close;}
+  var same=new List<MidiInput.Port>{new MidiInput.Port{Id=0,Name="MPK mini Plus",Mid=0x47,Pid=0x5f},new MidiInput.Port{Id=1,Name="Other",Mid=1,Pid=2},new MidiInput.Port{Id=2,Name="MPK mini Plus",Mid=0x47,Pid=0x5f}};MidiInput.AssignKeys(same);
+  Check(same[0].Key!=same[2].Key&&same[0].Key.EndsWith("#0")&&same[2].Key.EndsWith("#1"),"identical devices get distinct keys");
+  var moved=new List<MidiInput.Port>{new MidiInput.Port{Id=0,Name="Other",Mid=1,Pid=2},new MidiInput.Port{Id=1,Name="MPK mini Plus",Mid=0x47,Pid=0x5f}};MidiInput.AssignKeys(moved);
+  Check(moved[1].Key==same[0].Key&&moved[1].Id!=same[0].Id,"port key survives an id change");Check(MidiInput.Signature(same)!=MidiInput.Signature(moved),"topology change detected");
   Engine.pc_init();Engine.pc_master(0);r=new MidiRouter();r.Note=(n,on)=>Engine.pc_note(n,on?1:0);r.Packet(M(0x90,60,100));Render(4410);int notes=Engine.pc_direction_stat(10);r.Packet(M(0xb0,64,127));r.Packet(M(0x80,60,0));Render(44100);Check(Engine.pc_direction_stat(10)==notes,"native sustained note not retriggered");r.Reset();Render(4410);Engine.pc_panic();
   var ports=MidiInput.Ports();log.AppendLine("Enumerated "+ports.Count+" MIDI input(s); physical controller note/unplug test not performed.");foreach(var p in ports)log.AppendLine(p.ToString());
   log.AppendLine("PASS: last-note priority, channel isolation, sustain, note-zero, retrigger, reserved CCs, pads, learning maps, callback queue, overflow and native held-note integration.");Directory.CreateDirectory(dir);File.WriteAllText(Path.Combine(dir,"midi-tests.log"),log.ToString());return 0;
