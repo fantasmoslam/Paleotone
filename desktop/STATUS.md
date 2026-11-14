@@ -8,4 +8,4 @@ Driver callback only queues short packets. UI dispatch is bounded; no WinMM stop
 
 Checks: synthetic MIDI routing, sustain, channel isolation, same-pitch ownership, key fallback, retransmitted notes, reserved CCs, creature pads, maps and invalid XML, callback batching/overflow/stale events, native held-note rendering; live UI mapping, project dirty-state semantics, background hold and focus/device-change release; existing 141-control and bounded-redraw UI checks; native twenty-scene/project/WASAPI regression suite. DLL hash matches 0.4 exactly.
 
-Remaining: physical MPK test, velocity/pitch/aftertouch expression, simultaneous MIDI inputs for a keyboard plus control surface, full action/pad mappings and MIDI output feedback. Tablet remote and expanded offline soundbank integration remain pending. No Orba-specific work.
+Remaining: physical MPK test, velocity/pitch/aftertouch expression, simultaneous MIDI inputs for a keyboard plus control surface, full action/pad mappings and MIDI output feedback. Tablet remote and expanded offline soundbank integration remain pending. Controller purchases and device-specific integration are deferred; see BACKLOG.md.
