@@ -30,7 +30,7 @@ jobs:
       - name: Build Windows interface
         shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tests.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiTests.cs desktop\Tests.cs
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
       - name: Native Windows tests
