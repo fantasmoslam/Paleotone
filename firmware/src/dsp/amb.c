@@ -1753,6 +1753,40 @@ static void ptg_run(int l, uint32_t n)
                 ptg_end(l, i);
         }
 }
+#ifdef EN_DESKTOP
+#include "../../../desktop/conductor.h"
+static pc_direction desktop_direction={0,70,85,7391};
+static unsigned desktop_counts[6],desktop_notes[3];
+static uint32_t desktop_last[3],desktop_sustain_until,desktop_tick;
+static unsigned desktop_seen,desktop_active;
+static int desktop_role=3;
+static void desktop_update(void);
+static void desktop_note(int part,uint32_t hold){
+ desktop_seen|=1u<<part;desktop_last[part]=sixteenth;desktop_notes[part]++;
+ if(part==2&&hold)desktop_sustain_until=sixteenth+hold;
+}
+void en_desktop_direction(int enabled,int strength,int space,int seed){
+ desktop_direction=(pc_direction){enabled,strength,space,seed};
+}
+int en_desktop_direction_stat(int field){
+ if(field==0)return desktop_role;
+ if(field==8)return direction_role(&desktop_direction,desktop_tick/16u);
+ if(field==9)return (int)desktop_active;
+ if(field>=10&&field<=12)return (int)desktop_notes[field-10];
+ if(field==1)return (int)(desktop_tick/16u);
+ return field>=2&&field<8?(int)desktop_counts[field-2]:-1;
+}
+void en_desktop_direction_reset(void){
+ memset(desktop_counts,0,sizeof desktop_counts);memset(desktop_notes,0,sizeof desktop_notes);
+ memset(desktop_last,0,sizeof desktop_last);desktop_sustain_until=0;
+ desktop_seen=desktop_active=0;desktop_role=3;desktop_tick=sixteenth;
+}
+static int desktop_admit(int part){
+ int yes=direction_admit_role(&desktop_direction,part,sixteenth,desktop_role);
+ if(yes)desktop_counts[part]++;else desktop_counts[part+3]++;
+ return yes;
+}
+#endif
 static void pt_pluck(int l, int n, int vel, int rep)
 {
     const float adec = l ? sq2_adec : sq_adec;
@@ -1785,6 +1819,9 @@ static void pluck_voice(int l, int n, int vel, int rep)   /* rep: a repeat, pann
     pluck_t *v;
     if (!sq_audible(l) || vel <= 0)
         return;
+#ifdef EN_DESKTOP
+    desktop_note(l+1,0);
+#endif
     if (pt_is(l ? PT_SEQ2 : PT_SEQ)) {
         pt_pluck(l, n, vel, rep);
         return;
@@ -1970,25 +2007,6 @@ static int seq_note(const seq_t *q, int l, int s)   /* step s's note, transposed
     return n < 24 ? 24 : n > 108 ? 108 : n;
 }
 
-#ifdef EN_DESKTOP
-#include "../../../desktop/conductor.h"
-static pc_direction desktop_direction={0,70,85,7391};
-static unsigned desktop_counts[6];
-void en_desktop_direction(int enabled,int strength,int space,int seed){
- desktop_direction=(pc_direction){enabled,strength,space,seed};
-}
-int en_desktop_direction_stat(int field){
- if(field==0)return direction_role(&desktop_direction,sixteenth/16u);
- if(field==1)return (int)(sixteenth/16u);
- return field>=2&&field<8?(int)desktop_counts[field-2]:-1;
-}
-void en_desktop_direction_reset(void){memset(desktop_counts,0,sizeof desktop_counts);}
-static int desktop_admit(int part){
- int yes=direction_admit(&desktop_direction,part,sixteenth);
- if(yes)desktop_counts[part]++;else desktop_counts[part+3]++;
- return yes;
-}
-#endif
 static void seq_tick(void)                       /* a sixteenth: the sequences' steps, the repeats */
 {
     static const uint8_t DT[6] = {2, 3, 4, 6, 8, 16};   /* the repeats' times (the echo's), in sixteenths */
@@ -2019,7 +2037,11 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             if(!(sixteenth&15u) && !en_frozen && (phase==0||phase==4||phase==8||phase==10||phase==12||phase==14) && admitted && sq_audible(1) && (par[P_SCH1]>=100 || irand(100)<par[P_SCH1])) {
                 const unsigned section=phase<8?4u:2u,requested=(unsigned)(par[P_SEQ2LEN]+3)/4u,bars=requested<section?requested:section;
                 const int note=48+par[P_ROOT]+12*par[P_SEQ2OCT]+heavy_offset();
-                if(pt_is(PT_SEQ2)){pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
+                if(pt_is(PT_SEQ2)){
+#ifdef EN_DESKTOP
+                    desktop_note(2,bars*16u-2u);
+#endif
+                    pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
                 else pluck_voice(1,note,82,0);
             }
             continue;
@@ -2246,6 +2268,26 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 #endif
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
+#ifdef EN_DESKTOP
+static void desktop_update(void){
+ unsigned active=0;int part,i;
+ desktop_tick=sixteenth;
+ for(part=0;part<3;part++)
+  if((desktop_seen&(1u<<part))&&(uint32_t)(sixteenth-desktop_last[part])<16u)active|=1u<<part;
+ /* A phrase, including its internal breath, keeps the Lead's turn. A manual
+  * held note has no timeout. Sequence tails cover sparse long-note parts. */
+ if(lead.on||ld_n||ld_due==1)active|=1u;
+ for(i=0;i<NPLUCK;i++)if(pluck[i].on&&pluck[i].amp>0.01f)active|=1u<<(pluck[i].layer+1);
+ for(part=0;part<2;part++)for(i=0;i<NPTG;i++)if(ptg_left[part][i])active|=1u<<(part+1);
+ if(desktop_sustain_until&&(int32_t)(desktop_sustain_until-sixteenth)>0)active|=4u;
+ if(!ld_audible())active&=~1u;
+ if(!sq_audible(0))active&=~2u;
+ if(!sq_audible(1))active&=~4u;
+ desktop_active=active;
+ desktop_role=direction_resolve(direction_role(&desktop_direction,sixteenth/16u),active,ld_key>=0&&lead.on&&ld_audible());
+}
+#endif
+
 
 static uint8_t pt_ld_keep;                       /* (T-WRECKS) 1: lead_off from lead_note, the Paleotone note let go
                                                   * once the next has begun (a mono sound glides there) */
@@ -3342,6 +3384,9 @@ static void lead_note(int n)                     /* the next note: legato (it gl
         pn_note(n, 1.0f);                        /* (a piano's note: its own voice, ringing on; not legato) */
     lead.note = (uint8_t)n;
     lead.on = 1;
+#ifdef EN_DESKTOP
+    desktop_note(0,0);
+#endif
     if(!legato)nc_env_start(&lead_env,1);
     if (pt_is(PT_LEAD)) {                        /* (T-WRECKS) a Paleotone sound: the note, then the last let go */
         pt_note_on(PT_LEAD, n, 100, 0);
@@ -3587,6 +3632,9 @@ static void tick(void)
     noise_step((int)(sixteenth & 31u));         /* (the noise's groove: two bars) */
     for (d = 0; d < EN_NDRUM; d++)
         en_drum_pos[d] = (uint8_t)st;
+#ifdef EN_DESKTOP
+    desktop_update();
+#endif
     seq_tick();
     lead_tick();
     wild_tick(st);
@@ -4288,6 +4336,9 @@ static void pool_set(uint32_t p)
 static void regrow(void)                        /* a new piece: the home chord, fresh patterns */
 {
     int k;
+#ifdef EN_DESKTOP
+    en_desktop_direction_reset();
+#endif
     chord_slot = -1;
     deg = 0;
     shape = cvoice == CV_STRINGS || cvoice == CV_SAWS || cvoice == CV_GLASS;   /* these like the 9th; the rest the open

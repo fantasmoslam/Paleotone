@@ -1,13 +1,9 @@
-# PC milestone 0.2.1
+# PC milestone 0.3.0
 
-The optional desktop conductor coordinates admissions to the original Lead and two sequences over 32 bars. It preserves original motif generation, call/answer continuations, note lengths, harmony, envelopes and manual mix values. The earlier experimental Lead planner remains only for old-project compatibility and internal regression tests.
+The desktop conductor now resolves its planned foreground against actual part activity. Resting or muted foreground parts yield to the ensemble. Recent notes bridge short gaps; native and imported held voices remain active; Lead continuations finish unchanged. Manual Lead takes the foreground outside the deliberate closing-space window. Scheduled and effective foreground are shown separately in the status line when they differ.
 
-Validation: original-generator PCM is byte-identical to 0.1.0 for three independently initialized 70-second scenes (2, 6, 14). Directed output differs and remains finite/bounded. Version-1 project migration, version-2 round trips, malformed settings, manual held notes and panic pass. The native self-test covers twenty scenes with and without direction plus muted Windows WASAPI lifecycle. Actual Instrument and Composer forms are rendered for inspection. Non-desktop engine compilation is also checked.
+The 0.2.1 buffered UI remains. No additional animation or polling is introduced. Existing generator, native voices, note lengths, mix values, drum patterns and version-2 project structure remain intact. Version-1 projects still migrate.
 
-This is a direction schedule, not a complete adaptive ensemble composer. It does not detect whether another part is sounding or infer instrument-specific phrasing. Original scene arrangement and Lead In can defer music beyond the displayed foreground window. Musical listening assessment remains with the user.
+Checks: all twenty scenes with and without conductor; finite audio and muted WASAPI; three 70-second original-generator comparisons against 0.1.0; old project migration and current project validation. A muted Lead with full separation produces identical supporting audio to the original generator during its opening window. An eight-second manual hold keeps foreground without retriggering; muted parts release their claims; scene changes clear activity; closing space survives manual playing. Existing live Windows form repaint check is retained in desktop/test_ui.ps1.
 
-Sound-library expansion is paused at 232 synth definitions. Those offline definitions and recovered dinosaur work remain in desktop/sound-library and are not yet integrated into the executable.
-
-Next: responsive coordination based on actual part activity, instrument-aware phrase decisions, then integration of existing expanded voices. Recording/export, MIDI controller support and tablet control remain subsequent work.
-
-0.2.1 fixes playback flicker: buffered conductor drawing, labels and layout containers; conductor repaints only on bar changes while visible; status refresh reduced to twice per second. Audio DLL and project format are unchanged.
+Limits: activity means real note events and voice state with a short grace period, not an audio-analysis system. Original scenes still govern entry, phrase and harmony decisions. Instrument-aware roles and phrase evaluation remain future work. Sound-library expansion is paused at 232 offline synth definitions; those definitions are not yet integrated. Recording/export, MIDI and tablet control remain subsequent work.
