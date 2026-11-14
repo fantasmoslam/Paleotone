@@ -24,13 +24,15 @@ void en_midi_out(uint32_t a,uint32_t b,uint32_t c){(void)a;(void)b;(void)c;}
 #include "conductor.h"
 extern void en_lead_auto(int on);
 static pc_planner planner;
+static void tools_release(void);
+static void tools_init(void);
 static void release_note(void);
-static pc_direction direction={0,70,85,7391};
-extern void en_desktop_direction(int,int,int,int);
+static pc_direction direction={0,70,85,7391,70};
+extern void en_desktop_direction(int,int,int,int,int);
 extern int en_desktop_direction_stat(int);
 extern void en_desktop_direction_reset(void);
-static void apply_direction(void){en_desktop_direction(direction.enabled,direction.strength,direction.space,direction.seed);}
-API int pc_direction_get(int p){return p==0?direction.enabled:p==1?direction.strength:p==2?direction.space:p==3?direction.seed:-1;}
+static void apply_direction(void){en_desktop_direction(direction.enabled,direction.strength,direction.space,direction.seed,direction.development);}
+API int pc_direction_get(int p){return p==0?direction.enabled:p==1?direction.strength:p==2?direction.space:p==3?direction.seed:p==4?direction.development:-1;}
 API int pc_direction_stat(int p){int v;pc_lock();v=en_desktop_direction_stat(p);pc_unlock();return v;}
 API int pc_direction_preview(int bar){return direction_role(&direction,(uint32_t)bar);}
 API void pc_direction_set(int p,int v){
@@ -39,6 +41,7 @@ API void pc_direction_set(int p,int v){
  else if(p==1)direction.strength=v<0?0:v>100?100:v;
  else if(p==2)direction.space=v<0?0:v>100?100:v;
  else if(p==3)direction.seed=v<1?1:v;
+ else if(p==4)direction.development=v<0?0:v>100?100:v;
  apply_direction();pc_unlock();
 }
 static double clock_samples;
@@ -60,13 +63,13 @@ API void pc_init(void){
 #ifdef _WIN32
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
- pc_lock();en_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
- pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391};apply_direction();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
+ pc_lock();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
+ pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}
 API const char *pc_scene_name(int i){return en_piece_name(i);}
 API int pc_scene_current(void){return proj.piece;}
-API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();release_note();project_piece(i);project_apply();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
+API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();tools_release();release_note();project_piece(i);project_apply();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
 API int pc_param_count(void){return P_NPARAMS;}
 API const char *pc_param_name(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->name:"";}
 API int pc_get(int p){return p>=0&&p<P_NPARAMS?proj.par[p]:0;}
@@ -91,7 +94,7 @@ API int pc_playing(void){return playing;}
 API int pc_pad_note(int degree){int scale[12],n=en_scale(proj.pool,scale);return 48+proj.par[P_ROOT]+(n?scale[degree%n]+12*(degree/n):2*degree);}
 API void pc_note(int n,int on){pc_lock();if(on){release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_lead_midi(n,1);}else if(n<0||n==manual_note){if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=-1;}pc_unlock();}
 API void pc_call(int n){pc_lock();en_call(n);pc_unlock();}
-API void pc_panic(void){pc_lock();release_note();manual_note=-1;playing=0;en_play(0);en_panic();pc_unlock();}
+API void pc_panic(void){pc_lock();tools_release();release_note();manual_note=-1;playing=0;en_play(0);en_panic();pc_unlock();}
 API int pc_planner_get(int p){switch(p){case 0:return planner.enabled;case 1:return planner.variation;case 2:return planner.space;case 3:return planner.memory;case 4:return planner.register_oct;case 5:return planner.seed;}return 0;}
 API void pc_planner_set(int p,int v){
  pc_lock();if(p==0){planner.enabled=!!v;if(planner.enabled){direction.enabled=0;apply_direction();}en_lead_auto(!planner.enabled);reset_clock();if(planner.enabled&&playing)wait_bar=(int)en_bars+1;}
@@ -135,21 +138,60 @@ API void pc_render(float *out,int frames){
 /* Versioned desktop project: all scenes plus motif bank and planner settings. */
 typedef struct {uint32_t magic,version,size,hash;project_t project;pc_planner plan;int32_t gain;} pc_saved;
 static uint32_t checksum(const uint8_t *p,int n){uint32_t h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;}
-typedef struct {pc_saved legacy;pc_direction direction;} pc_saved_v2;
-API int pc_save_size(void){return sizeof(pc_saved_v2);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v2 v;pc_saved *s=&v.legacy;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=2;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.direction=direction;s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+typedef struct {int enabled,strength,space,seed;} pc_direction_v2;
+typedef struct {pc_saved legacy;pc_direction_v2 direction;} pc_saved_v2;
+typedef struct {pc_saved legacy;pc_direction direction;} pc_saved_v3;
+API int pc_save_size(void){return sizeof(pc_saved_v3);}
+API int pc_save(uint8_t *out,int cap){pc_saved_v3 v;pc_saved *s=&v.legacy;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=3;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.direction=direction;s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
 API int pc_load(const uint8_t *data,int len){
- pc_saved s;pc_direction d={0,70,85,7391};project_t prior;int i,l,k;
- if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2))return -1;
+ pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;
+ if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3))return -1;
  memcpy(&s,data,sizeof s);
  if(s.magic!=0x3150434e||s.size!=(uint32_t)len||s.hash!=checksum(data+16,len-16))return -1;
  if(s.version==1){if(len!=(int)sizeof s)return -1;}
- else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2))return -1;memcpy(&d,data+sizeof s,sizeof d);}
+ else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
+ else if(s.version==3){if(len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof d);}
  else return -1;
- if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||(d.enabled&&s.plan.enabled))return -1;
+ if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&s.plan.enabled))return -1;
  if(s.plan.count<0||s.plan.count>PC_PLAN_EVENTS||s.plan.theme_count>8||s.plan.theme_next>=8||s.plan.enabled<0||s.plan.enabled>1||s.plan.variation<0||s.plan.variation>100||s.plan.space<0||s.plan.space>100||s.plan.memory<0||s.plan.memory>100||s.plan.register_oct<-2||s.plan.register_oct>2||s.gain<0||s.gain>4096)return -1;
  for(i=0;i<NPIECES;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s.project.envelope[i][l][k]>128)return -1;
  for(i=0;i<s.plan.count;i++)if(s.plan.events[i].tick>=PC_PLAN_TICKS||s.plan.events[i].degree>6||!s.plan.events[i].duration||s.plan.events[i].section>3)return -1;
  pc_lock();prior=proj;proj=s.project;if(!project_valid()){proj=prior;pc_unlock();return -1;}
- en_panic();direction=d;apply_direction();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
+ tools_release();en_panic();direction=d;apply_direction();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }
+
+#include "tool_groups.h"
+static int tool_state[7]={0};
+static void tools_init(void){memset(tool_state,0,sizeof tool_state);}
+API int pc_tool_state(int kind){return kind>=0&&kind<7?tool_state[kind]:0;}
+API void pc_tool_set(int kind,int value){
+ if(kind<0||kind>=7)return;pc_lock();
+ if(kind==0){value=!!value;en_freeze(value);}
+ if(kind==1){value=!!value;en_lock(value);}
+ if(kind==2){value&=127;en_mute(value);}
+ if(kind==3){value&=65535;en_fx(value);}
+ if(kind==4){value&=7;en_move(value);}
+ if(kind==5){value&=31;en_perf(value);}
+ if(kind==6){value=!!value;en_calls_auto(value);}
+ tool_state[kind]=value;flush();pc_unlock();
+}
+API int pc_macro_get(int i){int v;if(i<0||i>=EN_NMAC)return 0;pc_lock();v=en_macro_now(i);pc_unlock();return v==EN_MAC_BUSY?0:v;}
+API void pc_macro_set(int i,int v){if(i<0||i>=EN_NMAC)return;pc_lock();en_macro(i,v<-50?-50:v>50?50:v);flush();pc_unlock();}
+API const char *pc_fx_name(int i){return i>=0&&i<EN_NFX?EN_FX_NAME[i]:"";}
+API int pc_param_is_mask(int p){return p==P_SGATE0||p==P_SGATE1||p==P_SOCT0||p==P_SOCT1||p==P_SACC0||p==P_SACC1||p==P_SSKIP0;}
+API int pc_param_is_midi(int p){return p==P_MIDI;}
+static void tools_release(void){int i;en_freeze(0);en_lock(0);en_mute(0);en_fx(0);en_move(0);en_perf(0);for(i=0;i<6;i++)tool_state[i]=0;for(i=0;i<EN_NMAC;i++)en_macro(i,0);}
+API void pc_tool_action(int action){
+ pc_lock();
+ if(action==0)en_next();
+ else if(action==1){tools_release();en_seq(0);proj.slot[proj.piece].pings_ok=0;en_regrow();}
+ else if(action==2)en_lead_forget();
+ else if(action==3)en_prog_rewalk();
+ else if(action==4){tools_release();project_piece_reset();project_apply();en_regrow();}
+ else if(action==5)en_call(-1);
+ flush();pc_unlock();
+}
+
+API int pc_pool_get(void){return proj.pool;}
+API const char *pc_pool_note_name(int step){return EN_NOTE_NAME[(proj.par[P_ROOT]+step+120)%12];}
+API int pc_pool_set(int mask){int n=0,i;if(!(mask&1)||(mask&~4095))return -1;for(i=0;i<12;i++)n+=(mask>>i)&1;if(n<3)return -1;pc_lock();proj.pool=(uint16_t)mask;en_pool(proj.pool);flush();pc_unlock();return 0;}

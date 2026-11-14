@@ -58,11 +58,11 @@ assert e.pc_planner_get(0)==1,'v1 legacy state changed'
 e.pc_direction_set(0,1);assert e.pc_planner_get(0)==0
 e.pc_direction_set(1,93);e.pc_direction_set(2,77);e.pc_direction_set(3,123456)
 n=e.pc_save_size();saved=(c.c_ubyte*n)();assert e.pc_save(saved,n)==n
-assert struct.unpack_from('<I',bytes(saved),4)[0]==2
+assert struct.unpack_from('<I',bytes(saved),4)[0]==3
 e.pc_init();assert e.pc_load(saved,n)==0
 assert [e.pc_direction_get(i) for i in range(4)]==[1,93,77,123456]
 assert e.pc_load(saved,n-1)!=0
-bad=bytearray(saved);struct.pack_into('<i',bad,len(bad)-4,0)
+bad=bytearray(saved);struct.pack_into('<i',bad,len(bad)-8,0)
 h=2166136261
 for value in bad[16:]:h=((h^value)*16777619)&0xffffffff
 struct.pack_into('<I',bad,12,h)

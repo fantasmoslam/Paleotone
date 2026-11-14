@@ -26,14 +26,14 @@ def render(e,seconds):
 if sys.argv[1]=='--muted-lead':
     e=engine(sys.argv[2]);e.pc_set(e.pc_track_param(2,0),0)
     if int(sys.argv[3]):
-        e.pc_direction_set(0,1);e.pc_direction_set(1,100)
+        e.pc_direction_set(0,1);e.pc_direction_set(4,0);e.pc_direction_set(1,100)
     e.pc_play(1);print(render(e,5));sys.exit()
 
 old,new,out=sys.argv[1:];out=Path(out);out.mkdir(parents=True,exist_ok=True)
 def run(dll,on):
     return subprocess.check_output([sys.executable,__file__,'--muted-lead',dll,str(on)],text=True).strip()
 assert run(old,0)==run(new,1),'resting Lead must not thin supporting sequences'
-e=engine(new);e.pc_direction_set(0,1);e.pc_direction_set(1,100);e.pc_play(1)
+e=engine(new);e.pc_direction_set(0,1);e.pc_direction_set(4,0);e.pc_direction_set(1,100);e.pc_play(1)
 render(e,7)
 assert e.pc_direction_stat(8) in (1,2),'sequence foreground window reached'
 e.pc_note(60,1);notes=e.pc_direction_stat(10)

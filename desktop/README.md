@@ -1,17 +1,29 @@
-# NightClaw PC 0.3.0 - Responsive conductor development build
+# NightClaw PC 0.4.0 - Tools and development testing build
 
 Extract the ZIP and open **NightClaw.exe**. Keep its DLL and configuration beside it. Requires Windows x64 and .NET Framework 4.8; no browser or music hardware is needed. Choose a scene and press Play. The app starts stopped.
 
-## Conductor
+## Restored NightClaw controls
 
-Open Composer and enable **Conductor**. The original NightClaw generator keeps writing the music. A 32-bar direction schedule gives Lead, Sequence and Sequence 2 foreground windows, ensemble windows and a closing breathing window. The display shows permissions to enter, not a score or a promise that every part will play. Existing Lead In, phrase density and scene arrangement still apply. When the foreground has no active or recently played notes, other parts receive permission to continue. Muted parts yield immediately after their level applies. The status line distinguishes the scheduled window from the part actually taking the foreground.
+**NightClaw tools** exposes the existing engine controls through the original page groups: sequence density/length/octave/grid, Lead phrases/glide/vibrato, repeats, echo and space, five filter-motion pages, atmosphere sound, arc, Skin drums and creature controls. Additional engine parameters appear under Other engine controls. All 141 parameter entries are reachable; MIDI output is labelled Pending and cannot be edited because this build has no MIDI routing.
 
-- **Part separation:** reduces supporting sequence entries and starts of new Lead pairs outside their foreground windows. At 100%, supporting new entries yield while the foreground is active; ensemble windows and a resting foreground admit all three parts.
-- **Closing space:** reduces new entries in the final four bars. Existing notes and Lead answers can carry through this window.
-- **Seed:** controls the sequence exchanges and development foreground choices. It does not reseed the original melody generator. Inner windows can change on each 32-bar passage.
-- **Original generator:** disables direction and any saved legacy Lead planner.
+**Pattern lanes** provides 16 numbered switches for both gate, octave and accent lanes plus skips. Set Pattern mode as in the original instrument to hear manual lanes. All sixteen bits, including bit 16, save correctly. Each **Chord slot** exposes its root, kind and voicing; Chord progression includes the existing walk/loop setting and Drift. **Custom scale** lets you select allowed notes while keeping the root and at least two others.
 
-Conductor admission uses the engine's musical clock. It never changes pitches, envelopes, saved mix levels or held-note lengths. Lead call/answer and sentence continuations finish before yielding. Changes affect subsequent admissions immediately; they do not restart the musical clock. The conductor observes real note starts and voice state for native and imported parts. A one-bar grace period bridges short gaps; held voices and complete Lead continuations retain activity. Manual Lead takes the foreground outside the final breathing window. It does not yet choose roles based on instrument type or evaluate harmony and phrase quality.
+**Perform** restores Filter, Dub, Energy and Space macros; the sixteen press-and-hold effects; Rise, Close, Transpose and the existing performance moves; Hold/Freeze, Lock, mutes and held solos. Next chord, Grow new patterns, Forget Lead theme, Rewalk chords and scene factory reset use the original engine actions. Automatic calls are off at startup as before; enable them explicitly here. Macros, mutes, holds and effects are temporary performance state, not saved scene settings. Held effects release on mouse capture loss or when leaving the application.
+
+This is a control-restoration pass, not a claim of complete desktop feature parity. Hardware LED/display options and physical button shortcuts do not map directly to this front end; MIDI input/output, controller mapping and remote control remain unimplemented. The expanded offline sound collection remains unintegrated.
+
+## Conductor development
+
+Enable Conductor in Composer to hear eight four-bar stages: Statement, Build, Lead, Drive, Contrast, Return, Climax and Release. The original motif and sequence generators still write the notes. This revision adds positive activity and development instead of mostly removing entries.
+
+- **Development** controls staged lifts to sequence density, Lead phrase opportunities and existing drum ghost-note density. It also asks the existing sequence developer for changes at section boundaries, restores the opening sequences at Return, and can vary an automatic Lead motif at new-pair boundaries during Drive and Climax. Additional Lead variation keeps its note durations; player-captured themes are excluded from this additional mutation. At zero, these new lifts and development actions are disabled.
+- **Focus** reduces supporting entries by up to 35%, rather than silencing them at maximum. Resting or muted foreground parts still yield to the ensemble; a manually held Lead takes the foreground outside Release.
+- **Closing space** reduces new entries by up to 45% in Release. Existing notes and complete Lead continuations can ring through.
+- **Seed** controls foreground exchanges and the new sequence-development choices. It does not reseed the entire original generator.
+
+Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Original generator disables the conductor.
+
+The new director remains a testing feature. Three 96-second scene comparisons produced more musical entries than 0.3 and 21-23 pattern/motif changes each; automated counts do not establish musical quality. The restored toolset can also be used with the original generator.
 
 ## Instrument and scene controls
 
@@ -21,9 +33,9 @@ Twenty scenes, fourteen beats and all existing native voices remain available. T
 
 ## Projects
 
-Save writes all scene settings, envelopes, master, conductor settings and legacy planner state to a version-2 **.nightclaw** snapshot. Version-1 projects open with their original settings, stopped. If an old project enabled the experimental Lead planner, it remains active and is identified in the status line. Click Original generator or enable Conductor to leave it. The legacy planner has no new editing interface.
+Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.
 
-The project format remains version 2 and is compatible with 0.2.x. Version-1 projects are also accepted. Snapshots preserve settings and motif material, not an exact playback cursor. Conductor seed alone does not reproduce an entire musical performance.
+New saves use version 3 to include Development. These saves require 0.4 or newer. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
 
 ## Build and checks
 
@@ -36,3 +48,5 @@ desktop/test_conductor.c checks direction permissions and seeds. The Python inte
 GPL-3.0 source and original synthesis credits remain in the repository. Included taiko assets have separate CC BY-SA 4.0 attribution in TAIKO-ATTRIBUTION.md.
 
 Activity regression checks: run desktop/test_responsive.py with baseline DLL, new DLL and output directory. Run desktop/test_ui.ps1 in Windows PowerShell STA mode to check buffered live playback, bounded redraws and no hidden-tab repainting.
+
+Additional tests: desktop/test_tools.py validates parameter persistence, signed pattern masks, custom scales, macros and effects. desktop/test_ui.ps1 checks all control entries are reachable, a real bit-16 checkbox edit, held effect routing/release, and bounded playback redraws.

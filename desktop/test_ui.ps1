@@ -40,8 +40,39 @@ for($taskStep=0;$taskStep -lt 12;$taskStep++){
  [System.Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 100
 }
 if($script:pcInvalidations -ne $taskPrior){throw 'Hidden conductor still redrawing'}
+$taskTabs.SelectedIndex=3
+[System.Windows.Forms.Application]::DoEvents()
+$taskTree=$taskFormType.GetField('toolTree',$taskFlags).GetValue($taskForm)
+$taskSeen=New-Object 'System.Collections.Generic.HashSet[int]'
+foreach($taskNode in $taskTree.Nodes){
+ $taskTree.SelectedNode=$taskNode
+ foreach($taskLeaf in $taskNode.Nodes){if($taskLeaf.Tag -is [int]){$taskSeen.Add([int]$taskLeaf.Tag) | Out-Null}}
+ [System.Windows.Forms.Application]::DoEvents()
+}
+if($taskSeen.Count -ne 141){throw "Missing tool parameters: $($taskSeen.Count)"}
+$taskPattern=$taskTree.Nodes | Where-Object {$_.Text -eq 'Pattern lanes'}
+$taskTree.SelectedNode=$taskPattern
+[System.Windows.Forms.Application]::DoEvents()
+$taskEditor=$taskFormType.GetField('toolEditor',$taskFlags).GetValue($taskForm)
+$taskBits=$taskEditor.GetControlFromPosition(1,0)
+$taskParam=$taskPattern.Nodes[0].Tag
+$taskBefore=[int]$taskEngine.GetMethod('pc_get').Invoke($null,@($taskParam))
+$taskBits.Controls[15].Checked=-not $taskBits.Controls[15].Checked
+$taskAfter=[int]$taskEngine.GetMethod('pc_get').Invoke($null,@($taskParam))
+if(($taskBefore -bxor $taskAfter) -band 65535 -ne 32768){throw '16th lane checkbox did not change the signed mask'}
+$taskTree.SelectedNode=$taskTree.Nodes[0]
+$taskTabs.SelectedIndex=4
+[System.Windows.Forms.Application]::DoEvents()
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System;using System.Reflection;using System.Windows.Forms;public static class ToolPressProbe{public static Control Find(Control root,string text){foreach(Control c in root.Controls){if(c is Button&&c.Text==text)return c;Control child=Find(c,text);if(child!=null)return child;}return null;}public static void Press(Control c){typeof(Control).GetMethod("OnMouseDown",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(c,new object[]{new MouseEventArgs(MouseButtons.Left,1,5,5,0)});}}'
+$taskButton=[ToolPressProbe]::Find($taskForm,'Repeat')
+[ToolPressProbe]::Press($taskButton)
+if([int]$taskEngine.GetMethod('pc_tool_state').Invoke($null,@(3)) -ne 1){throw 'Effect press not routed'}
+$taskFormType.GetMethod('ReleaseHeldTools',$taskFlags).Invoke($taskForm,@()) | Out-Null
+if([int]$taskEngine.GetMethod('pc_tool_state').Invoke($null,@(3)) -ne 0){throw 'Effect did not release'}
+"PASS: all 141 controls reachable; pattern bit 16 toggles; held effect routes and releases."
 $taskEngine.GetMethod('pc_panic').Invoke($null,@()) | Out-Null
 $taskFormType.GetField('dirty',$taskFlags).SetValue($taskForm,$false)
 $taskForm.Close();$taskForm.Dispose()
 "PASS: buffered live form; $taskPrior conductor invalidations over six seconds of playback; no hidden-panel invalidations."
+
 

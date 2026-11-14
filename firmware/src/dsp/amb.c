@@ -694,12 +694,18 @@ volatile int8_t en_mac[EN_NMAC];
 static int8_t pofs[P_NPARAMS];
 static int dd_off;                               /* (the density's slow drift, below: added to Density as heard) */
 static float dub_up;                            /* Dub turned up, 0..1: the echo darker, feeding back past its knob */                  /* what they add to the piece's parameters */
+#ifdef EN_DESKTOP
+static int desktop_offset(int p);
+#endif
 static int pe(int p)                            /* a parameter as heard: the piece's, moved by the master actions */
 {
     int v = par[p] + (par[p] || (p != P_SEQ && p != P_SEQ2) ? pofs[p] : 0);   /* (a sequence the piece keeps silent,
                                                   * level 0, stays silent: Energy doesn't wake it) */
     if (p == P_DENSITY)
         v += dd_off;
+#ifdef EN_DESKTOP
+    v+=desktop_offset(p);
+#endif
     return v < PARAMS[p].lo ? PARAMS[p].lo : v > PARAMS[p].hi ? PARAMS[p].hi : v;
 }
 static uint32_t pool = 0xAADu;                  /* Ionian until told */
@@ -1755,20 +1761,39 @@ static void ptg_run(int l, uint32_t n)
 }
 #ifdef EN_DESKTOP
 #include "../../../desktop/conductor.h"
-static pc_direction desktop_direction={0,70,85,7391};
+static pc_direction desktop_direction={0,70,85,7391,70};
 static unsigned desktop_counts[6],desktop_notes[3];
+#ifdef EN_HOST
+extern volatile uint32_t en_skin_hits;
+#endif
 static uint32_t desktop_last[3],desktop_sustain_until,desktop_tick;
 static unsigned desktop_seen,desktop_active;
-static int desktop_role=3;
+static int desktop_role=3,desktop_theme_due;
+static unsigned desktop_variations;
+static uint32_t desktop_lead_stage=~0u;
+static seq_t desktop_home[2];
+static int desktop_home_valid;
+static int desktop_offset(int p){
+ int k=p==P_DENSITY?0:p==P_LDENS?1:p==P_SKDENS?2:-1;
+ return k>=0&&par[p]?direction_lift(&desktop_direction,sixteenth/16u,k):0;
+}
 static void desktop_update(void);
 static void desktop_note(int part,uint32_t hold){
  desktop_seen|=1u<<part;desktop_last[part]=sixteenth;desktop_notes[part]++;
  if(part==2&&hold)desktop_sustain_until=sixteenth+hold;
 }
-void en_desktop_direction(int enabled,int strength,int space,int seed){
- desktop_direction=(pc_direction){enabled,strength,space,seed};
+void en_desktop_direction(int enabled,int strength,int space,int seed,int development){
+ desktop_direction=(pc_direction){enabled,strength,space,seed,development};
 }
 int en_desktop_direction_stat(int field){
+#ifdef EN_HOST
+ if(field==18)return (int)en_skin_hits;
+#endif
+ if(field==13)return (int)(desktop_tick/64u%8u);
+ if(field==14)return pe(P_DENSITY);
+ if(field==15)return pe(P_LDENS);
+ if(field==16)return (int)desktop_variations;
+ if(field==17)return pe(P_SKDENS);
  if(field==0)return desktop_role;
  if(field==8)return direction_role(&desktop_direction,desktop_tick/16u);
  if(field==9)return (int)desktop_active;
@@ -1779,7 +1804,7 @@ int en_desktop_direction_stat(int field){
 void en_desktop_direction_reset(void){
  memset(desktop_counts,0,sizeof desktop_counts);memset(desktop_notes,0,sizeof desktop_notes);
  memset(desktop_last,0,sizeof desktop_last);desktop_sustain_until=0;
- desktop_seen=desktop_active=0;desktop_role=3;desktop_tick=sixteenth;
+ desktop_seen=desktop_active=0;desktop_role=3;desktop_tick=sixteenth;desktop_home_valid=desktop_theme_due=0;desktop_variations=0;desktop_lead_stage=~0u;
 }
 static int desktop_admit(int part){
  int yes=direction_admit_role(&desktop_direction,part,sixteenth,desktop_role);
@@ -2007,6 +2032,23 @@ static int seq_note(const seq_t *q, int l, int s)   /* step s's note, transposed
     return n < 24 ? 24 : n > 108 ? 108 : n;
 }
 
+#ifdef EN_DESKTOP
+static void desktop_develop_sequences(void){
+ int l;
+ if(!desktop_home_valid){memcpy(desktop_home,sq,sizeof desktop_home);desktop_home_valid=1;}
+ if(!desktop_direction.enabled||!desktop_direction.development||(sixteenth&63u)||!sixteenth)return;
+ if((sixteenth/64u)%8u==5u)desktop_theme_due=1;
+ for(l=0;l<2;l++)if(!lock&&!sq_written[l]&&!par[P_SMODE]){
+  seq_t before=sq[l];
+  uint32_t local=direction_hash((uint32_t)desktop_direction.seed^((sixteenth/64u*97u)+(uint32_t)l));
+  if(!local)local=1;
+  int evolve=direction_lift(&desktop_direction,sixteenth/16u,3);
+  if((sixteenth/64u)%8u==5u)sq[l]=desktop_home[l];
+  else if(evolve)seq_vary(&sq[l],&local,nsteps?nsteps:7,40+desktop_direction.development/2,evolve,!l);
+  if(memcmp(&before,&sq[l],sizeof before))desktop_variations++;
+ }
+}
+#endif
 static void seq_tick(void)                       /* a sixteenth: the sequences' steps, the repeats */
 {
     static const uint8_t DT[6] = {2, 3, 4, 6, 8, 16};   /* the repeats' times (the echo's), in sixteenths */
@@ -2016,11 +2058,18 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
         ar_tick_bar();
         seq_publish();
     }
+#ifdef EN_DESKTOP
+    desktop_develop_sequences();
+#endif
     if (!(sixteenth & 15u))                      /* a bar line: the performer, when a pass ended on it (at most every
                                                   * 4 bars), or every 16 */
         for (l = 0; l < 2; l++)
             if (++sq_bars[l] >= 16u || (sq_wrap[l] && sq_bars[l] >= 4u)) {
-                if (!lock && !sq_written[l] && !par[P_SMODE])
+                if (!lock && !sq_written[l] && !par[P_SMODE]
+#ifdef EN_DESKTOP
+                    && !(desktop_direction.enabled&&desktop_direction.development&&!(sixteenth&63u))
+#endif
+                   )
                     seq_vary(&sq[l], &sq_rng, nsteps ? nsteps : 7, pe(P_MOTION), pe(P_EVOLVE), !l);   /* (Sequence
                                                   * 2's length stays the knob's: the user, 2026-10-28) */
                 sq_bars[l] = 0;
@@ -3088,6 +3137,18 @@ static void lead_plan(void)                      /* the next phrase: the group's
             seq_rand(&ld_rng) % 100u >= (uint32_t)ld_mem)
             ld_vary(&ld_bank[ld_slot]);         /* (a pass, from its third: 1 - Memory a pass, one variation; the
                                                   * block's Memory) */
+#ifdef EN_DESKTOP
+        if(desktop_direction.enabled&&desktop_direction.development&&
+           ((sixteenth/64u)%8u==3u||(sixteenth/64u)%8u==6u)&&desktop_lead_stage!=sixteenth/64u&&
+           !(ld_bank[ld_slot].cm&LD_PLAYED)){
+            ld_motif_t before=ld_bank[ld_slot];
+            ld_vary(&ld_bank[ld_slot]);
+            if(ld_bank[ld_slot].n!=before.n)ld_bank[ld_slot]=before;
+            else memcpy(ld_bank[ld_slot].dur,before.dur,sizeof before.dur);
+            if(memcmp(&before,&ld_bank[ld_slot],sizeof before))desktop_variations++;
+            desktop_lead_stage=sixteenth/64u;
+        }
+#endif
         ld_pair++;
         ld_step = 0;
         if (ld_bank[ld_slot].heard < 255)
@@ -3454,6 +3515,9 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
     }
     if (ld_key >= 0)                             /* (the keys play it: its own phrases wait) */
         return;
+#ifdef EN_DESKTOP
+    if(desktop_direction.enabled&&desktop_theme_due&&!ld_n&&ld_due!=1){ld_cb=1;desktop_theme_due=0;}
+#endif
     if (!ld_n && ld_due == 1) {                  /* inside a pair (or a sentence): the next phrase on the first beat
                                                   * after its breath */
         if (ld_gap)
@@ -3468,7 +3532,11 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
                  desktop_admit(0) &&
 #endif
                  (ld_due || ld_cb || seq_rand(&ld_rng) % 100u < (uint32_t)(20 + 6 * pe(P_LDENS) / 10) /
-                                                                   (ar_sec == EN_SEC_FLOW ? 3u : 1u)))
+                                                                   (ar_sec == EN_SEC_FLOW
+#ifdef EN_DESKTOP
+                                                                    && !(desktop_direction.enabled&&desktop_direction.development&&direction_lift(&desktop_direction,sixteenth/16u,1)>=10)
+#endif
+                                                                    ? 3u : 1u)))
             lead_plan(), planned = 1;            /* (the block's next pair, or the theme due, at once; a block not
                                                   * before Lead in bars from the piece's start, never in Emerge, nor
                                                   * before the theme's been thought of: its 4 draws, a bar each; Solo and
@@ -3577,7 +3645,11 @@ static void wild_tick(int st)
     if (en_frozen || (mutes & EN_M_WILD)) return;
 #ifndef EN_LEGACY_TEST_BANK
     if (par[P_SKLEVEL]) {
-        const unsigned kind=taiko_rhythm_hit(en_beat,sixteenth,par[P_SKDENS]*127/100,0);
+        int density=par[P_SKDENS];
+#ifdef EN_DESKTOP
+        density+=desktop_offset(P_SKDENS);density=density<0?0:density>100?100:density;
+#endif
+        const unsigned kind=taiko_rhythm_hit(en_beat,sixteenth,density*127/100,0);
         const unsigned core=TAIKO_RHY[en_beat].v[sixteenth%TAIKO_RHY[en_beat].len];
         if(kind && (en_load<=75u || core)) {
             const int vel=kind==2u?113:kind==3u?97:kind==4u?88:76;
