@@ -4,7 +4,7 @@
 
 - Preserve the user-approved musical responsiveness of 0.4. The first MIDI-input build retains that exact audio-engine DLL.
 - Generic MIDI keyboard/controller input, sustain, channel filtering, controller learning and release behavior were delivered in 0.5.0.
-- Physical MPK Mini Plus playing and cable-disconnect validation still need user testing. No Orba development or device-specific work.
+- Physical MPK Mini Plus playing, MIDI Learn and cable-disconnect validation passed on 14 November 2026. No Orba development or device-specific work.
 
 ## Controller purchases - deliberately deferred (14 November 2026)
 
