@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;using System.Collections.Generic;using System.Drawing;using System.IO;using System.Windows.Forms;
 partial class NightClaw {
- MidiInput midiInput;MidiRouter midiRouter;readonly MidiBindings midiBindings=new MidiBindings();
+ MidiInput midiInput;MidiRouter midiRouter;readonly MidiBindings midiBindings=new MidiBindings();readonly MidiLearnDetector midiLearnDetector=new MidiLearnDetector();
  ComboBox midiDevice,midiChannel,midiTarget;CheckBox midiBackground,midiPads;Label midiStatus,midiLearnStatus;
  DataGridView midiGrid;Button midiConnect,midiLearn;Timer midiTimer;bool midiOwnsLead,midiAppActive,midiTopology;
  string midiSignature="";int midiLearnTarget=-1,midiTicks;string midiLast="No MIDI messages received.";
@@ -24,7 +24,7 @@ partial class NightClaw {
   midiBackground=new CheckBox{Text="Play MIDI in the background",ForeColor=Bone,Width=280,Height=38};options.Controls.Add(midiBackground);
   midiPads=new CheckBox{Text="Creature pads: channel 10, notes 48-55",ForeColor=Bone,Width=380,Height=38};options.Controls.Add(midiPads);
   var learn=new FlowLayoutPanel{Dock=DockStyle.Fill};root.Controls.Add(learn,0,3);midiTarget=Combo();midiTarget.Dock=DockStyle.None;midiTarget.Width=260;midiTarget.Items.AddRange(MidiTargets);midiTarget.SelectedIndex=0;learn.Controls.Add(midiTarget);
-  var arm=Btn("Learn next knob");midiLearn=arm;arm.Click+=(s,e)=>{if(!midiInput.Connected){midiLearnStatus.Text="Connect a MIDI controller first.";return;}if(midiLearnTarget>=0){CancelMidiLearn();midiLearnStatus.Text="MIDI Learn cancelled.";return;}midiLearnTarget=midiTarget.SelectedIndex;midiLearn.Text="Cancel learn";midiLearnStatus.Text="Move the knob for "+MidiTargets[midiLearnTarget]+". Pedal and panic controls are reserved.";};learn.Controls.Add(arm);
+  var arm=Btn("Learn next knob");midiLearn=arm;arm.Click+=(s,e)=>{if(!midiInput.Connected){midiLearnStatus.Text="Connect a MIDI controller first.";return;}if(midiLearnTarget>=0){CancelMidiLearn();midiLearnStatus.Text="MIDI Learn cancelled.";return;}midiLearnTarget=midiTarget.SelectedIndex;midiLearn.Text="Cancel learn";midiLearnStatus.Text="Turn the knob for "+MidiTargets[midiLearnTarget]+" through part of its range. Pedal and panic controls are reserved.";};learn.Controls.Add(arm);
   var clear=Btn("Unassign");clear.Click+=(s,e)=>{CancelMidiLearn();midiBindings.Remove(midiTarget.SelectedIndex);UpdateMidiMap();midiLearnStatus.Text="Assignment removed.";};learn.Controls.Add(clear);
   var save=Btn("Save map");save.Click+=(s,e)=>SaveMidiMap();learn.Controls.Add(save);var load=Btn("Load map");load.Click+=(s,e)=>LoadMidiMap();learn.Controls.Add(load);
   midiLearnStatus=TextLabel("Select a target, press Learn next knob, then move a controller knob.",12,Purple);root.Controls.Add(midiLearnStatus,0,4);
@@ -51,7 +51,7 @@ partial class NightClaw {
  void ResetMidiNotes(){if(midiRouter!=null)midiRouter.Reset();midiOwnsLead=false;if(midiInput!=null)midiInput.Clear();}
  void MidiDeactivate(){midiAppActive=false;if(midiBackground==null||!midiBackground.Checked){ResetMidiNotes();Engine.pc_note(-1,0);}else if(!midiOwnsLead)Engine.pc_note(-1,0);}
  void MidiControl(int channel,int cc,int value){
-  if(midiLearnTarget>=0&&MidiBindings.AllowedCC(cc)){int learned=midiLearnTarget;midiBindings.Assign(learned,channel,cc);CancelMidiLearn();UpdateMidiMap();
+  if(midiLearnDetector.Offer(midiLearnTarget,channel,cc,value)){int learned=midiLearnTarget;midiBindings.Assign(learned,channel,cc);CancelMidiLearn();UpdateMidiMap();ShowMidiRow(learned);
    // Move the target list on to the next unassigned target, so learning knob after knob doesn't keep overwriting the first one.
    int next=NextMidiTarget(learned);string done=MidiTargets[learned]+" learned channel "+(channel+1)+", CC "+cc+".";
    if(next>=0){midiTarget.SelectedIndex=next;midiLearnStatus.Text=done+" Next: "+MidiTargets[next]+". Press Learn next knob.";}else midiLearnStatus.Text=done+" Every target is assigned.";}
@@ -74,9 +74,10 @@ partial class NightClaw {
   else globalRows[0].Set(Engine.pc_min(tempo),Engine.pc_max(tempo),scaled);
   refreshing=prior;
  }
+ void ShowMidiRow(int row){if(row<0||row>=midiGrid.Rows.Count)return;midiGrid.CurrentCell=midiGrid.Rows[row].Cells[0];if(row<midiGrid.FirstDisplayedScrollingRowIndex||row>=midiGrid.FirstDisplayedScrollingRowIndex+midiGrid.DisplayedRowCount(false))midiGrid.FirstDisplayedScrollingRowIndex=row;}
  int NextMidiTarget(int from){for(int i=1;i<=MidiTargets.Length;i++){int t=(from+i)%MidiTargets.Length;if(midiBindings.ForTarget(t)==null)return t;}return -1;}
  void CancelMidiLearn(){midiLearnTarget=-1;if(midiLearn!=null)midiLearn.Text="Learn next knob";}
- void UpdateMidiMap(){midiGrid.Rows.Clear();for(int i=0;i<MidiTargets.Length;i++){var b=midiBindings.ForTarget(i);midiGrid.Rows.Add(MidiTargets[i],b==null?"-":(b.Channel+1).ToString(),b==null?"-":b.CC.ToString(),b==null?"-":midiValues[i].ToString());}}
+ void UpdateMidiMap(){int top=midiGrid.Rows.Count>0?midiGrid.FirstDisplayedScrollingRowIndex:0;midiGrid.Rows.Clear();for(int i=0;i<MidiTargets.Length;i++){var b=midiBindings.ForTarget(i);midiGrid.Rows.Add(MidiTargets[i],b==null?"-":(b.Channel+1).ToString(),b==null?"-":b.CC.ToString(),b==null?"-":midiValues[i].ToString());}if(top>0&&top<midiGrid.Rows.Count)midiGrid.FirstDisplayedScrollingRowIndex=top;}
  void UpdateMidiValues(){if(midiGrid.Visible){for(int i=0;i<MidiTargets.Length;i++)if(midiBindings.ForTarget(i)!=null){string value=midiValues[i].ToString();if(Convert.ToString(midiGrid.Rows[i].Cells[3].Value)!=value)midiGrid.Rows[i].Cells[3].Value=value;}if(midiInput.Connected)midiStatus.Text=midiLast+(midiAppActive||midiBackground.Checked?"":" / background input disabled");}}
  void SaveMidiMap(){CancelMidiLearn();using(var d=new SaveFileDialog{Filter="NightClaw MIDI map|*.xml",DefaultExt="xml",FileName="NightClaw-MIDI-map"}){if(d.ShowDialog(this)!=DialogResult.OK)return;try{string tmp=d.FileName+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(tmp,midiBindings.Export());if(File.Exists(d.FileName))File.Replace(tmp,d.FileName,null);else File.Move(tmp,d.FileName);}finally{if(File.Exists(tmp))File.Delete(tmp);}midiLearnStatus.Text="Controller map saved.";}catch(Exception ex){midiLearnStatus.Text="Could not save controller map: "+ex.Message;}}}
  void LoadMidiMap(){CancelMidiLearn();using(var d=new OpenFileDialog{Filter="NightClaw MIDI map|*.xml"}){if(d.ShowDialog(this)!=DialogResult.OK)return;try{if(new FileInfo(d.FileName).Length>262144)throw new InvalidDataException("Controller map is too large.");midiBindings.Import(File.ReadAllText(d.FileName));CancelMidiLearn();UpdateMidiMap();midiLearnStatus.Text="Controller map loaded.";}catch(Exception ex){midiLearnStatus.Text="Could not load controller map: "+ex.Message;}}}

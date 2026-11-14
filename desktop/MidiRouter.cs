@@ -42,3 +42,16 @@ sealed class MidiBindings {
  }
  public static int Scaled(int target,int value){int v=Math.Max(0,Math.Min(127,value));return target==11?(v*4096+63)/127:(v*100+63)/127-(target<4?50:0);}
 }
+// MIDI Learn waits for a deliberate turn: the first controller whose value moves
+// across at least Span steps since Learn was armed. A single message, or a
+// controller that is already streaming small jitter (a resting joystick or a
+// noisy knob), is not enough to take the assignment.
+sealed class MidiLearnDetector {
+ public const int Span=12;
+ readonly Dictionary<int,int[]> seen=new Dictionary<int,int[]>();int target=-1;
+ public void Reset(int newTarget){target=newTarget;seen.Clear();}
+ public bool Offer(int learnTarget,int channel,int cc,int value){
+  if(learnTarget!=target)Reset(learnTarget);if(learnTarget<0||!MidiBindings.AllowedCC(cc))return false;
+  int key=channel*128+cc;int[] r;if(!seen.TryGetValue(key,out r)){seen[key]=new[]{value,value};return false;}
+  if(value<r[0])r[0]=value;if(value>r[1])r[1]=value;if(r[1]-r[0]<Span)return false;Reset(-1);return true;}
+}

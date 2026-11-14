@@ -20,6 +20,10 @@ static class MidiTests {
   var map=new MidiBindings();map.Assign(0,0,21);map.Assign(1,0,21);Check(map.ForTarget(0)==null&&map.Find(0,21)==1,"one control has one target");map.Assign(1,1,22);Check(map.Find(0,21)==-1,"reassignment removes old control");
   var copy=new MidiBindings();copy.Import(map.Export());Check(copy.Find(1,22)==1,"controller map round trip");string before=copy.Export();
   foreach(string bad in new[]{"<wrong/>","<!DOCTYPE a [<!ENTITY x SYSTEM 'file:///nope'>]><NightClawMidiMap version='1'/>","<NightClawMidiMap version='1'><Binding target='0' channel='0' cc='64'/></NightClawMidiMap>","<NightClawMidiMap version='1'><Binding target='0' channel='0' cc='21'/><Binding target='0' channel='0' cc='22'/></NightClawMidiMap>"}){bool failed=false;try{copy.Import(bad);}catch(Exception){failed=true;}Check(failed&&copy.Export()==before,"invalid map atomic rejection");}
+  var learn=new MidiLearnDetector();Check(!learn.Offer(3,0,21,100),"one message does not learn");
+  for(int v=60;v<=62;v++)Check(!learn.Offer(3,0,1,v),"joystick jitter does not learn");
+  Check(!learn.Offer(3,0,74,40)&&!learn.Offer(3,0,74,46)&&learn.Offer(3,0,74,52),"deliberate turn learns that knob");
+  Check(!learn.Offer(4,0,74,52),"new target starts fresh");Check(!learn.Offer(4,0,64,0)&&!learn.Offer(4,0,64,127),"pedal never learns");
   Check(MidiBindings.Scaled(0,0)==-50&&MidiBindings.Scaled(0,127)==50&&MidiBindings.Scaled(4,0)==0&&MidiBindings.Scaled(4,127)==100,"CC scaling");Check(MidiBindings.Scaled(11,0)==0&&MidiBindings.Scaled(11,127)==4096,"master scaling");
   int wakes=0;using(var input=new MidiInput(()=>wakes++)){
    var flags=BindingFlags.Instance|BindingFlags.NonPublic;typeof(MidiInput).GetField("accepting",flags).SetValue(input,true);var receive=typeof(MidiInput).GetMethod("Receive",flags);
