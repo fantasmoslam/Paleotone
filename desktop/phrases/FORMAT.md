@@ -54,9 +54,9 @@ Drum forms use hit kinds in place of degrees: `B` the low boom, `g` a ghost or m
 ## Five-note scenes
 
 In a pentatonic scene a degree is read in the scale's seven-note parent (Aeolian for minor pentatonic, Ionian for
-major), and a note the scale lacks moves to its neighbour in the scale: the one in the direction the line is going,
+major), and a note the scale lacks moves to its neighbour in the scale: the one in the direction the line is going (to its next different note),
 or the other one if that keeps the line's shape (up, down or the same into and out of the note) and the first
-doesn't. If neither keeps it, the note is let go and the note before it is held through its time, as a player
+doesn't; a repeated note goes where the one before it went. If neither keeps it, the note is let go and the note before it is held through its time, as a player
 skips a passing tone the scale hasn't got. Any other scale the player sets up is read the same way, from Aeolian
 if it has a minor third over its root and Ionian if not. The
 checker plays every form through both pentatonic scales on every chord root: if it would lose its last note or
@@ -72,7 +72,7 @@ The checker enforces these on every form, and on every family in every mode and 
    or 4, in any octave), unless it is a tension that the next note resolves a step down onto a chord tone.
 3. **Strong beats.** A note off the chord on beat 1 or 3 is reached or left by step.
 4. **Leaps turn back.** In a Lead form, after a leap of a fourth or more (3 degrees) the next note moves the other
-   way. Bass and accompaniment may leap freely (octaves, fifths, broken chords).
+   way or repeats (a call's repeated note), never on the same way. Bass and accompaniment may leap freely (octaves, fifths, broken chords).
 5. **Range.** A Lead form spans at most 10 degrees, an accompaniment form 12, a bass form 11.
 6. **Endings.** The last note is a chord tone. An `answer` form, and the `idea` of an `arrival` or `withdrawal`
    family, ends closed (the root or the fifth) and is held a quarter or longer. The `idea` of an `opening`,
@@ -81,7 +81,8 @@ The checker enforces these on every form, and on every family in every mode and 
 8. **Forms differ.** No two forms in a family are the same. `restrained` has no more notes than `idea` and no wider
    range; `intense` has more notes, a wider range or a higher top than `idea`.
 9. **Families differ.** No two families' ideas have the same rhythm and the same contour (up, down or the same at
-   each step), so every family is its own idea, not a transposition or a renaming of another.
+   each step), so every family is its own idea, not a transposition or a renaming of another; and no form of one
+   family is note for note a form of another.
 10. **Drums.** A drum form's first hit is on beat 1 unless its job is `transition`; a drum `idea` fills a whole
     bar or two.
 

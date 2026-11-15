@@ -150,20 +150,26 @@ def pent_map(degs, scale, parent, croot):
         if inscale(s):
             out.append(s)
             continue
+        if i and degs[i] == degs[i - 1] and out[-1] is not None:   # (a note repeated: where the one before went)
+            out.append(out[-1])
+            continue
         if i + 1 < len(semis) and semis[i + 1] != s:
             way = 1 if semis[i + 1] > s else -1
+        elif i + 1 < len(semis) and any(x != s for x in semis[i + 1:]):
+            way = 1 if next(x for x in semis[i + 1:] if x != s) > s else -1
         elif i > 0 and semis[i - 1] != s:
             way = 1 if s > semis[i - 1] else -1
         else:
             way = -1
         prev = next((x for x in reversed(out) if x is not None), None)
+        j = next((j for j in range(i + 1, len(degs)) if degs[j] != degs[i]), None)   # (the next note not this one again)
         pick = None
         for w in (way, -way):
             c = s + w
             while not inscale(c):
                 c += w
             if (prev is None or sign(c - prev) == sign(degs[i] - degs[i - 1])) and \
-               (i + 1 == len(semis) or sign(semis[i + 1] - c) == sign(degs[i + 1] - degs[i])):
+               (j is None or sign(semis[j] - c) == sign(degs[j] - degs[i])):
                 pick = c
                 break
         out.append(pick if pick is not None or i == 0 else None)
@@ -213,8 +219,8 @@ def check_form(fam, form, ts):
                 raise err(f"note {k + 1} (degree {d}) is off the chord on a strong beat and not reached or left by step")
         if part == "lead" and prv and k + 1 < len(ns):
             leap = d - prv[2]
-            if abs(leap) >= 3 and sign(nxt[2] - d) != -sign(leap):
-                raise err(f"note {k + 2} doesn't turn back after the leap into note {k + 1}")
+            if abs(leap) >= 3 and sign(nxt[2] - d) == sign(leap):
+                raise err(f"note {k + 2} goes on the same way after the leap into note {k + 1}")
     last = ns[-1]
     if not on_chord(last[2]):
         raise err(f"ends on degree {last[2]}, not a chord tone")
@@ -249,7 +255,7 @@ def rhythm(ts):
 
 
 def check(fams):
-    errs, ids, ideas = [], {}, {}
+    errs, ids, ideas, forms_seen = [], {}, {}, {}
     for fam in fams:
         try:
             fid, where = fam["id"], fam["where"]
@@ -300,6 +306,12 @@ def check(fams):
             if key in ideas:
                 raise Fail(f"{where}: {fid}: its idea has the same rhythm and contour as {ideas[key]}'s")
             ideas[key] = fid
+            for f, t in ts.items():                  # (and no form is another family's form)
+                fk = (fam["part"], tuple(t))
+                if fk in forms_seen:
+                    raise Fail(f"{where}: {fid}: its '{f}' is the same as {forms_seen[fk]}")
+            for f, t in ts.items():
+                forms_seen[(fam["part"], tuple(t))] = f"{fid}'s '{f}'"
             fam["ts"] = ts
         except Fail as e:
             errs.append(str(e))
