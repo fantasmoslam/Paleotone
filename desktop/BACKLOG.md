@@ -15,6 +15,6 @@
 
 ## Other work awaiting its turn
 
-- MIDI velocity, pitch-bend and aftertouch expression; wider action mappings and output feedback.
+- Velocity, pitch bend and five learnable actions are in; aftertouch, more actions and MIDI output feedback remain.
 - Tablet remote control.
 - Expanded offline sound-bank integration. Further sound-design batches remain paused at the user's request.
