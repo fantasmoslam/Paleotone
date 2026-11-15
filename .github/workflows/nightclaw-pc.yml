@@ -69,6 +69,16 @@ jobs:
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--self-test", "$env:RUNNER_TEMP\nightclaw-qa") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\nightclaw-qa\self-test.log"
           if ($p.ExitCode) { throw "Native tests failed" }
+      - name: Interface screenshots (every page, for UI review)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\nightclaw-shots" | Out-Null
+          $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--smoke", "$env:RUNNER_TEMP\nightclaw-shots\instrument.png") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode) { throw "Interface screenshots failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightClaw-PC-screenshots
+          path: ${{ runner.temp }}/nightclaw-shots/
       - name: Long render (two hours of audio through the app's engine calls)
         shell: pwsh
         run: |
