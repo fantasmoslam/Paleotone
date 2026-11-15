@@ -189,8 +189,10 @@ def check_form(fam, form, ts):
     part, job, fid = fam["part"], fam["job"], fam["id"]
     where = fam["forms"][form][1]
     err = lambda msg: Fail(f"{where}: {fid} {form}: {msg}")
-    if len(ts) > MAX_ENTRIES[part]:
-        raise err(f"{len(ts)} entries, at most {MAX_ENTRIES[part]} for {part}")
+    entries = len(ts) + sum(1 for t in ts if t[0] != REST and t[2] & MARKS[","] and t[1] > 1)   # (a breath is a
+    if entries > MAX_ENTRIES[part]:                                                # sixteenth's rest: an entry)
+        raise err(f"{entries} entries, at most {MAX_ENTRIES[part]} for {part}"
+                  + (" (a ',' breath takes one)" if entries > len(ts) else ""))
     total = sum(t[1] for t in ts)
     if total > MAX_LEN[part]:
         raise err(f"{total} sixteenths long, at most {MAX_LEN[part]} for {part}")

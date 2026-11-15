@@ -7,17 +7,20 @@
  *   one marked seven notes only in a scene of another scale, and mostly the job the arc's moment wants;
  *   a form taken as a motif keeps its rhythm whole (its total length; a breath a sixteenth's rest from its note),
  *   in a seven-note scene its degrees as written (an octave apart at most), in any other its line's shape (the
- *   checker's five-note reading) with a note let go held by the one before; the same seed plays the same.
+ *   checker's five-note reading) with a note let go held by the one before; the same seed plays the same;
+ *   a bank call answered by its family's answer form as written; its marks played as the voice can sound them.
  *   gcc -std=c99 -Wall -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o test_bank desktop/phrases/tests/test_bank.c \
  *       firmware/src/dsp/amb.c pt.o -lm */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
 #include "amb.h"
 #include "phrase_bank.h"
 #include "phrase_pent.h"
+#include "phrase_profiles.h"
 void en_midi_out(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
 void en_desktop_direction(int, int, int, int, int);
 void en_desktop_direction_reset(void);
@@ -214,6 +217,97 @@ static void forms(int piece, int mode)           /* (mode: the scene's, -1, or a
         }
 }
 
+
+/* the bank's answers and marks: at Bank 100 a bank call is answered by its family's answer form (its rhythm as
+ * written, a breath its sixteenth's rest; its steps as written in a seven-note scene, but where a held note is fitted
+ * to another chord), and its marks are played as the voice can sound them; at Bank 0 none are */
+extern volatile unsigned en_lead_marks[6], en_lead_bank_answers;
+extern int8_t en_lead_plan_dg[16];
+extern uint8_t en_lead_plan_dur[16], en_lead_plan_n, en_lead_plan_pb;
+extern int16_t en_lead_plan_fam;
+static int written_answer(int f, int8_t *dg, uint8_t *du)   /* (its notes and rests as the engine lays them out) */
+{
+    const pb_family_t *F = &PB_FAM[f];
+    const pb_note_t *q = &PB_NOTE[F->first[PB_F_ANSWER]];
+    int i, e = 0;
+    for (i = 0; i < F->n[PB_F_ANSWER]; i++) {
+        if (q[i].deg == PB_REST) {
+            if (e && dg[e - 1] == LD_REST)
+                du[e - 1] = (uint8_t)(du[e - 1] + q[i].len);
+            else
+                dg[e] = LD_REST, du[e++] = q[i].len;
+        } else if ((q[i].mark & PB_BREATH) && q[i].len > 1 && e + 2 <= 16) {
+            dg[e] = q[i].deg, du[e++] = (uint8_t)(q[i].len - 1);
+            dg[e] = LD_REST, du[e++] = 1;
+        } else
+            dg[e] = q[i].deg, du[e++] = q[i].len;
+    }
+    return e;
+}
+static void answers_and_marks(int piece, int voice, unsigned *marks, int *answers, int *exact, int *steps, int bank)
+{
+    const uint16_t pl = start(piece, 7391, bank, 0);
+    uint8_t phr = en_lead_phr;
+    long b, blocks = (long)SECS * 44100 / 256;
+    int k;
+    if (voice >= 0)
+        en_set(P_LVOICE, voice);
+    for (k = 0; k < 6; k++)
+        en_lead_marks[k] = 0;
+    en_lead_bank_answers = 0;
+    for (b = 0; b < blocks; b++) {
+        en_render(buf, 256, 2048);
+        if (en_lead_phr != phr) {
+            phr = en_lead_phr;
+            if (en_lead_plan_pb == 2 && en_lead_plan_fam >= 0) {
+                int8_t wd[16];
+                uint8_t wu[16];
+                const int n = written_answer(en_lead_plan_fam, wd, wu);
+                int i, same = n == en_lead_plan_n, st = 1, pw = -999, pg = -999, aug = 0;
+                for (i = 0; same && i < n; i++)  /* (as written, or a calm block's values doubled) */
+                    same = (wu[i] == en_lead_plan_dur[i] || (aug && (wu[i] < 16 ? 2 * wu[i] : 32) == en_lead_plan_dur[i])) &&
+                           (wd[i] == LD_REST) == (en_lead_plan_dg[i] == LD_REST);
+                if (!same && aug == 0) {
+                    aug = 1;
+                    for (i = 0, same = n == en_lead_plan_n; same && i < n; i++)
+                        same = (wu[i] < 16 ? 2 * wu[i] : 32) == en_lead_plan_dur[i] &&
+                               (wd[i] == LD_REST) == (en_lead_plan_dg[i] == LD_REST);
+                }
+                aug = 0;
+                if (!seven(pl)) {                /* (five notes: a note let go is held by the one before; the length
+                                                  * kept) */
+                    int tw = 0, tp = 0;
+                    for (i = 0; i < n; i++)
+                        tw += wu[i];
+                    for (i = 0; i < en_lead_plan_n; i++)
+                        tp += en_lead_plan_dur[i];
+                    same = tp == tw || (tp > tw && tp <= 2 * tw);
+                }
+                if (getenv("BANK_DEBUG") && !same) {
+                    printf("answer %s:", en_desktop_bank_id(en_lead_plan_fam));
+                    for (i = 0; i < n; i++) printf(" %d/%d", wd[i], wu[i]);
+                    printf(" | played");
+                    for (i = 0; i < en_lead_plan_n; i++) printf(" %d/%d", en_lead_plan_dg[i], en_lead_plan_dur[i]);
+                    printf("\n");
+                }
+                for (i = 0; same && i < n; i++)
+                    if (wd[i] != LD_REST) {
+                        if (pw > -999)
+                            st &= en_lead_plan_dg[i] - pg == wd[i] - pw;
+                        pw = wd[i], pg = en_lead_plan_dg[i];
+                    }
+                (*answers)++;
+                *exact += same;
+                *steps += same && st && seven(pl);
+            }
+        }
+    }
+    for (k = 0; k < 6; k++)
+        marks[k] += en_lead_marks[k];
+    CHECK(bank || (!en_lead_bank_answers && !en_lead_marks[0] && !en_lead_marks[1] && !en_lead_marks[3]),
+          "scene %d, Bank 0: bank answers or marks played", piece);
+}
+
 int main(void)
 {
     int s, tot[3][4] = {{0}};
@@ -258,6 +352,42 @@ int main(void)
         forms(s, -1);
     forms(0, MODE_PENT_MAJ);                     /* (no factory scene is in the major pentatonic) */
     forms(0, MODE_LYDIAN);
+    {
+        unsigned mk[6] = {0}, mp[6] = {0}, mh[6] = {0}, m0[6] = {0};
+        int an = 0, ex = 0, st = 0, sev = 0, d0 = 0, pluck = -1, harm = -1, v, k;
+        const en_param_t *pi = en_param_info(P_LVOICE);
+        char nm[64];
+        for (s = 0; s < EN_NPIECES; s++) {
+            const int before = an;
+            int16_t pp[P_NPARAMS];
+            uint16_t pl;
+            en_piece(s, pp, &pl);
+            answers_and_marks(s, -1, mk, &an, &ex, &st, 100);
+            if (seven(pl))
+                sev += an - before;
+        }
+        CHECK(an > 0 && ex == an, "Bank 100: %d of %d bank answers laid out as written", ex, an);
+        CHECK(sev > 0 && 100 * st >= 95 * sev, "Bank 100: %d of %d bank answers in seven-note scenes step as written", st, sev);
+        CHECK(mk[0] > 0 && mk[1] > 0 && mk[3] > 0 && mk[2] > 0, "Bank 100: marks played: short %u, accent %u, slur %u, "
+              "scoop %u", mk[0], mk[1], mk[2], mk[3]);
+        for (v = pi->lo; v <= pi->hi; v++) {     /* (a plucked voice; a harmonica: a blown model, its breath short) */
+            en_param_text(P_LVOICE, v, nm);
+            if (pluck < 0 && v < PB_PROF_LEAD_N && !(PB_PROF_LEAD[v].marks & PB_SLUR) && PB_PROF_LEAD[v].lo)
+                pluck = v;
+            if (!strcmp(nm, "Harmonica"))
+                harm = v;
+        }
+        CHECK(pluck >= 0 && harm >= 0, "a plucked model and the harmonica on the Lead's list (%d, %d)", pluck, harm);
+        for (k = 0; k < 4 && pluck >= 0; k++)
+            answers_and_marks(k == 0 ? 0 : k == 1 ? 4 : k == 2 ? 10 : 14, pluck, mp, &d0, &d0, &d0, 100);
+        CHECK(!mp[2] && mp[0] + mp[1] > 0, "a plucked voice slurs nothing (%u slurs), its other marks played", mp[2]);
+        for (k = 0; k < 4 && harm >= 0; k++)
+            answers_and_marks(k == 0 ? 0 : k == 1 ? 7 : k == 2 ? 10 : 19, harm, mh, &d0, &d0, &d0, 100);
+        CHECK(mh[5] > 0, "the harmonica's long notes let go at its longest (%u)", mh[5]);
+        answers_and_marks(4, -1, m0, &d0, &d0, &d0, 0);
+        printf("Bank answers: %d (%d as written); marks: short %u, accent %u, slur %u, scoop %u, breath %u; "
+               "the harmonica's notes cut at its longest: %u\n", an, ex, mk[0], mk[1], mk[2], mk[3], mk[4], mh[5]);
+    }
     printf("Bank 100: %d fresh ideas, %d families drawn; Bank 50: %d of %d the bank's\n", tot[1][0], tot[1][2], tot[2][1],
            tot[2][0]);
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");

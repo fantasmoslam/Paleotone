@@ -45,7 +45,7 @@ A pitched form is a list of tokens, `<degree>/<length><marks>`, or `r/<length>` 
 - **Length:** sixteenths, 1 to 32. Onsets follow from the lengths, so the first note is on the phrase's downbeat
   unless the form starts with a rest.
 - **Marks:** `.` short (half its length sounds, the rest is silence), `>` accented, `~` slurred into the next note
-  (no new attack; the Lead glides), `^` scooped from below, `,` a breath after it (the note ends early enough for
+  (no new attack; the Lead glides; a note not slurred into takes its own attack), `^` scooped from below, `,` a breath after it (the note ends early enough for
   the instrument's breath or bow change).
 
 Drum forms use hit kinds in place of degrees: `B` the low boom, `g` a ghost or mid stroke, `h` the high stroke,
@@ -66,7 +66,7 @@ more than a quarter of its notes, the family must say `scales 7`.
 
 The checker enforces these on every form, and on every family in every mode and every chord root.
 
-1. **Size.** Lead forms up to 16 entries (notes and rests) and 4 bars; bass and accompaniment up to 32 entries and
+1. **Size.** Lead forms up to 16 entries (notes and rests; a ',' breath is a sixteenth's rest, so it counts as one) and 4 bars; bass and accompaniment up to 32 entries and
    4 bars; drums up to 32 entries and 2 bars.
 2. **Held notes are chord tones.** A note of a dotted eighth or longer (6 sixteenths) is on the chord (degree 0, 2
    or 4, in any octave), unless it is a tension that the next note resolves a step down onto a chord tone.

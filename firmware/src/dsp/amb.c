@@ -2211,7 +2211,17 @@ typedef struct {
                                                   * another kind of chord its held notes are fitted; LD_KEEP: written,
                                                   * played in the octave it was written in; LD_PLAYED: the keys'
                                                   * theme, back at the arc's moments at any Memory) */
+#ifdef EN_DESKTOP
+    uint8_t mk[LD_MOTN];                         /* (desktop: a bank motif's marks, PB_SHORT ..; 0 the generator's) */
+    int16_t fam;                                 /* (the bank family it was taken from; -1 none) */
+    int8_t pbk;                                  /* (the octaves it was moved when taken: its answer's too) */
+#endif
 } ld_motif_t;
+#ifdef EN_DESKTOP
+#define LD_UNMARK(m) (memset((m)->mk, 0, sizeof (m)->mk), (m)->fam = -1, (m)->pbk = 0)
+#else
+#define LD_UNMARK(m) ((void)0)
+#endif
 #define LD_KEEP 0x8000u
 #define LD_PLAYED 0x2000u
 #define LD_CM 0x0FFFu
@@ -2266,7 +2276,24 @@ static uint8_t ld_draws;
 #ifdef EN_DESKTOP
 #include "phrase_bank.h"
 #include "phrase_pent.h"
+#include "phrase_profiles.h"
 static void ld_pb_reset(void);
+static uint8_t ld_pbphr;                         /* (the phrase planned: 1 a bank motif's, 2 its family's answer form) */
+static uint8_t ld_mk[LD_MOTN], ld_offat, ld_detach, ld_slur, ld_mvel = 90;   /* (its marks; the tick left at which the note
+                                                  * playing is let go, 0 none; the next note its own attack; the MIDI
+                                                  * velocity of the next note) */
+#ifdef EN_HOST
+volatile unsigned en_lead_marks[6], en_lead_bank_answers;
+int8_t en_lead_plan_dg[LD_MOTN];
+uint8_t en_lead_plan_dur[LD_MOTN], en_lead_plan_n, en_lead_plan_pb;
+int16_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
+                                                  * slurred, scooped; breaths; notes cut to the voice's longest) */
+#endif
+#define LD_PBANS (ld_pbphr == 2)
+#define LD_MVEL ld_mvel
+#else
+#define LD_PBANS 0
+#define LD_MVEL 90
 #endif
 static void ld_reseed(void)                      /* a new piece, or FORGET: new ideas (the bank drawn again as it's
                                                   * needed) */
@@ -2274,6 +2301,7 @@ static void ld_reseed(void)                      /* a new piece, or FORGET: new 
     int k;
     for (k = 0; k < 4; k++) {
         ld_bank[k].n = ld_bank[k].heard = 0;
+        LD_UNMARK(&ld_bank[k]);
         ld_bank[k].cm = 0;                       /* (the keys' theme gone with it: no LD_PLAYED left to bring an
                                                   * empty slot back at the arc's moments) */
     }
@@ -2305,6 +2333,7 @@ void en_lead_motif(int slot, const int8_t *off, const uint8_t *dur, int n)
     m->n = (uint8_t)n;
     m->heard = 0;
     m->cm = (uint16_t)(ld_cmask() | LD_KEEP);
+    LD_UNMARK(m);
     ld_next = (int8_t)(slot & 3);
     ld_prep = 0;
 }
@@ -2616,6 +2645,7 @@ static void ld_gen(ld_motif_t *m, float intensity, int role, const int8_t *g)
     m->n = (uint8_t)n;
     m->heard = 0;
     m->cm = (uint16_t)cm;
+    LD_UNMARK(m);
 }
 #ifdef EN_HOST
 static uint8_t ld_dk, ld_kd[4];                  /* (how the last draw was made; each slot's, LK_*: test readouts) */
@@ -2803,14 +2833,14 @@ int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: idea
 }
 #ifdef EN_HOST
 const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : ""; }
-static int ld_pb_fill(ld_motif_t *m, int f, int form);
+static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0);
 int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)   /* (a test's: family f's form as
                                                   * the Lead would take it now; its entries, 0 if none; the chord root's
                                                   * degree) */
 {
     ld_motif_t m;
     int i;
-    if (f < 0 || f >= PB_NFAM || form < 0 || form >= PB_NFORMS || !PB_FAM[f].n[form] || !ld_pb_fill(&m, f, form))
+    if (f < 0 || f >= PB_NFAM || form < 0 || form >= PB_NFORMS || !PB_FAM[f].n[form] || !ld_pb_fill(&m, f, form, -99))
         return 0;
     for (i = 0; i < m.n; i++)
         off[i] = m.off[i], dur[i] = m.dur[i];
@@ -2886,8 +2916,9 @@ static int ld_pb_pick(int job)                   /* a family for the job (-1: an
     }
     return -1;
 }
-static int ld_pb_fill(ld_motif_t *m, int f, int form)   /* family f's form as a motif over the chord now; 0 if it
-                                                  * can't be (none of its notes kept) */
+static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's form as a motif over the chord now,
+                                                  * its marks with it; moved bk0 octaves (-99: to the octave nearest the
+                                                  * register's centre); 0 if it can't be (none of its notes kept) */
 {
     const pb_family_t *F = &PB_FAM[f];
     const pb_note_t *q = &PB_NOTE[F->first[form]];
@@ -2913,7 +2944,7 @@ static int ld_pb_fill(ld_motif_t *m, int f, int form)   /* family f's form as a 
             if (e && m->off[e - 1] == LD_REST && m->dur[e - 1] + q[i].len <= 255)
                 m->dur[e - 1] = (uint8_t)(m->dur[e - 1] + q[i].len);
             else
-                m->off[e] = (int8_t)LD_REST, m->dur[e++] = q[i].len;
+                m->off[e] = (int8_t)LD_REST, m->mk[e] = 0, m->dur[e++] = q[i].len;
             continue;
         }
         if (ns != 7 && mp[k] == PB_GONE) {       /* (let go: the note before held through its time) */
@@ -2932,25 +2963,30 @@ static int ld_pb_fill(ld_motif_t *m, int f, int form)   /* family f's form as a 
             m->off[e] = (int8_t)(j + ns * o - r);
         }
         k++;
+        m->mk[e] = (uint8_t)(q[i].mark & ~PB_BREATH);
         if ((q[i].mark & PB_BREATH) && q[i].len > 1 && e + 2 <= LD_MOTN) {   /* (the breath: a sixteenth's rest) */
             m->dur[e++] = (uint8_t)(q[i].len - 1);
-            m->off[e] = (int8_t)LD_REST, m->dur[e++] = 1;
+            m->off[e] = (int8_t)LD_REST, m->mk[e] = 0, m->dur[e++] = 1;
         } else
             m->dur[e++] = q[i].len;
     }
     for (i = 0, k = 0; i < e; i++)               /* (the octave nearest the register's centre) */
         if (m->off[i] != LD_REST)
             sum += m->off[i], k++;
-    for (i = -3; i <= 3 && k; i++) {
+    for (i = -3; i <= 3 && k && bk0 == -99; i++) {
         const int d = sum + (i * ns - c0) * k;
         if ((d < 0 ? -d : d) < bd)
             bd = d < 0 ? -d : d, bk = i;
     }
+    if (bk0 != -99)
+        bk = bk0;
     for (i = 0; i < e; i++)
         if (m->off[i] != LD_REST)
             m->off[i] = (int8_t)(m->off[i] + bk * ns);
     m->n = (uint8_t)e;
     m->heard = 0;
+    m->fam = (int16_t)f;
+    m->pbk = (int8_t)bk;
     m->cm = (uint16_t)(ns == 7 ? 0x15u : ld_cmask());   /* (written on the triad: over another chord its held notes
                                                   * are fitted) */
     return 1;
@@ -2968,7 +3004,7 @@ static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's
     form = th ? PB_F_IDEA : in < 0.1f ? PB_F_RESTRAINED : in >= 0.7f ? PB_F_INTENSE : PB_F_IDEA;
     if (!PB_FAM[f].n[form])
         form = PB_F_IDEA;
-    if (!ld_pb_fill(m, f, form))
+    if (!ld_pb_fill(m, f, form, -99))
         return 0;
     ld_pb_recent[ld_pb_ri] = (int16_t)f;
     ld_pb_ri = (uint8_t)((ld_pb_ri + 1) & 7);
@@ -3117,8 +3153,12 @@ static int ld_frag(ld_motif_t *m)                /* the first half, twice (its h
         2 * h > (int)sizeof m->off)
         return 0;                                /* (its halves joined by a step or a third: no leap made; room for
                                                   * both) */
-    for (i = 0; i < h; i++)
+    for (i = 0; i < h; i++) {
         m->off[h + i] = m->off[i], m->dur[h + i] = m->dur[i];
+#ifdef EN_DESKTOP
+        m->mk[h + i] = m->mk[i];
+#endif
+    }
     m->n = (uint8_t)(2 * h);
     return 1;
 }
@@ -3274,6 +3314,7 @@ static void ld_cadence(ld_motif_t *m)
         m->dur[i] = (uint8_t)(!i ? 4 : i == k ? 8 : ld_int >= 0.85f ? 1 : 2);
     }
     m->n = (uint8_t)(k + 1);
+    LD_UNMARK(m);
 }
 /* a new block (spec 7.1): Memory taken as it is now, for the whole block; its motif (the slot asked for; the theme
  * when it's due, at a piece's first, or after 6 blocks without it at Memory 20 or more: a return of it one pair; else
@@ -3402,6 +3443,22 @@ static void lead_plan(void)                      /* the next phrase: the group's
     t = ld_bank[ld_slot];
     keys = ld_role == LR_ANSWER && !ld_slot && (ld_cap & CP_ANS);
     ld_cap &= (uint8_t)~CP_ANS;
+#ifdef EN_DESKTOP
+    ld_pbphr = 0;                                /* (a bank motif's phrase: its marks played; a call's answer its
+                                                  * family's answer form, as written, in the call's octave, its ending
+                                                  * its own) */
+    if (t.fam >= 0 && !keys) {
+        ld_motif_t a;
+        ld_pbphr = 1;
+        if (ld_role == LR_ANSWER && PB_FAM[t.fam].n[PB_F_ANSWER] && ld_pb_fill(&a, t.fam, PB_F_ANSWER, t.pbk)) {
+            t = a;
+            ld_pbphr = 2;
+#ifdef EN_HOST
+            en_lead_bank_answers++;
+#endif
+        }
+    }
+#endif
     if (keys) {                                  /* the keys' answer (Part 3: not a copy of them, the parrot the user
                                                   * heard; review 1: "your rhythm, related notes, a closing ending"):
                                                   * their rhythm, the generator's notes (one draw: this tick plans, so
@@ -3462,6 +3519,9 @@ static void lead_plan(void)                      /* the next phrase: the group's
                                                   * and busy; kept apart here too) */
     for (i = 0; i < ld_n; i++) {
         ld_dur[i] = (uint8_t)(aug && t.dur[i] < 16 ? 2 * t.dur[i] : aug ? 32 : t.dur[i]);
+#ifdef EN_DESKTOP
+        ld_mk[i] = ld_pbphr ? t.mk[i] : 0;
+#endif
         ld_dg[i] = t.off[i] == LD_REST ? (int8_t)LD_REST
                                        : (int8_t)(r + t.off[i] + (ld_role == LR_SEQ && ld_step ? ld_shift : 0));
         if (t.off[i] != LD_REST)
@@ -3505,9 +3565,9 @@ static void lead_plan(void)                      /* the next phrase: the group's
             const int dd = ld_dg[pv] - ld_dg[pp], ds = ld_deg_raw(ld_dg[pv]) - ld_deg_raw(ld_dg[pp]);
             turn = dd >= 3 || dd <= -3 || ds >= 5 || ds <= -5 ? (dd > 0 ? -1 : 1) : 0;
         }
-        if (ld_role != LR_CADENCE)              /* (the cadence's ending its own) */
+        if (ld_role != LR_CADENCE && !LD_PBANS)   /* (the cadence's ending its own; a written answer's too) */
             ld_dg[last] = (int8_t)ld_ending(ld_dg[last], ld_role == LR_ANSWER, pv >= 0 ? ld_dg[pv] : ld_dg[last], turn);
-        if ((ld_role == LR_ANSWER && !keys) || ld_role == LR_CADENCE)
+        if (((ld_role == LR_ANSWER && !keys) || ld_role == LR_CADENCE) && !LD_PBANS)
             ld_dur[last] = (uint8_t)(ld_dur[last] < 16 ? 2 * ld_dur[last] : 32);
     }
     for (i = 0; i < last && (cm != (t.cm & LD_CM) || (ld_role == LR_SEQ && ld_step) || aug); i++)   /* a held note
@@ -3538,6 +3598,13 @@ static void lead_plan(void)                      /* the next phrase: the group's
     ld_i = 0;
     ld_left = 0;
     en_lead_role = ld_role;
+#if defined EN_HOST && defined EN_DESKTOP
+    en_lead_plan_n = ld_n;                       /* (the phrase as planned: a test's) */
+    en_lead_plan_pb = ld_pbphr;
+    en_lead_plan_fam = t.fam;
+    for (i = 0; i < ld_n; i++)
+        en_lead_plan_dg[i] = ld_dg[i], en_lead_plan_dur[i] = ld_dur[i];
+#endif
 #ifdef EN_HOST
     en_lead_slot = ld_slot;
     en_lead_int = (uint8_t)(ld_int * 100.0f + 0.5f);
@@ -3616,6 +3683,7 @@ static int ld_take(void)
         m->n = (uint8_t)(cp_n - k);
         m->heard = 1;
         m->cm = (uint16_t)(ld_cmask() | LD_PLAYED);
+        LD_UNMARK(m);
         cp_r = (int8_t)r;
         ld_next = -1;
         ld_slot = 0;                             /* (the call was the player's) */
@@ -3659,6 +3727,7 @@ static void ld_seed(void)
     m->n = 6;
     m->heard = 1;
     m->cm = (uint16_t)(ld_cmask() | LD_PLAYED);
+    LD_UNMARK(m);
     ld_prep = 4;                                 /* (the theme thought of: its 4 draws done, the first block may start) */
     ld_kin = 0;
 }
@@ -3723,9 +3792,66 @@ static void lead_note(int n)                     /* the next note: legato (it gl
     lead.vt = 0.0f;
     lead.fenv = 1.0f;
     hit(2, 0.8f);
-    midi(0x92, (uint32_t)n, 90);
+    midi(0x92, (uint32_t)n, LD_MVEL);
 }
 
+#ifdef EN_DESKTOP
+/* (desktop: the phrase bank) a bank phrase's note, its written marks as the voice can sound them (its profile,
+ * phrase_profiles.h): short, let go at half its length (a sixteenth: the next note its own attack); accented, at full
+ * velocity and MIDI velocity 110, an unaccented one a little under (0.85, MIDI 90: the accent heard against it, the
+ * bank's line a touch quieter and darker than the generator's); scooped, from two semitones under, gliding up at the
+ * Lead's Glide; slurred into the next, legato (no new attack: the Lead glides), and a note not slurred into, its own
+ * attack and its pitch at once (a voice that can't slur: every note its own); a blown or bowed model's note let go at
+ * its longest (the player's breath or bow) */
+static void ld_pb_note(int i)
+{
+    const int v = par[P_LVOICE];
+    const pb_profile_t *pr = v >= 0 && v < PB_PROF_LEAD_N ? &PB_PROF_LEAD[v] : 0;
+    const int mk = pr ? ld_mk[i] & pr->marks : 0;
+    const int join = ld_slur && !ld_detach && lead.on;
+    if (lead.on && !join)
+        lead_off();                              /* (its own attack) */
+    ld_detach = 0;
+    ld_slur = (uint8_t)(mk & PB_SLUR);
+    ld_mvel = (uint8_t)(mk & PB_ACCENT ? 110 : 90);
+    lead_note(ld_note[i]);
+    ld_mvel = 90;
+    if (!join && lead.on)
+        lead.cur = (float)ld_note[i];            /* (no glide into it) */
+    if (ld_key < 0)
+        desktop_vel_to = mk & PB_ACCENT ? 1.0f : 0.85f;
+    if ((mk & PB_SCOOP) && lead.on)
+        lead.cur = (float)ld_note[i] - 2.0f;
+    ld_offat = 0;
+    if (mk & PB_SHORT) {
+        if (ld_dur[i] >= 2)
+            ld_offat = (uint8_t)(ld_dur[i] / 2);
+        else
+            ld_detach = 1;
+    }
+    if (pr && pr->longest_ms) {
+        const int most = (int)pr->longest_ms * par[P_TEMPO] / 15000;   /* (sixteenths) */
+        if (most >= 1 && ld_dur[i] > most && ld_dur[i] - most > ld_offat) {
+            ld_offat = (uint8_t)(ld_dur[i] - most);
+#ifdef EN_HOST
+            en_lead_marks[5]++;
+#endif
+        }
+    }
+#ifdef EN_HOST
+    if (mk & PB_SHORT)
+        en_lead_marks[0]++;
+    if (mk & PB_ACCENT)
+        en_lead_marks[1]++;
+    if (mk & PB_SLUR)
+        en_lead_marks[2]++;
+    if (mk & PB_SCOOP)
+        en_lead_marks[3]++;
+    if (i + 1 < ld_n && ld_dur[i + 1] == 1 && ld_dg[i + 1] == LD_REST)
+        en_lead_marks[4]++;
+#endif
+}
+#endif
 /* a key down on the Lead (id: the key, a white key's step or a MIDI note; d: its scale degree) and let go: the Lead's own
  * phrase let go, the key's note played (legato over one held), written on the figure; the key let go, its quiet's two
  * bars before its own phrases are back */
@@ -3814,14 +3940,28 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
         return;
     if (ld_left) {
         ld_left--;
+#ifdef EN_DESKTOP
+        if (ld_offat && ld_left == ld_offat) {   /* (a short note, or one past the voice's longest: let go) */
+            lead_off();
+            ld_offat = 0;
+        }
+#endif
         if (ld_left)
             return;
     }
     if (ld_i < ld_n) {
         if (ld_dg[ld_i] == LD_REST) {
             lead_off();                          /* (a rest: the note let go, silence its length) */
+#ifdef EN_DESKTOP
+            ld_offat = ld_detach = ld_slur = 0;
+#endif
         } else {
-            lead_note(ld_note[ld_i]);
+#ifdef EN_DESKTOP
+            if (ld_pbphr)
+                ld_pb_note(ld_i);
+            else
+#endif
+                lead_note(ld_note[ld_i]);
             en_lead_deg = lead.on ? ld_dg[ld_i] : -1;
         }
         ld_left = ld_dur[ld_i++];

@@ -77,6 +77,7 @@ expect("drum kinds in a pitched part", text(idea="0/8 B/4 4/4"), "drum hit in a 
 
 # rule 1: size
 expect("1 entries", text(idea=" ".join(["0/1", "2/1"] * 8) + " 4/4"), "entries, at most 16")
+expect("1 a breath is an entry", text(idea=" ".join(["0/1", "2/1"] * 7) + " 0/2, 4/4"), "a ',' breath takes one")
 expect("1 length", text(idea="0/32 2/32 4/4"), "sixteenths long, at most 64")
 # rule 2: held notes on the chord
 expect("2 held off the chord", text(idea="0/4 1/8 2/4"), "held off the chord")
