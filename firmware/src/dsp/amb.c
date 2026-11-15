@@ -694,12 +694,18 @@ volatile int8_t en_mac[EN_NMAC];
 static int8_t pofs[P_NPARAMS];
 static int dd_off;                               /* (the density's slow drift, below: added to Density as heard) */
 static float dub_up;                            /* Dub turned up, 0..1: the echo darker, feeding back past its knob */                  /* what they add to the piece's parameters */
+#ifdef EN_DESKTOP
+static int desktop_offset(int p);
+#endif
 static int pe(int p)                            /* a parameter as heard: the piece's, moved by the master actions */
 {
     int v = par[p] + (par[p] || (p != P_SEQ && p != P_SEQ2) ? pofs[p] : 0);   /* (a sequence the piece keeps silent,
                                                   * level 0, stays silent: Energy doesn't wake it) */
     if (p == P_DENSITY)
         v += dd_off;
+#ifdef EN_DESKTOP
+    v+=desktop_offset(p);
+#endif
     return v < PARAMS[p].lo ? PARAMS[p].lo : v > PARAMS[p].hi ? PARAMS[p].hi : v;
 }
 static uint32_t pool = 0xAADu;                  /* Ionian until told */
@@ -1753,6 +1759,59 @@ static void ptg_run(int l, uint32_t n)
                 ptg_end(l, i);
         }
 }
+#ifdef EN_DESKTOP
+#include "../../../desktop/conductor.h"
+static pc_direction desktop_direction={0,70,85,7391,70};
+static unsigned desktop_counts[6],desktop_notes[3];
+#ifdef EN_HOST
+extern volatile uint32_t en_skin_hits;
+#endif
+static uint32_t desktop_last[3],desktop_sustain_until,desktop_tick;
+static unsigned desktop_seen,desktop_active;
+static int desktop_role=3,desktop_theme_due;
+static unsigned desktop_variations;
+static uint32_t desktop_lead_stage=~0u;
+static seq_t desktop_home[2];
+static int desktop_home_valid;
+static int desktop_offset(int p){
+ int k=p==P_DENSITY?0:p==P_LDENS?1:p==P_SKDENS?2:-1;
+ return k>=0&&par[p]?direction_lift(&desktop_direction,sixteenth/16u,k):0;
+}
+static void desktop_update(void);
+static void desktop_note(int part,uint32_t hold){
+ desktop_seen|=1u<<part;desktop_last[part]=sixteenth;desktop_notes[part]++;
+ if(part==2&&hold)desktop_sustain_until=sixteenth+hold;
+}
+void en_desktop_direction(int enabled,int strength,int space,int seed,int development){
+ desktop_direction=(pc_direction){enabled,strength,space,seed,development};
+}
+int en_desktop_direction_stat(int field){
+#ifdef EN_HOST
+ if(field==18)return (int)en_skin_hits;
+#endif
+ if(field==13)return (int)(desktop_tick/64u%8u);
+ if(field==14)return pe(P_DENSITY);
+ if(field==15)return pe(P_LDENS);
+ if(field==16)return (int)desktop_variations;
+ if(field==17)return pe(P_SKDENS);
+ if(field==0)return desktop_role;
+ if(field==8)return direction_role(&desktop_direction,desktop_tick/16u);
+ if(field==9)return (int)desktop_active;
+ if(field>=10&&field<=12)return (int)desktop_notes[field-10];
+ if(field==1)return (int)(desktop_tick/16u);
+ return field>=2&&field<8?(int)desktop_counts[field-2]:-1;
+}
+void en_desktop_direction_reset(void){
+ memset(desktop_counts,0,sizeof desktop_counts);memset(desktop_notes,0,sizeof desktop_notes);
+ memset(desktop_last,0,sizeof desktop_last);desktop_sustain_until=0;
+ desktop_seen=desktop_active=0;desktop_role=3;desktop_tick=sixteenth;desktop_home_valid=desktop_theme_due=0;desktop_variations=0;desktop_lead_stage=~0u;
+}
+static int desktop_admit(int part){
+ int yes=direction_admit_role(&desktop_direction,part,sixteenth,desktop_role);
+ if(yes)desktop_counts[part]++;else desktop_counts[part+3]++;
+ return yes;
+}
+#endif
 static void pt_pluck(int l, int n, int vel, int rep)
 {
     const float adec = l ? sq2_adec : sq_adec;
@@ -1785,6 +1844,9 @@ static void pluck_voice(int l, int n, int vel, int rep)   /* rep: a repeat, pann
     pluck_t *v;
     if (!sq_audible(l) || vel <= 0)
         return;
+#ifdef EN_DESKTOP
+    desktop_note(l+1,0);
+#endif
     if (pt_is(l ? PT_SEQ2 : PT_SEQ)) {
         pt_pluck(l, n, vel, rep);
         return;
@@ -1970,6 +2032,23 @@ static int seq_note(const seq_t *q, int l, int s)   /* step s's note, transposed
     return n < 24 ? 24 : n > 108 ? 108 : n;
 }
 
+#ifdef EN_DESKTOP
+static void desktop_develop_sequences(void){
+ int l;
+ if(!desktop_home_valid){memcpy(desktop_home,sq,sizeof desktop_home);desktop_home_valid=1;}
+ if(!desktop_direction.enabled||!desktop_direction.development||(sixteenth&63u)||!sixteenth)return;
+ if((sixteenth/64u)%8u==5u)desktop_theme_due=1;
+ for(l=0;l<2;l++)if(!lock&&!sq_written[l]&&!par[P_SMODE]){
+  seq_t before=sq[l];
+  uint32_t local=direction_hash((uint32_t)desktop_direction.seed^((sixteenth/64u*97u)+(uint32_t)l));
+  if(!local)local=1;
+  int evolve=direction_lift(&desktop_direction,sixteenth/16u,3);
+  if((sixteenth/64u)%8u==5u)sq[l]=desktop_home[l];
+  else if(evolve)seq_vary(&sq[l],&local,nsteps?nsteps:7,40+desktop_direction.development/2,evolve,!l);
+  if(memcmp(&before,&sq[l],sizeof before))desktop_variations++;
+ }
+}
+#endif
 static void seq_tick(void)                       /* a sixteenth: the sequences' steps, the repeats */
 {
     static const uint8_t DT[6] = {2, 3, 4, 6, 8, 16};   /* the repeats' times (the echo's), in sixteenths */
@@ -1979,23 +2058,39 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
         ar_tick_bar();
         seq_publish();
     }
+#ifdef EN_DESKTOP
+    desktop_develop_sequences();
+#endif
     if (!(sixteenth & 15u))                      /* a bar line: the performer, when a pass ended on it (at most every
                                                   * 4 bars), or every 16 */
         for (l = 0; l < 2; l++)
             if (++sq_bars[l] >= 16u || (sq_wrap[l] && sq_bars[l] >= 4u)) {
-                if (!lock && !sq_written[l] && !par[P_SMODE])
+                if (!lock && !sq_written[l] && !par[P_SMODE]
+#ifdef EN_DESKTOP
+                    && !(desktop_direction.enabled&&desktop_direction.development&&!(sixteenth&63u))
+#endif
+                   )
                     seq_vary(&sq[l], &sq_rng, nsteps ? nsteps : 7, pe(P_MOTION), pe(P_EVOLVE), !l);   /* (Sequence
                                                   * 2's length stays the knob's: the user, 2026-10-28) */
                 sq_bars[l] = 0;
             }
     for (l = 0; l < 2; l++) {
         int played = -1, vel = 0, n, v;
+#ifdef EN_DESKTOP
+        const int admitted=desktop_admit(l+1);
+#else
+        const int admitted=1;
+#endif
         if(l==1 && heavy_profile() && !par[P_SMODE]) {
             const unsigned phase=(sixteenth>>4)&15u;
-            if(!(sixteenth&15u) && !en_frozen && (phase==0||phase==4||phase==8||phase==10||phase==12||phase==14) && sq_audible(1) && (par[P_SCH1]>=100 || irand(100)<par[P_SCH1])) {
+            if(!(sixteenth&15u) && !en_frozen && (phase==0||phase==4||phase==8||phase==10||phase==12||phase==14) && admitted && sq_audible(1) && (par[P_SCH1]>=100 || irand(100)<par[P_SCH1])) {
                 const unsigned section=phase<8?4u:2u,requested=(unsigned)(par[P_SEQ2LEN]+3)/4u,bars=requested<section?requested:section;
                 const int note=48+par[P_ROOT]+12*par[P_SEQ2OCT]+heavy_offset();
-                if(pt_is(PT_SEQ2)){pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
+                if(pt_is(PT_SEQ2)){
+#ifdef EN_DESKTOP
+                    desktop_note(2,bars*16u-2u);
+#endif
+                    pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
                 else pluck_voice(1,note,82,0);
             }
             continue;
@@ -2012,7 +2107,7 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
                 q.len = q.base_len = (uint8_t)par[l ? P_SEQ2LEN : P_SEQLEN];
             }
             st = sq_pos[l] < q.len ? sq_pos[l] : 0;
-            if ((q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
+            if (admitted && (q.gate >> st & 1u) && !(q.skip >> st & 1u) &&
                 (sq_written[l] || pat || sq_prio[l][st] < 25 + 3 * pe(P_DENSITY) / 4) && (ch >= 100 || irand(100) < ch)) {
                 played = seq_note(&q, l, st) + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);   /* (the grid's Octave) */
                 vel = q.acc >> st & 1u ? 120 : 120 - 86 * par[P_SACCENT] / 100;   /* the root accented (Accent 50: 77,
@@ -2026,7 +2121,7 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             sq_wrap[l] = (uint8_t)(sq_pos[l] <= st);
             en_loop_pos[l] = (uint8_t)st;
         }
-        if (!l) {                                /* the repeats: A always, B only into a rest */
+        if (!l && admitted) {                    /* the repeats: A always, B only into a rest */
             if (pe(P_TAPA) && (n = seq_tap(&sq_hist[0], DT[par[P_TAPAT] % 6], &v)) >= 0)
                 pluck_voice(0, n, v * pe(P_TAPA) / 100, 1);   /* (pe: PERFORM's Energy moves them too) */
             if (pe(P_TAPB) && (!on_grid || played < 0) && (n = seq_tap(&sq_hist[0], DT[par[P_TAPBT] % 6], &v)) >= 0)
@@ -2222,6 +2317,26 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 #endif
 
 static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
+#ifdef EN_DESKTOP
+static void desktop_update(void){
+ unsigned active=0;int part,i;
+ desktop_tick=sixteenth;
+ for(part=0;part<3;part++)
+  if((desktop_seen&(1u<<part))&&(uint32_t)(sixteenth-desktop_last[part])<16u)active|=1u<<part;
+ /* A phrase, including its internal breath, keeps the Lead's turn. A manual
+  * held note has no timeout. Sequence tails cover sparse long-note parts. */
+ if(lead.on||ld_n||ld_due==1)active|=1u;
+ for(i=0;i<NPLUCK;i++)if(pluck[i].on&&pluck[i].amp>0.01f)active|=1u<<(pluck[i].layer+1);
+ for(part=0;part<2;part++)for(i=0;i<NPTG;i++)if(ptg_left[part][i])active|=1u<<(part+1);
+ if(desktop_sustain_until&&(int32_t)(desktop_sustain_until-sixteenth)>0)active|=4u;
+ if(!ld_audible())active&=~1u;
+ if(!sq_audible(0))active&=~2u;
+ if(!sq_audible(1))active&=~4u;
+ desktop_active=active;
+ desktop_role=direction_resolve(direction_role(&desktop_direction,sixteenth/16u),active,ld_key>=0&&lead.on&&ld_audible());
+}
+#endif
+
 
 static uint8_t pt_ld_keep;                       /* (T-WRECKS) 1: lead_off from lead_note, the Paleotone note let go
                                                   * once the next has begun (a mono sound glides there) */
@@ -3022,6 +3137,18 @@ static void lead_plan(void)                      /* the next phrase: the group's
             seq_rand(&ld_rng) % 100u >= (uint32_t)ld_mem)
             ld_vary(&ld_bank[ld_slot]);         /* (a pass, from its third: 1 - Memory a pass, one variation; the
                                                   * block's Memory) */
+#ifdef EN_DESKTOP
+        if(desktop_direction.enabled&&desktop_direction.development&&
+           ((sixteenth/64u)%8u==3u||(sixteenth/64u)%8u==6u)&&desktop_lead_stage!=sixteenth/64u&&
+           !(ld_bank[ld_slot].cm&LD_PLAYED)){
+            ld_motif_t before=ld_bank[ld_slot];
+            ld_vary(&ld_bank[ld_slot]);
+            if(ld_bank[ld_slot].n!=before.n)ld_bank[ld_slot]=before;
+            else memcpy(ld_bank[ld_slot].dur,before.dur,sizeof before.dur);
+            if(memcmp(&before,&ld_bank[ld_slot],sizeof before))desktop_variations++;
+            desktop_lead_stage=sixteenth/64u;
+        }
+#endif
         ld_pair++;
         ld_step = 0;
         if (ld_bank[ld_slot].heard < 255)
@@ -3294,9 +3421,33 @@ static void ld_seed(void)
     ld_kin = 0;
 }
 
+#ifdef EN_DESKTOP
+/* NightClaw PC: MIDI expression on the Lead. Velocity scales the Lead's level for notes from a
+ * MIDI keyboard; pitch bend offsets the synth voices' pitch. At rest (gain 1, bend 0) the Lead
+ * renders exactly as before, and every note that isn't a MIDI key (the composer's, the mouse
+ * pads') returns the gain to 1. */
+static float desktop_vel = 1.0f, desktop_vel_to = 1.0f, desktop_bend = 0.0f;
+static float desktop_vel_gain(int v)
+{
+    const float x = (float)(v < 1 ? 1 : v) * (1.0f / 127.0f);
+    if (v >= 127)
+        return 1.0f;                             /* (full velocity: the Lead exactly as before) */
+    return 0.25f + 0.75f * x * x;
+}
+void en_desktop_lead_note(int note, int velocity) { post(C_LMIDI, note, velocity > 0 ? 256 + (velocity > 127 ? 127 : velocity) : 0); }
+void en_desktop_lead_bend(float semis)
+{
+    desktop_bend = semis < -12.0f ? -12.0f : semis > 12.0f ? 12.0f : semis;
+    pt_bend(PT_LEAD, desktop_bend);
+}
+#endif
 static void lead_note(int n)                     /* the next note: legato (it glides there), or from silence */
 {
     const int legato = lead.on, prev = lead.note;
+#ifdef EN_DESKTOP
+    if (ld_key < 0)
+        desktop_vel_to = 1.0f;
+#endif
     pt_ld_keep = 1;
     lead_off();
     pt_ld_keep = 0;
@@ -3318,6 +3469,9 @@ static void lead_note(int n)                     /* the next note: legato (it gl
         pn_note(n, 1.0f);                        /* (a piano's note: its own voice, ringing on; not legato) */
     lead.note = (uint8_t)n;
     lead.on = 1;
+#ifdef EN_DESKTOP
+    desktop_note(0,0);
+#endif
     if(!legato)nc_env_start(&lead_env,1);
     if (pt_is(PT_LEAD)) {                        /* (T-WRECKS) a Paleotone sound: the note, then the last let go */
         pt_note_on(PT_LEAD, n, 100, 0);
@@ -3353,9 +3507,16 @@ static void lead_release(int id)
         cp_off();
     }
 }
+#ifdef EN_DESKTOP
+static int desktop_auto=1;
+void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
+#endif
 static void lead_tick(void)                      /* a sixteenth: the phrase goes on, or the breath */
 {
     int planned = 0;
+#ifdef EN_DESKTOP
+    if(!desktop_auto)return;
+#endif
     if (ar_cue) {                                /* the arc's moment for the theme (dropped, not kept, before Lead in; under
                                                   * Memory 20, the wandering end: a fresh motif every pair, but for a
                                                   * theme the player played; and while the theme is playing, its answer
@@ -3378,6 +3539,9 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
     }
     if (ld_key >= 0)                             /* (the keys play it: its own phrases wait) */
         return;
+#ifdef EN_DESKTOP
+    if(desktop_direction.enabled&&desktop_theme_due&&!ld_n&&ld_due!=1){ld_cb=1;desktop_theme_due=0;}
+#endif
     if (!ld_n && ld_due == 1) {                  /* inside a pair (or a sentence): the next phrase on the first beat
                                                   * after its breath */
         if (ld_gap)
@@ -3388,8 +3552,15 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
         if (ld_rest)
             ld_rest--;
         else if (ar_sec != EN_SEC_EMERGE && ar_bar >= par[P_LDIN] && (ld_blen || ld_prep >= 4 || ld_next >= 0) &&
+#ifdef EN_DESKTOP
+                 desktop_admit(0) &&
+#endif
                  (ld_due || ld_cb || seq_rand(&ld_rng) % 100u < (uint32_t)(20 + 6 * pe(P_LDENS) / 10) /
-                                                                   (ar_sec == EN_SEC_FLOW ? 3u : 1u)))
+                                                                   (ar_sec == EN_SEC_FLOW
+#ifdef EN_DESKTOP
+                                                                    && !(desktop_direction.enabled&&desktop_direction.development&&direction_lift(&desktop_direction,sixteenth/16u,1)>=10)
+#endif
+                                                                    ? 3u : 1u)))
             lead_plan(), planned = 1;            /* (the block's next pair, or the theme due, at once; a block not
                                                   * before Lead in bars from the piece's start, never in Emerge, nor
                                                   * before the theme's been thought of: its 4 draws, a bar each; Solo and
@@ -3498,7 +3669,11 @@ static void wild_tick(int st)
     if (en_frozen || (mutes & EN_M_WILD)) return;
 #ifndef EN_LEGACY_TEST_BANK
     if (par[P_SKLEVEL]) {
-        const unsigned kind=taiko_rhythm_hit(en_beat,sixteenth,par[P_SKDENS]*127/100,0);
+        int density=par[P_SKDENS];
+#ifdef EN_DESKTOP
+        density+=desktop_offset(P_SKDENS);density=density<0?0:density>100?100:density;
+#endif
+        const unsigned kind=taiko_rhythm_hit(en_beat,sixteenth,density*127/100,0);
         const unsigned core=TAIKO_RHY[en_beat].v[sixteenth%TAIKO_RHY[en_beat].len];
         if(kind && (en_load<=75u || core)) {
             const int vel=kind==2u?113:kind==3u?97:kind==4u?88:76;
@@ -3553,6 +3728,9 @@ static void tick(void)
     noise_step((int)(sixteenth & 31u));         /* (the noise's groove: two bars) */
     for (d = 0; d < EN_NDRUM; d++)
         en_drum_pos[d] = (uint8_t)st;
+#ifdef EN_DESKTOP
+    desktop_update();
+#endif
     seq_tick();
     lead_tick();
     wild_tick(st);
@@ -4254,6 +4432,9 @@ static void pool_set(uint32_t p)
 static void regrow(void)                        /* a new piece: the home chord, fresh patterns */
 {
     int k;
+#ifdef EN_DESKTOP
+    en_desktop_direction_reset();
+#endif
     chord_slot = -1;
     deg = 0;
     shape = cvoice == CV_STRINGS || cvoice == CV_SAWS || cvoice == CV_GLASS;   /* these like the 9th; the rest the open
@@ -4574,6 +4755,10 @@ static void drain(void)
                                                   * it shifts the keys'; one at a time, as the keys: the last one held
                                                   * sounds, its release lets go; the figure played is taken as a theme,
                                                   * as the keys') */
+#ifdef EN_DESKTOP
+            if (b)
+                desktop_vel_to = b > 256 ? desktop_vel_gain(b - 256) : 1.0f;
+#endif
             if (b) {
                 const int ns = nsteps ? nsteps : 7, rt = 60 + par[P_ROOT] % 12, rel = a - rt,
                           oc = rel >= 0 ? rel / 12 : -((11 - rel) / 12), pc = rel - 12 * oc;
@@ -6436,10 +6621,25 @@ static inline float lc_tick(float x)
     lc_s[6] = lc_s[5], lc_s[5] = y;
     return y;
 }
+#ifdef EN_DESKTOP
+#define LEAD_PITCH (lead.cur + desktop_bend)
+#else
+#define LEAD_PITCH lead.cur
+#endif
 static void render_lead(uint32_t n)
 {
     const int lv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
-    const float g = lead_vol * 0.45f, vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
+#ifdef EN_DESKTOP
+    if (desktop_vel != desktop_vel_to) {         /* (a new velocity: reached within a few blocks, no click) */
+        desktop_vel += (desktop_vel_to - desktop_vel) * 0.35f;
+        if (desktop_vel_to - desktop_vel < 1e-4f && desktop_vel - desktop_vel_to < 1e-4f)
+            desktop_vel = desktop_vel_to;
+    }
+    const float g = lead_vol * 0.45f * desktop_vel,
+#else
+    const float g = lead_vol * 0.45f,
+#endif
+                vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
                 tone = ld_tone * fo_mul(FO_LEAD);   /* (Tone, moved by the filter motion) */
     uint32_t j;
     float dt = 0.0f;
@@ -6494,7 +6694,7 @@ static void render_lead(uint32_t n)
     for (j = 0; j < n; j++) {
         float x, bp, a;
         if (!(j & 15u)) {                        /* the glide, the vibrato, the filter: every 16 */
-            const float vd = vib * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f), f = mtof(lead.cur + vd * sine(lead.vph));
+            const float vd = vib * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f), f = mtof(LEAD_PITCH + vd * sine(lead.vph));
             dt = f * (1.0f / EN_SR);
             svf_coefs(lead.c1, f * (3.0f + 6.0f * lead.fenv) * tone, 0.9f);
             svf_coefs(lead.c2, f * (3.0f + 6.0f * lead.fenv) * tone, 0.7f);

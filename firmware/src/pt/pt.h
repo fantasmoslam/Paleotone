@@ -24,6 +24,9 @@ int pt_is(int layer);                           /* the sound the layer plays + 1
 /* a note (MIDI 0..127, velocity 1..127); gate: samples until it lets go by itself (0: until pt_note_off) */
 void pt_note_on(int layer, int note, int vel, uint32_t gate);
 void pt_note_off(int layer, int note);
+#ifdef EN_DESKTOP
+void pt_bend(int layer, float semis);            /* NightClaw PC: pitch bend, semitones */
+#endif
 void pt_notes_off(int layer);                   /* everything it holds let go (its tails ring on) */
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */
 /* the next n samples of the layer into out (written, not added); 0: nothing sounds (out left as it was) */

@@ -1,0 +1,85 @@
+# NightClaw PC roadmap
+
+The one place to see where NightClaw for PC stands. Updated in every commit that changes status.
+Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.com/fantasmoslam/Paleotone/pull/42) (ready for review, not merged).
+
+Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dylan to ask.
+
+## Done
+
+### Builds
+- [x] 0.1: native Windows x64 app with the existing synth and twenty scenes, WASAPI output, track/voice/ADSR editing, versioned projects. The independent Lead planner from this build was rejected as the musical baseline.
+- [x] 0.2: optional director coordinating the original generators.
+- [x] 0.2.1: playback flicker fixed (buffered drawing, bounded redraws).
+- [x] 0.3: activity-aware conductor. Found too sedate.
+- [x] 0.4: livelier development, all NightClaw tools restored (141 parameters reachable). **Sound approved by Dylan.**
+- [x] 0.5: MIDI keyboard input, sustain, channel filter, creature pads, MIDI Learn on 16 targets.
+
+### Sound and engine research
+- [x] SAURUS Classic and Layered SAURUS 2 recovered from Paleotone history and auditioned (22 Layered presets rendered).
+- [x] 232 offline sound definitions written (batches 1 to 5), of a 384 target.
+- [x] Dinosaur-western research guide: shortlist, licenses screened, search terms, annotation method.
+
+### 14 to 15 November 2026
+- [x] Windows CI build fixed (all eight C# sources, UTF-8).
+- [x] PR title and description rewritten around 0.5.
+- [x] Version-2 project files must be exactly the version-2 size.
+- [x] MIDI disconnect: close failures reported, stuck input kept alive safely.
+- [x] MIDI ports matched by device name and ids, not port number.
+- [x] Legacy Lead planner waits for a real bar line.
+- [x] MIDI Learn advances to the next target, and waits for a deliberate knob turn (the MPK joystick was winning every learn).
+- [x] Physical MPK Mini Plus test passed: playing, fallback, sustain, channels, Learn on every knob, map save/load, panic, unplug/replug.
+- [x] Velocity on Lead (full velocity = the old level; can be turned off).
+- [x] Pitch bend on the synth and Paleotone Lead voices (off/2/5/7/12 semitones; Piano not bent).
+- [x] Learnable actions: play/stop, silence, next/previous scene, conductor on/off (stable target ids 16-20; old maps still load).
+- [x] Silent-input check: all 20 scenes render exactly as the previous build (firmware and desktop golden tests, now in CI).
+- [x] Dylan's listening check of the expression build passed.
+- [x] Two-hour render through the Windows app in CI: finite, bounded, every scene audible, memory and handles flat, about 110x real time.
+
+- [x] Engine soak: four hours per scene for all twenty scenes, Conductor off and on (160 hours): clean, steady levels, flat memory, slowest 84x real time.
+- [x] PR 42 marked ready for review (not merged).
+
+## In progress
+- Nothing. Waiting for Dylan's next ask.
+
+## Left
+
+### Release and merge (needs Dylan)
+- [ ] Merge PR 42 into `twrecks-completion`. Paused until Dylan asks.
+- [ ] Real-time soak on Dylan's PC with live audio and the MPK attached (the CI soak is offline rendering).
+
+### Code follow-ups
+- [ ] Two MIDI inputs at once (keyboard plus control surface) with source-aware note ownership.
+- [ ] Aftertouch; more actions; MIDI output and LED feedback; software pickup for faders.
+- [ ] Native snapshot versioning whenever C layouts, parameter counts or voice numbering change.
+- [ ] Simpler chord and pattern editing, without removing existing controls.
+
+### Controllers (paused)
+- [ ] Akai MIDImix profile: track faders 1-7, Energy on 8, master, tone/movement/reverb rows, conductor controls, buttons. MIDImix is the pick; not purchased.
+- [ ] Used Arturia BeatStep Pro: Dylan is researching it. No listing or price searches.
+
+### Sound bank (paused)
+- [ ] Remaining 152 definitions: sequences/pulses 40, percussion/impacts 48, drones/textures 64.
+- [ ] Install definitions as real voices: stable ids, real-time DSP, envelope/register/level checks, persistence, composer profiles, CPU and long-session tests.
+
+### Dinosaur engines (paused)
+- [ ] Integrate Layered SAURUS 2 into creature calls, keeping Classic presets and call ids.
+- [ ] Review shared random state before any parallel or polyphonic use; benchmark the coefficient cache on PC.
+
+### Tablet remote (paused)
+- [ ] Tablet remote control of the PC app.
+
+### Musical expansion from the research guide (not started)
+- [ ] Sample playback beside the synth: Bass VI, cello, trumpet, percussion. Then CPU and streaming profiling.
+- [ ] Instrument profiles: register, articulation and breath/bow/pluck behaviour per role.
+- [ ] Foreground and answer rules: one lead role at a time, others rest or simplify; calls and answers across instruments.
+- [ ] Original phrase bank: 72 families (Theremin 12, Bass VI 12, cello 12, trumpet 8, nylon guitar 8, harmonica/whistle 8, percussion 12), each with an answer, a restrained and an intense variation.
+- [ ] Environment director: landscape and creature events that continue, recede, answer or become exposed in silence.
+- [ ] Download and audition the shortlist with provenance records: Pastabass, Karoryfer x bigcat cello, VSCO 2 CE, VCSL, FreePats Spanish guitar, the Arizona desert recording, vintage alligator effects.
+- [ ] Reference-cue study notes (lawful link, edition, cue, timestamps, the musical relationship). Optional: Dylan's favourite moments.
+- [ ] Fixed-seed comparisons against 0.4 for every musical change.
+
+## Ground rules
+- Keep the 0.4 sound as the reference. Keep the internal synth.
+- When Dylan describes behaviour that isn't broken, explain it rather than adding features.
+- Don't present simulated MIDI as hardware validation, or test metrics as musical approval.
