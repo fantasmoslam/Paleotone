@@ -5,7 +5,7 @@ Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.co
 
 Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dylan to ask.
 
-**Latest Windows build:** [build page](https://github.com/fantasmoslam/Paleotone/actions/runs/43679975976) (sign in to GitHub, then Artifacts at the bottom: NightClaw-PC-Windows-x64) from `nightclaw-research` (15 November 2026: recorded instruments play inside the engine as part of their track, shaped by its ADSR and reached by its effects, per scene; earlier: they play alone at track level 0, MPK and MIDImix maps, Theremin Lead in Raptor Night, every Lead an octave down). Self-tests and the two-hour render passed. SHA-256 of the zip: `78326E50ED12FF703A1DDE54E74A66DE0E43DD5F57C87D5816BC503A6C08C9AD` (check with `Get-FileHash`). The exe is unsigned, so browsers may warn about a new download.
+**Latest Windows build:** [build page](https://github.com/fantasmoslam/Paleotone/actions/runs/43695311239) (sign in to GitHub, then Artifacts at the bottom: NightClaw-PC-Windows-x64) from `nightclaw-research` (15 November 2026: 31 modelled instruments synthesized from the recordings replace the recorded-instrument player; earlier: MPK and MIDImix maps, Theremin Lead in Raptor Night, every Lead an octave down). Self-tests and the modelled-instrument checks passed. SHA-256 of the zip: `147398DAB1AB0AA4697808CB0D0651B2DDF0BB206A083370E217F8E2EBBED4B5` (check with `Get-FileHash`). The exe is unsigned, so browsers may warn about a new download.
 
 ## Done
 
