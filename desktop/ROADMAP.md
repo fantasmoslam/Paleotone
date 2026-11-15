@@ -1,7 +1,7 @@
 # NightClaw PC roadmap
 
 The one place to see where NightClaw for PC stands. Updated in every commit that changes status.
-Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.com/fantasmoslam/Paleotone/pull/42) (draft, not merged).
+Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.com/fantasmoslam/Paleotone/pull/42) (ready for review, not merged).
 
 Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dylan to ask.
 
@@ -36,9 +36,11 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Dylan's listening check of the expression build passed.
 - [x] Two-hour render through the Windows app in CI: finite, bounded, every scene audible, memory and handles flat, about 110x real time.
 
+- [x] Engine soak: four hours per scene for all twenty scenes, Conductor off and on (160 hours): clean, steady levels, flat memory, slowest 84x real time.
+- [x] PR 42 marked ready for review (not merged).
+
 ## In progress
-- [~] Engine soak: four hours per scene for all twenty scenes, Conductor off and on.
-- [ ] Mark PR 42 ready for review (not merging).
+- Nothing. Waiting for Dylan's next ask.
 
 ## Left
 
