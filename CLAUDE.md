@@ -2,6 +2,12 @@
 
 Standing preferences from Dylan, the owner. Follow them in every session.
 
+## First rule (Dylan: "commandment level severity")
+- Do it right the first time, in all things. No shortcuts. A shortcut is how Dylan ends up backtracking.
+  Before building, list everything the feature must touch to behave like the rest of the app (for a sound:
+  every control, effect, envelope, mute, save, MIDI path and test that applies to its neighbours), build all
+  of it, test each part, and say plainly what is not covered.
+
 ## Sound
 - Err dark and quiet. Dylan's long-running note: new sounds tend to come out too bright and too loud.
   When choosing a register, tone, filter or level, start lower, darker and quieter than seems right,

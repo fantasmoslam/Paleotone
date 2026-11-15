@@ -6781,6 +6781,9 @@ static void render_crash(uint32_t n)
     ar_cr_f = fm_maxf(ar_cr_f * fm_exp2f(-(float)n * (5.0f / (4.0f * EN_SR))), 120.0f);
 }
 
+#ifdef EN_DESKTOP
+static float dsk_act_of(int l);
+#endif
 /* (BERLIN) the meters: each layer's activity, 0..1, at its level (a mute: 0), up at once and down over ~half a second */
 static void layer_act(void)
 {
@@ -6795,6 +6798,10 @@ static void layer_act(void)
     if (ld_audible())
         a[2] = lead.env * (float)par[P_LEAD] * 0.01f;
     a[4] = atm_g_out > 0.0f ? fm_sqrtf(atm_g_out) : 0.0f;
+#ifdef EN_DESKTOP
+    for (i = 0; i < 4; i++)                      /* (a recorded instrument on the track: its meter too) */
+        a[i] = fm_maxf(a[i], dsk_act_of(i));
+#endif
     for (i = 0; i < 5; i++)
         en_layer_act[i] = fm_maxf(fm_clampf(a[i], 0.0f, 1.0f), en_layer_act[i] * 0.97f);
 }
@@ -6860,6 +6867,58 @@ static void render_wild(uint32_t n)
     }
 }
 
+#ifdef EN_DESKTOP
+/* (desktop) the recorded instruments: each of the Drone, Sequence, Lead and Sequence 2 hands in its recording's
+ * stereo block (the hook: NULL, none), and it goes the track's way: through a two-pole low-pass at the track's Tone
+ * (moved by its Movement), into the dry mix, and to the reverb and the echo at the track's sends; the master's
+ * effects after, as for the synth */
+void (*en_desktop_layer_hook)(int layer, float *l, float *r, uint32_t n, float semis);
+static float dsk_l[BLK], dsk_r[BLK], dsk_c[4][4], dsk_s[4][4], dsk_act[4];
+static void desktop_layers(uint32_t n)
+{
+    static const uint16_t M[4] = {EN_M_CHORD, EN_M_PINGS, EN_M_BASS, EN_M_KICK | EN_M_HATS};
+    int l;
+    uint32_t j;
+    for (l = 0; l < 4; l++) {
+        float tone, rv, ec, semis = 0.0f, gl = 1.0f, gr = 1.0f, pk = 0.0f;
+        dsk_act[l] = 0.0f;
+        if (!desktop_heard[l])
+            continue;
+        if (l == 2) {   /* (the Lead's pitch as the synth's: the bend; on the synth's own voices also its glide to the note
+                         * and its vibrato, which the Paleotone sounds and the Piano don't have) */
+            const int lv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
+            semis = desktop_bend;
+            if (!pt_is(PT_LEAD) && lv != BV_PIANO)
+                semis += (lead.cur - (float)lead.note) + (float)par[P_VIB] * 0.004f * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f) * sine(lead.vph);
+            gl = 0.84f * desktop_vel, gr = 1.08f * desktop_vel;   /* (its place in the stereo, and the key's velocity) */
+        }
+        memset(dsk_l, 0, n * sizeof *dsk_l);
+        memset(dsk_r, 0, n * sizeof *dsk_r);
+        en_desktop_layer_hook(l, dsk_l, dsk_r, n, semis);
+        if ((mutes & M[l]) || ((l & 1) && (perf & EN_PF_DROP)))
+            continue;
+        switch (l) {   /* (the tone: 1 at the knob's middle, two octaves either way) */
+        case 0: tone = fm_exp2f(2.0f * rel(P_CCOL)); rv = 0.5f * dr_rev; ec = 0.12f * dr_echo; break;
+        case 1: tone = sq_cut * (1.0f / 1720.0f) * (perf & EN_PF_SWEEP ? 4.0f : 1.0f) * fx_swm; rv = 0.35f * sq_rev[0]; ec = 1.2f * (sq_echo[0] + fx_rep * (2.5f - sq_echo[0])); break;
+        case 2: tone = ld_tone; rv = 0.45f * ld_rev; ec = 0.6f * ld_echo; break;
+        default: tone = sq2_cut * (1.0f / 1720.0f) * fx_swm; rv = 0.35f * sq_rev[1]; ec = 1.2f * (sq_echo[1] + fx_rep * (2.5f - sq_echo[1])); break;
+        }
+        svf_coefs(dsk_c[l], fm_clampf(5000.0f * tone * fo_mul(l), 80.0f, 18000.0f), 0.75f);
+        for (j = 0; j < n; j++) {
+            float bp, a = svf_lp(dsk_c[l], dsk_s[l], dsk_l[j], &bp) * gl, b = svf_lp(dsk_c[l], dsk_s[l] + 2, dsk_r[j], &bp) * gr;
+            mixl[j] += a;
+            mixr[j] += b;
+            pk = fm_maxf(pk, fm_maxf(fm_fabsf(a), fm_fabsf(b)));
+            rsend[j] += rv * 0.5f * (a + b);
+            esend[j] += ec * 0.5f * (a + b);
+        }
+        for (j = 0; j < 4; j++)
+            dsk_s[l][j] = fm_flush(dsk_s[l][j]);
+        dsk_act[l] = fm_clampf(pk * 4.0f, 0.0f, 1.0f);   /* (the track's meter: layer_act takes it, once) */
+    }
+}
+static float dsk_act_of(int l) { const float a = dsk_act[l]; dsk_act[l] = 0.0f; return a; }
+#endif
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
     uint32_t j;
@@ -6891,6 +6950,10 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     render_plucks(n);
     render_drone(n);
     render_lead(n);
+#ifdef EN_DESKTOP
+    if (en_desktop_layer_hook)
+        desktop_layers(n);
+#endif
     render_crash(n);
     render_wild(n);
     widen(n);                                    /* (the chord's and the pings' dry, wider) */

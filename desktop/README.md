@@ -56,14 +56,29 @@ Twenty scenes, fourteen beats and all existing native voices remain available. T
 The Drone, Sequence, Lead and Sequence 2 can each play a recorded instrument beside the synth: pick it
 under **Recorded** on the track's page and set its level with the slider next to it. The instrument
 plays the same notes the track plays, beside the synth. To hear the recording alone, turn the track's
-own level to 0: while a recorded instrument is chosen, the track keeps playing its notes at level 0. *None* (the default) leaves the sound exactly as before. The choice and level
-are saved with the project.
+own level to 0: while a recorded instrument is chosen, the track keeps playing its notes at level 0. *None* (the default) leaves the sound exactly as before.
+
+The recording is part of the track, not laid on top of the mix:
+
+- The track's ADSR shapes it, live. With the envelope set to *Voice*, the instrument's own envelope
+  from its `profile.txt` is used.
+- The track's Tone, Movement, Reverb and echo send reach it, as do the master Reverb and Echo, the
+  track's mute, Drop (on the Sequences), Sweep (on the Sequence) and the track's meter.
+- On the Lead it follows pitch bend, key velocity and pan. Glide and vibrato reach it when the scene's
+  Lead is one of the synth's own voices; the Paleotone Lead sounds have no glide or vibrato, on the
+  synth or the recording.
+
+Each scene keeps its own choice and level per track, saved with the project (projects from the
+earlier build that had one choice per track apply it to every scene). *Reset scene to factory* clears
+that scene's recorded instruments. Each track's Recorded level can be learned as a MIDI target
+(*Recorded level - Drone* and so on); the MPK and MIDImix recommended maps leave it unassigned.
 
 The build ships Trumpet (Sonatina), Harmonica (Lee Oskar), and Cello bowed, pizzicato and spiccato
 (VSCO 2 CE section) in the `samples` folder beside `NightClaw.exe`, with their licences and
 `PROVENANCE.md`. Each instrument is a folder with `regions.txt` (root note, tuning, start, loop) and
 `profile.txt` (attack, decay, sustain, release, gain, octave), so its envelope can be adjusted in a text
-editor; the app reads it when a track first picks the instrument.
+editor; the app reads it when a track first picks the instrument. The track's ADSR, when set, takes the
+place of the profile's envelope.
 
 ## Projects
 

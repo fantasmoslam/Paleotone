@@ -24,8 +24,12 @@ void en_midi_out(uint32_t a,uint32_t b,uint32_t c){(void)a;(void)b;(void)c;}
 #include "conductor.h"
 extern void en_lead_auto(int on);
 void pc_sampler_silence(void);
-int pc_sampler_on(void);
-void pc_sampler_render(float *out,int n,float gain);
+void pc_sampler_reset(void);
+void pc_sampler_scene(int scene);
+int pc_sampler_scene_get(int scene,int track);
+int pc_sampler_scene_level(int scene,int track);
+int pc_sampler_scene_set(int scene,int track,int inst,int level);
+void pc_sampler_commit(void);
 int pc_sample_find(const char *name);
 const char *pc_sample_name(int i);
 int pc_sample_get(int track);
@@ -74,13 +78,13 @@ API void pc_init(void){
 #ifdef _WIN32
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
- pc_lock();pc_sampler_silence();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
+ pc_lock();pc_sampler_reset();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;pc_sampler_scene(proj.piece);
  pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}
 API const char *pc_scene_name(int i){return en_piece_name(i);}
 API int pc_scene_current(void){return proj.piece;}
-API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();pc_sampler_silence();tools_release();release_note();project_piece(i);project_apply();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
+API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();tools_release();release_note();project_piece(i);pc_sampler_scene(i);project_apply();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
 API int pc_param_count(void){return P_NPARAMS;}
 API const char *pc_param_name(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->name:"";}
 API int pc_get(int p){return p>=0&&p<P_NPARAMS?proj.par[p]:0;}
@@ -147,10 +151,6 @@ API void pc_render(float *out,int frames){
   if(wait_bar&&(int)en_bars>=wait_bar)wait_bar=0;
   if(planner.enabled&&playing&&!wait_bar){double length=EN_SR*60.0/(proj.par[P_TEMPO]*4.0);if(clock_samples<=0){planner_tick();clock_samples+=length;}if(n>(int)ceil(clock_samples))n=(int)ceil(clock_samples);clock_samples-=n;}
   en_render(b,(uint32_t)n,(uint32_t)master_gain);
-  if(pc_sampler_on()){   /* (recorded instruments: mixed after the synth at the master gain; off, the synth alone, as before) */
-   float s[256];memset(s,0,sizeof s);pc_sampler_render(s,n,(float)master_gain*(2.0f/4096.0f));
-   for(j=0;j<2*n;j++){float x=b[j]*(1.0f/8388608.0f)+s[j];x=x>1.0f?1.0f:x<-1.0f?-1.0f:x;out[done*2+j]=x;if(fabsf(x)>peak)peak=fabsf(x);}
-  }else
   for(j=0;j<2*n;j++){float x=b[j]*(1.0f/8388608.0f);out[done*2+j]=x;if(fabsf(x)>peak)peak=fabsf(x);}
   done+=n;
  }
@@ -162,27 +162,34 @@ static uint32_t checksum(const uint8_t *p,int n){uint32_t h=2166136261u;while(n-
 typedef struct {int enabled,strength,space,seed;} pc_direction_v2;
 typedef struct {pc_saved legacy;pc_direction_v2 direction;} pc_saved_v2;
 typedef struct {pc_saved legacy;pc_direction direction;} pc_saved_v3;
-/* v4: the recorded instrument on the Drone, Sequence, Lead and Sequence 2 (by folder name; empty: none) and its level */
+/* v4 (test builds of 15 November 2026 only): one recorded instrument per track for every scene. v5: each scene's
+ * recorded instrument on the Drone, Sequence, Lead and Sequence 2 (by folder name; empty: none) and its level */
 typedef struct {pc_saved_v3 v3;char sample[4][32];int32_t sample_level[4];} pc_saved_v4;
-API int pc_save_size(void){return sizeof(pc_saved_v4);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v4 v;pc_saved *s=&v.v3.legacy;int t;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=4;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.v3.direction=direction;for(t=0;t<4;t++){int k=pc_sample_get(t);if(k>=0)strncpy(v.sample[t],pc_sample_name(k),31);v.sample_level[t]=pc_sample_level_get(t);}s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+typedef struct {pc_saved_v3 v3;char sample[NPIECES][4][32];int32_t sample_level[NPIECES][4];} pc_saved_v5;
+API int pc_save_size(void){return sizeof(pc_saved_v5);}
+API int pc_save(uint8_t *out,int cap){pc_saved_v5 v;pc_saved *s=&v.v3.legacy;int t,a;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=5;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.v3.direction=direction;for(a=0;a<NPIECES;a++)for(t=0;t<4;t++){int k=pc_sampler_scene_get(a,t);if(k>=0)strncpy(v.sample[a][t],pc_sample_name(k),31);v.sample_level[a][t]=pc_sampler_scene_level(a,t);}s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
 API int pc_load(const uint8_t *data,int len){
- pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;pc_saved_v4 v4;int has_samples=0;
- if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3)&&len!=(int)sizeof(pc_saved_v4))return -1;
+ pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;static pc_saved_v5 v5;int version;
+ if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3)&&len!=(int)sizeof(pc_saved_v4)&&len!=(int)sizeof(pc_saved_v5))return -1;
  memcpy(&s,data,sizeof s);
  if(s.magic!=0x3150434e||s.size!=(uint32_t)len||s.hash!=checksum(data+16,len-16))return -1;
  if(s.version==1){if(len!=(int)sizeof s)return -1;}
  else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
  else if(s.version==3){if(len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof d);}
- else if(s.version==4){if(len!=(int)sizeof(pc_saved_v4))return -1;memcpy(&v4,data,sizeof v4);d=v4.v3.direction;has_samples=1;for(i=0;i<4;i++){if(v4.sample_level[i]<0||v4.sample_level[i]>100||memchr(v4.sample[i],0,32)==NULL)return -1;}}
+ else if(s.version==4){pc_saved_v4 v4;if(len!=(int)sizeof(pc_saved_v4))return -1;memcpy(&v4,data,sizeof v4);d=v4.v3.direction;memset(&v5,0,sizeof v5);   /* (v4: its tracks' choice in every scene) */
+  for(i=0;i<4;i++){if(v4.sample_level[i]<0||v4.sample_level[i]>100||memchr(v4.sample[i],0,32)==NULL)return -1;for(k=0;k<NPIECES;k++){memcpy(v5.sample[k][i],v4.sample[i],32);v5.sample_level[k][i]=v4.sample_level[i];}}}
+ else if(s.version==5){if(len!=(int)sizeof(pc_saved_v5))return -1;memcpy(&v5,data,sizeof v5);d=v5.v3.direction;for(k=0;k<NPIECES;k++)for(i=0;i<4;i++)if(v5.sample_level[k][i]<0||v5.sample_level[k][i]>100||memchr(v5.sample[k][i],0,32)==NULL)return -1;}
  else return -1;
+ version=(int)s.version;
  if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&s.plan.enabled))return -1;
  if(s.plan.count<0||s.plan.count>PC_PLAN_EVENTS||s.plan.theme_count>8||s.plan.theme_next>=8||s.plan.enabled<0||s.plan.enabled>1||s.plan.variation<0||s.plan.variation>100||s.plan.space<0||s.plan.space>100||s.plan.memory<0||s.plan.memory>100||s.plan.register_oct<-2||s.plan.register_oct>2||s.gain<0||s.gain>4096)return -1;
  for(i=0;i<NPIECES;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s.project.envelope[i][l][k]>128)return -1;
  for(i=0;i<s.plan.count;i++)if(s.plan.events[i].tick>=PC_PLAN_TICKS||s.plan.events[i].degree>6||!s.plan.events[i].duration||s.plan.events[i].section>3)return -1;
  pc_lock();prior=proj;proj=s.project;if(!project_valid()){proj=prior;pc_unlock();return -1;}
- tools_release();en_panic();direction=d;apply_direction();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();
- if(has_samples)for(i=0;i<4;i++){pc_sample_level(i,v4.sample_level[i]);pc_sample_set(i,pc_sample_find(v4.sample[i]));}
+ tools_release();en_panic();direction=d;apply_direction();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();
+ pc_sampler_reset();   /* (a project before v4 had none) */
+ if(version>=4)for(k=0;k<NPIECES;k++)for(i=0;i<4;i++)pc_sampler_scene_set(k,i,pc_sample_find(v5.sample[k][i]),v5.sample_level[k][i]);
+ pc_sampler_commit();pc_sampler_scene(proj.piece);pc_unlock();
  return 0;
 }
 
@@ -213,7 +220,7 @@ API void pc_tool_action(int action){
  else if(action==1){tools_release();en_seq(0);proj.slot[proj.piece].pings_ok=0;en_regrow();}
  else if(action==2)en_lead_forget();
  else if(action==3)en_prog_rewalk();
- else if(action==4){tools_release();project_piece_reset();project_apply();en_regrow();}
+ else if(action==4){int t;tools_release();project_piece_reset();for(t=0;t<4;t++)pc_sampler_scene_set(proj.piece,t,-1,50);pc_sampler_commit();pc_sampler_scene(proj.piece);project_apply();en_regrow();}
  else if(action==5)en_call(-1);
  flush();pc_unlock();
 }

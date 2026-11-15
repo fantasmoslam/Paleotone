@@ -23,7 +23,7 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -c firmware/src/pt/pt.c -o build/host/pt.o
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
           build/host/golden tests/host/golden.txt
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -o build/host/test_sampler desktop/test_sampler.c desktop/pc_engine.c desktop/pc_sampler.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_sampler desktop/test_sampler.c desktop/pc_engine.c desktop/pc_sampler.c firmware/src/dsp/amb.c build/host/ptd.o -lm
       - name: Recorded instruments (pinned sources, checked against SHA256SUMS)
         run: |
           sh desktop/sound-library/acquisition/fetch.sh sso leeoskar vsco
