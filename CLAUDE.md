@@ -16,3 +16,10 @@ Standing preferences from Dylan, the owner. Follow them in every session.
 - This is a personal project, not a product for sale.
 - Keep `desktop/ROADMAP.md` current with every status change.
 - Don't merge, deploy or flash unless Dylan asks.
+
+## Dylan's hardware
+- MIDI controller: Akai Professional MPK mini Plus (37 keys). Akai's factory program sends knobs K1-K8 as CC 70-77
+  on channel 1 (not yet confirmed on Dylan's unit); the joystick streams CC 1. The app's "MPK recommended" map (MidiBindings.MpkRecommended)
+  is applied automatically when it connects with an empty map.
+- Look up project facts (hardware, past decisions) in `desktop/STATUS.md`, `desktop/BACKLOG.md` and
+  `desktop/ROADMAP.md` before asking Dylan.

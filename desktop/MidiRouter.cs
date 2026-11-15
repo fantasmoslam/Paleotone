@@ -52,6 +52,13 @@ sealed class MidiBindings {
   if(d.DocumentElement==null||d.DocumentElement.Name!="NightClawMidiMap"||d.DocumentElement.GetAttribute("version")!="1")throw new InvalidDataException("Unsupported controller map.");
   var next=new MidiBindings();foreach(XmlNode node in d.DocumentElement.ChildNodes){var e=node as XmlElement;if(e==null)continue;if(e.Name!="Binding")throw new InvalidDataException("Unknown controller-map entry.");int t,ch,cc;bool note=e.HasAttribute("note");if(note==e.HasAttribute("cc")||!int.TryParse(e.GetAttribute("target"),out t)||!int.TryParse(e.GetAttribute("channel"),out ch)||!int.TryParse(e.GetAttribute(note?"note":"cc"),out cc)||next.ForTarget(t)!=null||(note?next.FindNote(ch,cc):next.Find(ch,cc))>=0)throw new InvalidDataException("Duplicate or invalid controller mapping.");next.Assign(t,ch,cc,note?1:0);}items.Clear();foreach(var b in next.items)items.Add(b);
  }
+ // Recommended map for the Akai MPK mini Plus (and mk3) factory program: knobs K1-K8 send CC 70-77
+ // on channel 1. K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead, K6 Drone, K7 Sequence, K8 Master.
+ // The pads stay creature calls and the keys stay the Lead; Learn still overrides any knob.
+ public static readonly int[] MpkKnobTargets={0,2,3,1,6,4,5,11};
+ public static MidiBindings MpkRecommended(){var m=new MidiBindings();for(int k=0;k<8;k++)m.Assign(MpkKnobTargets[k],0,70+k);return m;}
+ public static bool IsMpk(string portName){return portName!=null&&portName.IndexOf("MPK",StringComparison.OrdinalIgnoreCase)>=0;}
+ public void CopyFrom(MidiBindings other){items.Clear();foreach(var b in other.items)items.Add(new Binding{Target=b.Target,Channel=b.Channel,CC=b.CC,Kind=b.Kind});}
  public static int Scaled(int target,int value){int v=Math.Max(0,Math.Min(127,value));return target==11?(v*4096+63)/127:(v*100+63)/127-(target<4?50:0);}
 }
 // MIDI Learn waits for a deliberate turn: the first controller whose value moves

@@ -30,6 +30,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] MIDI ports matched by device name and ids, not port number.
 - [x] Legacy Lead planner waits for a real bar line.
 - [x] MIDI Learn advances to the next target, and waits for a deliberate knob turn (the MPK joystick was winning every learn).
+- [x] MPK mini Plus recommended map, no Learn needed: K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead, K6 Drone, K7 Sequence, K8 Master (factory CC 70-77, channel 1). Applied on connect when the map is empty, or with the *MPK recommended* button. Waiting on Dylan to confirm the knobs land where listed.
 - [x] Physical MPK Mini Plus test passed: playing, fallback, sustain, channels, Learn on every knob, map save/load, panic, unplug/replug.
 - [x] Velocity on Lead (full velocity = the old level; can be turned off).
 - [x] Pitch bend on the synth and Paleotone Lead voices (off/2/5/7/12 semitones; Piano not bent).
