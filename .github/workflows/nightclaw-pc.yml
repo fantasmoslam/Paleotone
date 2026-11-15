@@ -14,6 +14,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
       - name: Build native engine
         run: sh desktop/build-engine.sh
+      - name: Host checks (expression at rest matches the approved Lead; firmware golden renders)
+        run: |
+          mkdir -p build/host
+          gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o build/host/ptd.o
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_expression desktop/test_expression.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_expression
+          gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -c firmware/src/pt/pt.c -o build/host/pt.o
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
+          build/host/golden tests/host/golden.txt
       - uses: actions/upload-artifact@v4
         with:
           name: nightclaw-engine

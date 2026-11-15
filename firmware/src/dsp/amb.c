@@ -3421,9 +3421,33 @@ static void ld_seed(void)
     ld_kin = 0;
 }
 
+#ifdef EN_DESKTOP
+/* NightClaw PC: MIDI expression on the Lead. Velocity scales the Lead's level for notes from a
+ * MIDI keyboard; pitch bend offsets the synth voices' pitch. At rest (gain 1, bend 0) the Lead
+ * renders exactly as before, and every note that isn't a MIDI key (the composer's, the mouse
+ * pads') returns the gain to 1. */
+static float desktop_vel = 1.0f, desktop_vel_to = 1.0f, desktop_bend = 0.0f;
+static float desktop_vel_gain(int v)
+{
+    const float x = (float)(v < 1 ? 1 : v) * (1.0f / 127.0f);
+    if (v >= 127)
+        return 1.0f;                             /* (full velocity: the Lead exactly as before) */
+    return 0.25f + 0.75f * x * x;
+}
+void en_desktop_lead_note(int note, int velocity) { post(C_LMIDI, note, velocity > 0 ? 256 + (velocity > 127 ? 127 : velocity) : 0); }
+void en_desktop_lead_bend(float semis)
+{
+    desktop_bend = semis < -12.0f ? -12.0f : semis > 12.0f ? 12.0f : semis;
+    pt_bend(PT_LEAD, desktop_bend);
+}
+#endif
 static void lead_note(int n)                     /* the next note: legato (it glides there), or from silence */
 {
     const int legato = lead.on, prev = lead.note;
+#ifdef EN_DESKTOP
+    if (ld_key < 0)
+        desktop_vel_to = 1.0f;
+#endif
     pt_ld_keep = 1;
     lead_off();
     pt_ld_keep = 0;
@@ -4731,6 +4755,10 @@ static void drain(void)
                                                   * it shifts the keys'; one at a time, as the keys: the last one held
                                                   * sounds, its release lets go; the figure played is taken as a theme,
                                                   * as the keys') */
+#ifdef EN_DESKTOP
+            if (b)
+                desktop_vel_to = b > 256 ? desktop_vel_gain(b - 256) : 1.0f;
+#endif
             if (b) {
                 const int ns = nsteps ? nsteps : 7, rt = 60 + par[P_ROOT] % 12, rel = a - rt,
                           oc = rel >= 0 ? rel / 12 : -((11 - rel) / 12), pc = rel - 12 * oc;
@@ -6593,10 +6621,25 @@ static inline float lc_tick(float x)
     lc_s[6] = lc_s[5], lc_s[5] = y;
     return y;
 }
+#ifdef EN_DESKTOP
+#define LEAD_PITCH (lead.cur + desktop_bend)
+#else
+#define LEAD_PITCH lead.cur
+#endif
 static void render_lead(uint32_t n)
 {
     const int lv = (unsigned)par[P_LVOICE] < EN_NBV ? par[P_LVOICE] : 0;
-    const float g = lead_vol * 0.45f, vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
+#ifdef EN_DESKTOP
+    if (desktop_vel != desktop_vel_to) {         /* (a new velocity: reached within a few blocks, no click) */
+        desktop_vel += (desktop_vel_to - desktop_vel) * 0.35f;
+        if (desktop_vel_to - desktop_vel < 1e-4f && desktop_vel - desktop_vel_to < 1e-4f)
+            desktop_vel = desktop_vel_to;
+    }
+    const float g = lead_vol * 0.45f * desktop_vel,
+#else
+    const float g = lead_vol * 0.45f,
+#endif
+                vib = (float)par[P_VIB] * 0.004f + (lv == 3 ? 0.25f : 0.0f), gl = 0.84f, gr = 1.08f,
                 tone = ld_tone * fo_mul(FO_LEAD);   /* (Tone, moved by the filter motion) */
     uint32_t j;
     float dt = 0.0f;
@@ -6651,7 +6694,7 @@ static void render_lead(uint32_t n)
     for (j = 0; j < n; j++) {
         float x, bp, a;
         if (!(j & 15u)) {                        /* the glide, the vibrato, the filter: every 16 */
-            const float vd = vib * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f), f = mtof(lead.cur + vd * sine(lead.vph));
+            const float vd = vib * fm_clampf((lead.vt - 0.4f) * 2.5f, 0.0f, 1.0f), f = mtof(LEAD_PITCH + vd * sine(lead.vph));
             dt = f * (1.0f / EN_SR);
             svf_coefs(lead.c1, f * (3.0f + 6.0f * lead.fenv) * tone, 0.9f);
             svf_coefs(lead.c2, f * (3.0f + 6.0f * lead.fenv) * tone, 0.7f);

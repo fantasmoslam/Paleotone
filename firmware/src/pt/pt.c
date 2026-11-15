@@ -41,7 +41,21 @@ static uint32_t cpu1_ticks(void) { return 0; }
 #include "drums.c"
 #include "params.c"
 static uint8_t pt_env_custom[PT_NPART],pt_env_base[PT_NPART][4],pt_env_override[PT_NPART][4];
+#ifdef EN_DESKTOP
+static int pt_desktop_bend_range;                /* NightClaw PC: pt_bend's fixed range (12), 0 until it is used */
+#endif
 #include "voice.c"
+#ifdef EN_DESKTOP
+void pt_bend(int layer, float semis)             /* NightClaw PC: a layer's pitch bend in semitones, -12..12 */
+{
+    float b;
+    if ((unsigned)layer >= PT_NPART)
+        return;
+    pt_desktop_bend_range = 12;
+    b = semis * (8192.0f / 12.0f);
+    trk[layer].bend = (int16_t)(b < -8192.0f ? -8192 : b > 8191.0f ? 8191 : (int)b);
+}
+#endif
 
 /* ---- the lists: each layer's sounds, in the order its knob turns through them (dark first: pads and drones for the
  * Drone, struck things for the Sequences, horns and voices for the Lead), each a preset of one engine by its name */

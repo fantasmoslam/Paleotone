@@ -23,6 +23,8 @@ void en_midi_out(uint32_t a,uint32_t b,uint32_t c){(void)a;(void)b;(void)c;}
 #include "planner.h"
 #include "conductor.h"
 extern void en_lead_auto(int on);
+extern void en_desktop_lead_note(int note,int velocity);
+extern void en_desktop_lead_bend(float semis);
 static pc_planner planner;
 static void tools_release(void);
 static void tools_init(void);
@@ -93,8 +95,12 @@ API void pc_play(int on){pc_lock();playing=!!on;if(!playing){release_note();if(m
 API int pc_playing(void){return playing;}
 API int pc_pad_note(int degree){int scale[12],n=en_scale(proj.pool,scale);return 48+proj.par[P_ROOT]+(n?scale[degree%n]+12*(degree/n):2*degree);}
 API void pc_note(int n,int on){pc_lock();if(on){release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_lead_midi(n,1);}else if(n<0||n==manual_note){if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=-1;}pc_unlock();}
+/* A MIDI keyboard note with its velocity (1..127; 0 lets it go). pc_note stays the mouse pads' full-level note. */
+API void pc_note_velocity(int n,int vel){if(vel<=0){pc_note(n,0);return;}pc_lock();release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_desktop_lead_note(n,vel);pc_unlock();}
+/* Pitch bend on the Lead, in cents (-1200..1200); 0 is no bend. */
+API void pc_bend(int cents){pc_lock();en_desktop_lead_bend((float)(cents<-1200?-1200:cents>1200?1200:cents)/100.0f);pc_unlock();}
 API void pc_call(int n){pc_lock();en_call(n);pc_unlock();}
-API void pc_panic(void){pc_lock();tools_release();release_note();manual_note=-1;playing=0;en_play(0);en_panic();pc_unlock();}
+API void pc_panic(void){pc_lock();en_desktop_lead_bend(0.0f);tools_release();release_note();manual_note=-1;playing=0;en_play(0);en_panic();pc_unlock();}
 API int pc_planner_get(int p){switch(p){case 0:return planner.enabled;case 1:return planner.variation;case 2:return planner.space;case 3:return planner.memory;case 4:return planner.register_oct;case 5:return planner.seed;}return 0;}
 API void pc_planner_set(int p,int v){
  pc_lock();if(p==0){planner.enabled=!!v;if(planner.enabled){direction.enabled=0;apply_direction();}en_lead_auto(!planner.enabled);reset_clock();if(planner.enabled&&playing)wait_bar=(int)(en_bars/16u+1u)*16;}
