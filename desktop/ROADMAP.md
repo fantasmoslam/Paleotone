@@ -5,7 +5,7 @@ Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.co
 
 Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dylan to ask.
 
-**Latest Windows build:** [NightClaw-PC-Windows-x64](https://github.com/fantasmoslam/Paleotone/actions/runs/43676218394/artifacts/14146278853) from `nightclaw-research` (15 November 2026: recorded instruments on each track, MPK and MIDImix maps, Theremin Lead in Raptor Night, every Lead an octave down). Self-tests and the two-hour render passed. SHA-256 of the zip: `2ABE878DB7EB2FADE57F34D08187A9F61E5FAA54FC8171CD957CCB79C45E0ACD 91130617` (check with `Get-FileHash`). The exe is unsigned, so browsers may warn about a new download.
+**Latest Windows build:** [build page](https://github.com/fantasmoslam/Paleotone/actions/runs/43677622781) (sign in to GitHub, then Artifacts at the bottom: NightClaw-PC-Windows-x64) from `nightclaw-research` (15 November 2026: recorded instruments play alone at track level 0; recorded instruments on each track, MPK and MIDImix maps, Theremin Lead in Raptor Night, every Lead an octave down). Self-tests and the two-hour render passed. SHA-256 of the zip: `C23C8300347E412F078FF9BF590A4EE569B9CF16D5CEB8A22D483894AFA252E0` (check with `Get-FileHash`). The exe is unsigned, so browsers may warn about a new download.
 
 ## Done
 
