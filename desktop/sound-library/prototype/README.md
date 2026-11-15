@@ -14,6 +14,8 @@ Build like `desktop/test_expression.c`, convert the samples to 44.1 kHz 16-bit s
     2 "build/samples/cello-pizz" 0.45 250 0
     3 "build/samples/trumpet-sus" 0.40 300 0 4000
 
+Sample names use middle C = C3 (VSCO and VCSL convention, confirmed by measuring the recordings). The first renders read them as C4, so every sample played an octave too high and sounded thin; fixed the same day.
+
 First results (15 November 2026), Conductor on, seed 7391, 75 s: the sampler costs about 0.3 ms of
 CPU per second of audio (0.03% of one core) with up to 48 voices. The synth part of each mix is
 sample-identical to a synth-only render. Listening files are in the project's

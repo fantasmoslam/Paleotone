@@ -4,7 +4,8 @@
  *   sampler_render <scene> <seed> <seconds> <conductor 0|1> <map> <mix.wav> <samples-only.wav> [synth-only.wav]
  * The map has one line per part:  <midi channel 1-4> <folder of 44.1 kHz 16-bit stereo WAVs>
  *   <gain> <release ms> <octave shift> [<max ms>]
- * Sample names carry their pitch (A#3, C4, ...) and optionally a velocity layer (_v1 .. _v9).
+ * Sample names carry their pitch with middle C as C3 (A#3, C4, ...; checked by measuring the recordings)
+ * and optionally a velocity layer (_v1 .. _v9).
  * Prints the sampler's own CPU cost per second of audio. */
 #define _POSIX_C_SOURCE 200809L
 #include <dirent.h>
@@ -35,7 +36,7 @@ static int note_of(const char *name, int *vel)
             int n = base[*p - 'A'], k = 1, neg = 0;
             if (p[1] == '#') { n++; k++; } else if (p[1] == 'b') { n--; k++; }
             if (p[k] == '-') { neg = 1; k++; }
-            if (p[k] >= '0' && p[k] <= '9' && (p[k + 1] == '_' || p[k + 1] == '.' || p[k + 1] == ' ')) best = 12 * ((neg ? -1 : 1) * (p[k] - '0') + 1) + n;
+            if (p[k] >= '0' && p[k] <= '9' && (p[k + 1] == '_' || p[k + 1] == '.' || p[k + 1] == ' ')) best = 12 * ((neg ? -1 : 1) * (p[k] - '0') + 2) + n;   /* (VSCO and VCSL name middle C "C3") */
         }
     }
     return best;
