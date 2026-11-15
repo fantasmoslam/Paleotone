@@ -3427,6 +3427,7 @@ static void ld_seed(void)
  * renders exactly as before, and every note that isn't a MIDI key (the composer's, the mouse
  * pads') returns the gain to 1. */
 static float desktop_vel = 1.0f, desktop_vel_to = 1.0f, desktop_bend = 0.0f;
+static int desktop_exact = -1;                  /* (a chromatic key: the note it names, for lead_note; -1: the scale's) */
 static float desktop_vel_gain(int v)
 {
     const float x = (float)(v < 1 ? 1 : v) * (1.0f / 127.0f);
@@ -3434,7 +3435,12 @@ static float desktop_vel_gain(int v)
         return 1.0f;                             /* (full velocity: the Lead exactly as before) */
     return 0.25f + 0.75f * x * x;
 }
-void en_desktop_lead_note(int note, int velocity) { post(C_LMIDI, note, velocity > 0 ? 256 + (velocity > 127 ? 127 : velocity) : 0); }
+/* chromatic: the key's own pitch instead of the scale's nearest note (the degree is still the
+ * nearest, for the key's light and the theme written down from the keys) */
+void en_desktop_lead_note(int note, int velocity, int chromatic)
+{
+    post(C_LMIDI, note, velocity > 0 ? 256 + (velocity > 127 ? 127 : velocity) + (chromatic ? 1024 : 0) : 0);
+}
 void en_desktop_lead_bend(float semis)
 {
     desktop_bend = semis < -12.0f ? -12.0f : semis > 12.0f ? 12.0f : semis;
@@ -3447,6 +3453,8 @@ static void lead_note(int n)                     /* the next note: legato (it gl
 #ifdef EN_DESKTOP
     if (ld_key < 0)
         desktop_vel_to = 1.0f;
+    if (desktop_exact >= 0)
+        n = desktop_exact;
 #endif
     pt_ld_keep = 1;
     lead_off();
@@ -4757,7 +4765,11 @@ static void drain(void)
                                                   * as the keys') */
 #ifdef EN_DESKTOP
             if (b)
-                desktop_vel_to = b > 256 ? desktop_vel_gain(b - 256) : 1.0f;
+                desktop_vel_to = b > 256 ? desktop_vel_gain((b & 1023) - 256) : 1.0f;
+            if (b & 1024) {
+                const int x = a + 12 * par[P_LOCT];
+                desktop_exact = x < 36 ? 36 : x > 100 ? 100 : x;
+            }
 #endif
             if (b) {
                 const int ns = nsteps ? nsteps : 7, rt = 60 + par[P_ROOT] % 12, rel = a - rt,
@@ -4770,6 +4782,9 @@ static void drain(void)
                             bd = dist, bt = t, bk = k, bs = s;
                     }
                 lead_press(a, (oc + bs) * ns + bk);
+#ifdef EN_DESKTOP
+                desktop_exact = -1;
+#endif
             } else
                 lead_release(a);
             break;

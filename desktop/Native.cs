@@ -62,6 +62,7 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_tick();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_note_velocity(int note,int velocity);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_bend(int cents);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_keys_chromatic(int on);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sixteenth();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_cycle();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern float pc_peak();

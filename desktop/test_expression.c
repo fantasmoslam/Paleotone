@@ -12,10 +12,11 @@
 #include <sys/wait.h>
 #include "amb.h"
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2) { (void)st; (void)d1; (void)d2; }
-void en_desktop_lead_note(int note, int velocity);
+void en_desktop_lead_note(int note, int velocity, int chromatic);
 void en_desktop_lead_bend(float semis);
 static int32_t buf[512];
 /* mode 0: mouse-pad notes; 1: MIDI notes at velocity v with bend b from block 400 */
+static int chroma;
 static uint32_t render(int piece, int mode, int v, float b)
 {
     int16_t pp[P_NPARAMS];
@@ -31,11 +32,11 @@ static uint32_t render(int piece, int mode, int v, float b)
     en_regrow();
     en_play(1);
     for (k = 0; k < 1200; k++) {
-        if (k == 300) { if (mode) en_desktop_lead_note(62, v); else en_lead_midi(62, 1); }
+        if (k == 300) { if (mode) en_desktop_lead_note(62, v, chroma); else en_lead_midi(62, 1); }
         if (k == 400 && mode) en_desktop_lead_bend(b);
-        if (k == 500) { if (mode) en_desktop_lead_note(65, v); else en_lead_midi(65, 1); }
-        if (k == 700) { if (mode) en_desktop_lead_note(65, 0); else en_lead_midi(65, 0); }
-        if (k == 800) { if (mode) en_desktop_lead_note(62, 0); else en_lead_midi(62, 0); }
+        if (k == 500) { if (mode) en_desktop_lead_note(65, v, chroma); else en_lead_midi(65, 1); }
+        if (k == 700) { if (mode) en_desktop_lead_note(65, 0, chroma); else en_lead_midi(65, 0); }
+        if (k == 800) { if (mode) en_desktop_lead_note(62, 0, chroma); else en_lead_midi(62, 0); }
         en_render(buf, 256, 2048);
         for (j = 0; j < 512; j++) {
             if (buf[j] > 8388608 * 2 || buf[j] < -8388608 * 2) { printf("FAIL: piece %d out of range\n", piece); exit(1); }
@@ -72,6 +73,17 @@ int main(void)
         if (run(pieces[i], 1, 127, 0.0f) != base) { printf("FAIL: piece %d full velocity, no bend, differs from a pad note\n", pieces[i]); return 1; }
         soft += run(pieces[i], 1, 40, 0.0f) != base;
         bent += run(pieces[i], 1, 127, 2.0f) != base;
+    }
+    {   /* chromatic keys: the same velocity and no bend, but a key between scale notes keeps its own pitch */
+        int chromatic_changed = 0;
+        for (i = 0; i < 3; i++) {
+            uint32_t snapped, exact;
+            chroma = 0; snapped = run(pieces[i], 1, 127, 0.0f);
+            chroma = 1; exact = run(pieces[i], 1, 127, 0.0f);
+            chroma = 0;
+            chromatic_changed += snapped != exact;
+        }
+        if (!chromatic_changed) { printf("FAIL: chromatic keys never changed a note\n"); return 1; }
     }
     if (soft != 3 || bent != 3) { printf("FAIL: velocity changed %d of 3, bend %d of 3\n", soft, bent); return 1; }
     printf("PASS: full-velocity unbent MIDI notes match pad notes; velocity and bend shape the Lead.\n");

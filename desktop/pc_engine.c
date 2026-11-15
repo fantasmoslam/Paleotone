@@ -23,7 +23,7 @@ void en_midi_out(uint32_t a,uint32_t b,uint32_t c){(void)a;(void)b;(void)c;}
 #include "planner.h"
 #include "conductor.h"
 extern void en_lead_auto(int on);
-extern void en_desktop_lead_note(int note,int velocity);
+extern void en_desktop_lead_note(int note,int velocity,int chromatic);
 extern void en_desktop_lead_bend(float semis);
 static pc_planner planner;
 static void tools_release(void);
@@ -96,7 +96,10 @@ API int pc_playing(void){return playing;}
 API int pc_pad_note(int degree){int scale[12],n=en_scale(proj.pool,scale);return 48+proj.par[P_ROOT]+(n?scale[degree%n]+12*(degree/n):2*degree);}
 API void pc_note(int n,int on){pc_lock();if(on){release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_lead_midi(n,1);}else if(n<0||n==manual_note){if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=-1;}pc_unlock();}
 /* A MIDI keyboard note with its velocity (1..127; 0 lets it go). pc_note stays the mouse pads' full-level note. */
-API void pc_note_velocity(int n,int vel){if(vel<=0){pc_note(n,0);return;}pc_lock();release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_desktop_lead_note(n,vel);pc_unlock();}
+static int chromatic_keys;
+/* MIDI keys: 0 snap to the scene's scale (the instrument's own behaviour), 1 play the key's own pitch */
+API void pc_keys_chromatic(int on){chromatic_keys=!!on;}
+API void pc_note_velocity(int n,int vel){if(vel<=0){pc_note(n,0);return;}pc_lock();release_note();if(manual_note>=0)en_lead_midi(manual_note,0);manual_note=n;en_desktop_lead_note(n,vel,chromatic_keys);pc_unlock();}
 /* Pitch bend on the Lead, in cents (-1200..1200); 0 is no bend. */
 API void pc_bend(int cents){pc_lock();en_desktop_lead_bend((float)(cents<-1200?-1200:cents>1200?1200:cents)/100.0f);pc_unlock();}
 API void pc_call(int n){pc_lock();en_call(n);pc_unlock();}
