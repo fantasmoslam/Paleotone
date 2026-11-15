@@ -12,19 +12,20 @@
 
 static int pb_floordiv7(int a) { return a >= 0 ? a / 7 : -((-a + 6) / 7); }
 static int pb_sign(int x) { return (x > 0) - (x < 0); }
-static int pb_inscale(int s, const int8_t *scale)
+static int pb_inscale(int s, const int8_t *scale, int ns)
 {
     const int c = ((s % 12) + 12) % 12;
     int k;
-    for (k = 0; k < 5; k++)
+    for (k = 0; k < ns; k++)
         if (scale[k] == c)
             return 1;
     return 0;
 }
-/* degs[0..n-1] (notes only, no rests; -14..14 over the chord root) in the five-note scale (semitones over its root)
- * on chord root croot (0..4, the scale's degree), its seven-note parent (semitones); out: semitones over the scale's
- * root, or PB_GONE. Returns the notes let go */
-static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, const int8_t *parent, int croot, int16_t *out)
+/* degs[0..n-1] (notes only, no rests; -14..14 over the chord root) in a scale of ns notes (semitones over its root,
+ * ascending; the five-note scales, or any other a player sets up) on chord root croot (0..ns-1, the scale's degree),
+ * its seven-note parent (semitones); out: semitones over the scale's root, or PB_GONE. Returns the notes let go */
+static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, int ns, const int8_t *parent, int croot,
+                       int16_t *out)
 {
     int p0 = 0, i, gone = 0;
     int semis[32];
@@ -32,6 +33,9 @@ static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, const int
         n = 32;
     while (p0 < 7 && parent[p0] != scale[croot])
         p0++;
+    if (p0 == 7)                                 /* (a root outside the parent: the parent's degree under it) */
+        for (p0 = 6; p0 > 0 && parent[p0] > scale[croot]; p0--)
+            ;
     for (i = 0; i < n; i++) {
         const int d = p0 + degs[i], q = pb_floordiv7(d);
         semis[i] = parent[d - 7 * q] + 12 * q;
@@ -39,7 +43,7 @@ static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, const int
     for (i = 0; i < n; i++) {
         const int s = semis[i];
         int way = -1, prev = PB_GONE, j, k, w, pick = PB_GONE;
-        if (pb_inscale(s, scale)) {
+        if (pb_inscale(s, scale, ns)) {
             out[i] = (int16_t)s;
             continue;
         }
@@ -59,7 +63,7 @@ static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, const int
             ;
         for (w = way, k = 0; k < 2 && pick == PB_GONE; k++, w = -w) {
             int c = s + w;
-            while (!pb_inscale(c, scale))
+            while (!pb_inscale(c, scale, ns))
                 c += w;
             if ((prev == PB_GONE || pb_sign(c - prev) == pb_sign(degs[i] - degs[i - 1])) &&
                 (j >= n || pb_sign(semis[j] - c) == pb_sign(degs[j] - degs[i])))
@@ -67,7 +71,7 @@ static int pb_pent_map(const int8_t *degs, int n, const int8_t *scale, const int
         }
         if (pick == PB_GONE && i == 0) {                             /* (a first note always maps) */
             pick = s + way;
-            while (!pb_inscale(pick, scale))
+            while (!pb_inscale(pick, scale, ns))
                 pick += way;
         }
         out[i] = (int16_t)pick;

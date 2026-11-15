@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The engine's five-note reading (firmware/src/dsp/phrase_pent.h) against the checker's (phrasec.pent_map), note for
 note: every form of the bank and the fixtures, and 4000 random lines (steps, leaps, repeats), through both pentatonic
-scales on every chord root.
+scales, and six- and four-note ones, on every chord root.
     python3 desktop/phrases/tests/test_pent.py"""
 import glob
 import os
@@ -17,6 +17,11 @@ import phrasec  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
 GONE = -32768
+# both pentatonic scales (the checker's), and scales a player might set up from them: six notes (blues-less
+# hexatonics within each parent) and four
+SCALES = list(phrasec.PENTS.values()) + [([0, 2, 4, 5, 7, 9], phrasec.MODES["Ionian"]),
+                                          ([0, 2, 3, 5, 7, 10], phrasec.MODES["Aeolian"]),
+                                          ([0, 3, 7, 10], phrasec.MODES["Aeolian"]), ([0, 4, 7, 9], phrasec.MODES["Ionian"])]
 
 
 def lines():
@@ -44,21 +49,21 @@ def lines():
 def main():
     cases = []
     for degs in lines():
-        for scale, parent in phrasec.PENTS.values():
-            for croot in range(5):
+        for scale, parent in SCALES:
+            for croot in range(len(scale)):
                 got = phrasec.pent_map(degs, scale, parent, croot)
                 cases.append((degs, scale, parent, croot, [GONE if x is None else x for x in got]))
     with tempfile.TemporaryDirectory() as d:
         c = os.path.join(d, "t.c")
         with open(c, "w") as f:
             f.write('#include <stdio.h>\n#include "phrase_pent.h"\n'
-                    "typedef struct { int n; int8_t degs[16]; int8_t sc[5], pa[7]; int cr; int16_t want[16]; } case_t;\n"
+                    "typedef struct { int n; int8_t degs[16]; int ns; int8_t sc[7], pa[7]; int cr; int16_t want[16]; } case_t;\n"
                     "static const case_t C[] = {\n")
             for degs, scale, parent, croot, want in cases:
-                f.write("{%d,{%s},{%s},{%s},%d,{%s}},\n" % (len(degs), ",".join(map(str, degs)), ",".join(map(str, scale)),
+                f.write("{%d,{%s},%d,{%s},{%s},%d,{%s}},\n" % (len(degs), ",".join(map(str, degs)), len(scale), ",".join(map(str, scale)),
                                                           ",".join(map(str, parent)), croot, ",".join(map(str, want))))
             f.write("};\nint main(void){unsigned i;int bad=0,k;for(i=0;i<sizeof C/sizeof C[0];i++){int16_t o[16];\n"
-                    " pb_pent_map(C[i].degs,C[i].n,C[i].sc,C[i].pa,C[i].cr,o);for(k=0;k<C[i].n;k++)if(o[k]!=C[i].want[k]){\n"
+                    " pb_pent_map(C[i].degs,C[i].n,C[i].sc,C[i].ns,C[i].pa,C[i].cr,o);for(k=0;k<C[i].n;k++)if(o[k]!=C[i].want[k]){\n"
                     "  if(bad<10){printf(\"FAIL case %u note %d: %d, the checker's %d\\n\",i,k,o[k],C[i].want[k]);}bad++;break;}}\n"
                     " printf(\"%u lines, %s\\n\",(unsigned)(sizeof C/sizeof C[0]),bad?\"FAILED\":\"all agree\");return bad!=0;}\n")
         b = subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-Wno-unused-function", "-I",

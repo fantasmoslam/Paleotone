@@ -1,0 +1,265 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The phrase bank wired into the Lead (desktop: the Bank control, amb.c's ld_pb_*), every factory scene with its Lead
+ * up, the Conductor on, four minutes a run:
+ *   Bank 0 takes nothing from the bank; Bank 100 makes every fresh idea the bank's, Bank 50 about half of them (at
+ *   Memory 0, a fresh idea every pair);
+ *   a family drawn is a Lead family at the scene's tempo, never the answer job's, none of the last 8 again, never
+ *   one marked seven notes only in a scene of another scale, and mostly the job the arc's moment wants;
+ *   a form taken as a motif keeps its rhythm whole (its total length; a breath a sixteenth's rest from its note),
+ *   in a seven-note scene its degrees as written (an octave apart at most), in any other its line's shape (the
+ *   checker's five-note reading) with a note let go held by the one before; the same seed plays the same.
+ *   gcc -std=c99 -Wall -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o test_bank desktop/phrases/tests/test_bank.c \
+ *       firmware/src/dsp/amb.c pt.o -lm */
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "amb.h"
+#include "phrase_bank.h"
+#include "phrase_pent.h"
+void en_midi_out(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+void en_desktop_direction(int, int, int, int, int);
+void en_desktop_direction_reset(void);
+void en_desktop_bank(int, int);
+int en_desktop_bank_stat(int);
+int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root);
+const char *en_desktop_bank_id(int f);
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+static int32_t buf[512];
+#define SECS 240
+
+static int sgn(int x) { return (x > 0) - (x < 0); }
+static int seven(uint16_t pool)
+{
+    int n = 0, i;
+    for (i = 0; i < 12; i++)
+        n += pool >> i & 1;
+    return n == 7;
+}
+static int tempo_of;
+static uint16_t start(int piece, uint32_t seed, int bank, int mem)
+{
+    int16_t pp[P_NPARAMS];
+    uint16_t pl;
+    int p;
+    en_init();
+    en_seed(seed);
+    en_piece(piece, pp, &pl);
+    for (p = 0; p < P_NPARAMS; p++)
+        en_set(p, pp[p]);
+    if (!pp[P_LEAD])
+        en_set(P_LEAD, 30);
+    if (mem >= 0)
+        en_set(P_LMEM, mem);
+    tempo_of = pp[P_TEMPO];
+    en_pool(pl);
+    en_piece_theme(piece);
+    en_drum_pattern(en_piece_beat(piece));
+    en_regrow();
+    en_desktop_direction(1, 70, 85, 7391, 70);
+    en_desktop_direction_reset();
+    en_desktop_bank(0, bank);
+    en_play(1);
+    return pl;
+}
+static int job_fits(int job, int sec)            /* (the jobs the arc's moment draws for, or the theme's) */
+{
+    if (job == PB_J_STATEMENT || job == PB_J_OPENING)
+        return 1;
+    return sec == EN_SEC_FLOW ? job == PB_J_CONTINUATION || job == PB_J_SUSPENSION
+         : sec == EN_SEC_SOLO ? job == PB_J_CONTINUATION || job == PB_J_TRANSITION || job == PB_J_ARRIVAL
+         : sec == EN_SEC_BRIDGE ? job == PB_J_SUSPENSION || job == PB_J_TRANSITION || job == PB_J_WITHDRAWAL : 0;
+}
+
+/* one run: its fresh ideas heard and how many were the bank's; its families drawn checked; returns a hash */
+static uint32_t run(int piece, uint32_t seed, int bank, int mem, int *ideas, int *banked, int *drawn, int *fit)
+{
+    const uint16_t pl = start(piece, seed, bank, mem);
+    const int tempo = tempo_of, band = tempo < 80 ? PB_T_SLOW : tempo <= 112 ? PB_T_MID : PB_T_FAST;
+    int16_t recent[8];
+    int ri = 0, k, last = 0;
+    uint8_t id = en_lead_ideas;
+    uint32_t h = 2166136261u;
+    long b, blocks = (long)SECS * 44100 / 256;
+    for (k = 0; k < 8; k++)
+        recent[k] = -1;
+    for (b = 0; b < blocks; b++) {
+        en_render(buf, 256, 2048);
+        for (k = 0; k < 512; k++)
+            h = (h ^ (uint32_t)buf[k]) * 16777619u;
+        if (en_lead_ideas != id) {
+            id = en_lead_ideas;
+            (*ideas)++;
+            *banked += en_lead_kind == LK_BANK;
+        }
+        if (en_desktop_bank_stat(1) != last) {
+            const int f = en_desktop_bank_stat(2);
+            const pb_family_t *F = &PB_FAM[f];
+            last = en_desktop_bank_stat(1);
+            (*drawn)++;
+            CHECK(f >= 0 && f < PB_NFAM, "scene %d: family %d", piece, f);
+            CHECK(F->part == PB_LEAD && F->job != PB_J_ANSWER, "scene %d: %s is not a Lead's own idea", piece,
+                  en_desktop_bank_id(f));
+            CHECK(F->tempos & band, "scene %d (%d BPM): %s is not for its tempo", piece, tempo, en_desktop_bank_id(f));
+            CHECK(seven(pl) || !(F->flags & PB_ONLY7), "scene %d: %s is seven notes only", piece, en_desktop_bank_id(f));
+            for (k = 0; k < 8; k++)
+                CHECK(recent[k] != f, "scene %d: %s again within 8 draws", piece, en_desktop_bank_id(f));
+            recent[ri] = (int16_t)f;
+            ri = (ri + 1) & 7;
+            *fit += job_fits(F->job, en_section);
+        }
+    }
+    return h;
+}
+
+/* every family's every form as the Lead takes it, in scene `piece` after a few seconds (a chord playing) */
+static void forms(int piece, int mode)           /* (mode: the scene's, -1, or another and its pool) */
+{
+    const uint16_t pl0 = start(piece, 1, 0, -1), pl = mode < 0 ? pl0 : EN_MODE_POOL[mode];
+    const int sev = seven(pl);
+    int f, form, b;
+    if (mode >= 0) {
+        en_set(P_MODE, mode);
+        en_pool(pl);
+    }
+    for (b = 0; b < 4 * 44100 / 256; b++)
+        en_render(buf, 256, 2048);
+    for (f = 0; f < PB_NFAM; f++)
+        for (form = 0; form < PB_NFORMS; form++) {
+            const pb_family_t *F = &PB_FAM[f];
+            const pb_note_t *q = &PB_NOTE[F->first[form]];
+            int8_t off[32];
+            uint8_t dur[32];
+            int root, n, i, k, tw = 0, tg = 0, nw = 0, ng = 0, sh = 99, ok = 1;
+            if (!F->n[form] || F->part != PB_LEAD || (!sev && (F->flags & PB_ONLY7)))
+                continue;
+            n = en_desktop_bank_motif(f, form, off, dur, &root);
+            CHECK(n > 0 && n <= 16, "scene %d %s form %d: %d entries", piece, en_desktop_bank_id(f), form, n);
+            for (i = 0; i < F->n[form]; i++)
+                tw += q[i].len, nw += q[i].deg != PB_REST;
+            for (i = 0; i < n; i++)
+                tg += dur[i], ng += off[i] != LD_REST;
+            CHECK(tw == tg, "scene %d %s form %d: %d sixteenths long, written %d", piece, en_desktop_bank_id(f), form, tg, tw);
+            if (sev) {                           /* (as written: every note, an octave shift the same for all) */
+                CHECK(nw == ng, "scene %d %s form %d: %d notes, written %d", piece, en_desktop_bank_id(f), form, ng, nw);
+                for (i = 0, k = 0; i < F->n[form] && k < n; i++) {
+                    if (q[i].deg == PB_REST)
+                        continue;
+                    while (k < n && off[k] == LD_REST)
+                        k++;
+                    if (k >= n)
+                        break;
+                    if (sh == 99)
+                        sh = off[k] - q[i].deg;
+                    ok &= off[k] - q[i].deg == sh && sh % 7 == 0 && sh >= -21 && sh <= 21;
+                    k++;
+                }
+                CHECK(ok, "scene %d %s form %d: its degrees are not as written", piece, en_desktop_bank_id(f), form);
+            } else {                             /* (its shape kept, at most a quarter let go, never its last) */
+                int wt[32], wdg[32], ot[32], odg[32], nwn = 0, non = 0, t = 0, j, pk = -1;
+                for (i = 0; i < F->n[form]; i++) {
+                    if (q[i].deg != PB_REST)
+                        wt[nwn] = t, wdg[nwn++] = q[i].deg;
+                    t += q[i].len;
+                }
+                for (i = 0, t = 0; i < n; i++) {
+                    if (off[i] != LD_REST)
+                        ot[non] = t, odg[non++] = off[i];
+                    t += dur[i];
+                }
+                CHECK(4 * (nw - ng) <= nw && wt[nwn - 1] == ot[non - 1], "scene %d %s form %d: %d of %d notes let go, or "
+                      "its last", piece, en_desktop_bank_id(f), form, nw - ng, nw);
+                for (i = 0, j = 0; i < nwn && j < non; i++) {   /* (a kept note starts when it was written to) */
+                    if (wt[i] != ot[j])
+                        continue;
+                    if (pk >= 0)
+                        ok &= sgn(odg[j] - odg[j - 1]) == sgn(wdg[i] - wdg[pk]);
+                    pk = i;
+                    j++;
+                }
+                ok &= j == non;
+                CHECK(ok, "scene %d %s form %d: its shape changed", piece, en_desktop_bank_id(f), form);
+                {                                /* (and its notes the checker's reading's, an octave apart at most) */
+                    static const int8_t ION[7] = {0, 2, 4, 5, 7, 9, 11}, AEO[7] = {0, 2, 3, 5, 7, 8, 10};
+                    int8_t sc[12], wd8[32];
+                    int16_t mp[32];
+                    int ns = 0, c, minor = 0, kk = 0, sh2 = 99, same = 1;
+                    for (c = 0; c < 12; c++)
+                        if (pl >> c & 1)
+                            minor |= c == 3, sc[ns++] = (int8_t)c;
+                    for (i = 0; i < nwn; i++)
+                        wd8[i] = (int8_t)wdg[i];
+                    pb_pent_map(wd8, nwn, sc, ns, minor ? AEO : ION, root, mp);
+                    for (i = 0; i < nwn; i++) {
+                        int o, cc, d;
+                        if (mp[i] == PB_GONE)
+                            continue;
+                        o = mp[i] >= 0 ? mp[i] / 12 : -((-mp[i] + 11) / 12), cc = mp[i] - 12 * o;
+                        for (d = 0; d < ns - 1 && sc[d] != cc; d++)
+                            ;
+                        d += ns * o - root;
+                        if (kk < non) {
+                            if (sh2 == 99)
+                                sh2 = odg[kk] - d;
+                            same &= odg[kk] - d == sh2 && sh2 % ns == 0;
+                        }
+                        kk++;
+                    }
+                    CHECK(same && kk == non, "scene %d %s form %d: not the checker's five-note reading", piece,
+                          en_desktop_bank_id(f), form);
+                }
+            }
+        }
+}
+
+int main(void)
+{
+    int s, tot[3][4] = {{0}};
+    static const int share[3] = {0, 100, 50};
+    for (s = 0; s < EN_NPIECES; s++) {
+        int k;
+        for (k = 0; k < 3; k++) {
+            int ideas = 0, banked = 0, drawn = 0, fit = 0;
+            run(s, 7391, share[k], k ? 0 : -1, &ideas, &banked, &drawn, &fit);
+            if (k == 0)
+                CHECK(!banked && !drawn, "scene %d, Bank 0: %d ideas from the bank", s, drawn);
+            if (k == 1)
+                CHECK(ideas > 0 && banked == ideas, "scene %d, Bank 100: %d of %d fresh ideas the bank's", s, banked, ideas);
+            tot[k][0] += ideas, tot[k][1] += banked, tot[k][2] += drawn, tot[k][3] += fit;
+        }
+    }
+    CHECK(tot[2][0] && 100 * tot[2][1] >= 30 * tot[2][0] && 100 * tot[2][1] <= 70 * tot[2][0],
+          "Bank 50: %d of %d fresh ideas the bank's", tot[2][1], tot[2][0]);
+    CHECK(100 * tot[1][3] >= 80 * tot[1][2], "Bank 100: %d of %d families for the arc's moment", tot[1][3], tot[1][2]);
+    {                                            /* (each from a fresh engine: a run leaves state en_init keeps) */
+        uint32_t h[2] = {0, 1};
+        int i, fd[2];
+        for (i = 0; i < 2; i++) {
+            if (pipe(fd))
+                break;
+            if (!fork()) {
+                int a = 0, b2 = 0, c = 0, d = 0;
+                const uint32_t x = run(4, 1, 100, -1, &a, &b2, &c, &d);
+                if (write(fd[1], &x, sizeof x) != (ssize_t)sizeof x)
+                    _exit(1);
+                _exit(0);
+            }
+            if (read(fd[0], &h[i], sizeof h[i]) != (ssize_t)sizeof h[i])
+                h[i] = (uint32_t)i;
+            wait(NULL);
+            close(fd[0]);
+            close(fd[1]);
+        }
+        CHECK(h[0] == h[1], "the same seed plays the same with the bank (%08x, %08x)", h[0], h[1]);
+    }
+    for (s = 0; s < EN_NPIECES; s++)
+        forms(s, -1);
+    forms(0, MODE_PENT_MAJ);                     /* (no factory scene is in the major pentatonic) */
+    forms(0, MODE_LYDIAN);
+    printf("Bank 100: %d fresh ideas, %d families drawn; Bank 50: %d of %d the bank's\n", tot[1][0], tot[1][2], tot[2][1],
+           tot[2][0]);
+    printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
+    return fails != 0;
+}

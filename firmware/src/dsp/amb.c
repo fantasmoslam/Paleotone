@@ -2263,6 +2263,11 @@ volatile uint8_t en_lead_dmax;                   /* (the most motifs drawn in a 
 static uint8_t ld_draws;
 #endif
 
+#ifdef EN_DESKTOP
+#include "phrase_bank.h"
+#include "phrase_pent.h"
+static void ld_pb_reset(void);
+#endif
 static void ld_reseed(void)                      /* a new piece, or FORGET: new ideas (the bank drawn again as it's
                                                   * needed) */
 {
@@ -2282,6 +2287,9 @@ static void ld_reseed(void)                      /* a new piece, or FORGET: new 
     cp_n = cp_q = ld_cap = 0;                    /* (a figure on the keys let go, a theme of theirs not answered) */
     ld_kin = 255;                                /* (no offspring of it) */
     ld_iband = 0;
+#ifdef EN_DESKTOP
+    ld_pb_reset();                               /* (the bank's dice and its families lately drawn) */
+#endif
 }
 static uint32_t ld_cmask(void);
 #ifdef EN_HOST
@@ -2763,6 +2771,226 @@ static void ld_idea_new(ld_motif_t *m, float in)   /* a fresh idea for the line 
     } else
         ld_motif_new(m, in, LR_CALL);
 }
+#ifdef EN_DESKTOP
+/* (desktop: the phrase bank, desktop/phrases) Bank: the share of the Lead's fresh ideas (the theme, slot 0, and the
+ * line's, slots 1..3, while no offspring of the keys' theme is due) taken from the bank's families instead of the
+ * generator; 0: the generator's alone, its draws as ever (the bank's dice are its own). A family is drawn for the job
+ * the arc's moment wants (the theme: a statement or an opening; Emerge an opening; Flow a statement, a continuation
+ * or a suspension; Solo a statement, a continuation or a transition, an arrival at the rise's top; the Bridge a
+ * suspension, a transition or a withdrawal; the bank's answer family, a cross-part answer, not yet), at the tempo
+ * (slow under 80 BPM, mid to 112, fast over), in the scale (a family marked seven notes only kept out of any other),
+ * not one of the last 8 drawn, its mood the mode's 4 times as likely (Phrygian dark and tense, Aeolian dark and
+ * searching, Dorian searching and still, the minor pentatonic still and searching, the major still and grand, the
+ * major modes grand and searching; a fast Solo wild and grand too, the Bridge still); none for the job, any job's.
+ * Its form by intensity: restrained under 0.1 (Emerge), intense from 0.7 (the rise's top), else the idea. Its degrees
+ * are over the chord root in a seven-note scale: in any other scale read through phrase_pent.h (the checker's
+ * reading, note for note; a note let go, the note before it held through its time); a breath mark a sixteenth's rest
+ * taken from its note (if there's room). Then it is a motif like any other: remembered, varied, answered and brought
+ * back by the Lead's own rules. Its marks other than the breath are not yet played */
+static uint8_t ld_pb_share;
+static uint32_t ld_pb_rng = 0x51ED270Bu;
+static int16_t ld_pb_recent[8], ld_pb_last = -1;
+static uint8_t ld_pb_ri;
+static unsigned ld_pb_count;                     /* (ideas taken from the bank since the piece began: a readout) */
+void en_desktop_bank(int part, int share)
+{
+    if (part == PB_LEAD)
+        ld_pb_share = (uint8_t)(share < 0 ? 0 : share > 100 ? 100 : share);
+}
+int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: ideas taken; 2: the last family (-1 none) */
+{
+    return field == 0 ? ld_pb_share : field == 1 ? (int)ld_pb_count : field == 2 ? ld_pb_last : -1;
+}
+#ifdef EN_HOST
+const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : ""; }
+static int ld_pb_fill(ld_motif_t *m, int f, int form);
+int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)   /* (a test's: family f's form as
+                                                  * the Lead would take it now; its entries, 0 if none; the chord root's
+                                                  * degree) */
+{
+    ld_motif_t m;
+    int i;
+    if (f < 0 || f >= PB_NFAM || form < 0 || form >= PB_NFORMS || !PB_FAM[f].n[form] || !ld_pb_fill(&m, f, form))
+        return 0;
+    for (i = 0; i < m.n; i++)
+        off[i] = m.off[i], dur[i] = m.dur[i];
+    *root = ld_cdeg(0);
+    return m.n;
+}
+#endif
+static void ld_pb_reset(void)
+{
+    int k;
+    for (k = 0; k < 8; k++)
+        ld_pb_recent[k] = -1;
+    ld_pb_ri = 0;
+    ld_pb_last = -1;
+    ld_pb_count = 0;
+    ld_pb_rng = 0x51ED270Bu ^ ld_rng ^ rng ^ (uint32_t)par[P_TEMPO] * 0x9E3779B1u ^ (uint32_t)par[P_MODE] * 0x85EBCA77u ^
+                (uint32_t)par[P_ROOT] * 0xC2B2AE3Du;   /* (the seed's and the piece's own, read, not drawn from: the
+                                                  * Lead's dice start the same in every piece and every seed) */
+}
+static int ld_pb_job(int th)
+{
+    const uint32_t x = seq_rand(&ld_pb_rng) % 3u;
+    static const uint8_t FLOW[3] = {PB_J_STATEMENT, PB_J_CONTINUATION, PB_J_SUSPENSION},
+                         SOLO[3] = {PB_J_STATEMENT, PB_J_CONTINUATION, PB_J_TRANSITION},
+                         BRIDGE[3] = {PB_J_SUSPENSION, PB_J_TRANSITION, PB_J_WITHDRAWAL};
+    if (th)
+        return x ? PB_J_STATEMENT : PB_J_OPENING;
+    return ar_sec == EN_SEC_EMERGE ? PB_J_OPENING : ar_sec == EN_SEC_BRIDGE ? BRIDGE[x]
+         : ar_sec == EN_SEC_SOLO   ? (ar_rise > 0.8f ? PB_J_ARRIVAL : SOLO[x])
+                                   : FLOW[x];
+}
+static int ld_pb_moods(void)
+{
+    static const uint8_t M[EN_NMODES] = {
+        PB_M_GRAND | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_DARK | PB_M_TENSE, PB_M_GRAND | PB_M_SEARCHING,
+        PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING};
+    const int md = par[P_MODE];
+    int m = md >= 0 && md < EN_NMODES ? M[md] : PB_M_SEARCHING;
+    if (ar_sec == EN_SEC_SOLO && par[P_TEMPO] > 112)
+        m |= PB_M_WILD | PB_M_GRAND;
+    if (ar_sec == EN_SEC_BRIDGE)
+        m |= PB_M_STILL;
+    return m;
+}
+static int ld_pb_pick(int job)                   /* a family for the job (-1: any job's but the answer's); -1 none */
+{
+    const int t = par[P_TEMPO], band = t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST, moods = ld_pb_moods(),
+              seven = (nsteps ? nsteps : 7) == 7;
+    uint32_t tot = 0, x;
+    int f, k;
+    for (f = 0; f < PB_NFAM; f++) {
+        const pb_family_t *F = &PB_FAM[f];
+        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
+        for (k = 0; k < 8 && w; k++)
+            if (ld_pb_recent[k] == f)
+                w = 0;
+        tot += (uint32_t)w;
+    }
+    if (!tot)
+        return -1;
+    x = seq_rand(&ld_pb_rng) % tot;
+    for (f = 0; f < PB_NFAM; f++) {
+        const pb_family_t *F = &PB_FAM[f];
+        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
+        for (k = 0; k < 8 && w; k++)
+            if (ld_pb_recent[k] == f)
+                w = 0;
+        if (x < (uint32_t)w)
+            return f;
+        x -= (uint32_t)w;
+    }
+    return -1;
+}
+static int ld_pb_fill(ld_motif_t *m, int f, int form)   /* family f's form as a motif over the chord now; 0 if it
+                                                  * can't be (none of its notes kept) */
+{
+    const pb_family_t *F = &PB_FAM[f];
+    const pb_note_t *q = &PB_NOTE[F->first[form]];
+    const int nq = F->n[form], ns = nsteps ? nsteps : 7, r = ld_cdeg(0), c0 = ns + ns / 2 - r + ld_reg;
+    int8_t dg[LD_MOTN];
+    int16_t mp[LD_MOTN];
+    int i, k = 0, nd = 0, e = 0, sum = 0, bk = 0, bd = 1 << 30;
+    for (i = 0; i < nq; i++)
+        if (q[i].deg != PB_REST && nd < LD_MOTN)
+            dg[nd++] = q[i].deg;
+    if (!nd)
+        return 0;
+    if (ns != 7) {                               /* (another scale: the checker's reading) */
+        static const int8_t ION[7] = {0, 2, 4, 5, 7, 9, 11}, AEO[7] = {0, 2, 3, 5, 7, 8, 10};
+        int8_t sc[12];
+        int minor = 0;
+        for (i = 0; i < ns && i < 12; i++)
+            sc[i] = (int8_t)steps[i], minor |= steps[i] == 3;
+        pb_pent_map(dg, nd, sc, ns, minor ? AEO : ION, ((r % ns) + ns) % ns, mp);
+    }
+    for (i = 0; i < nq && e < LD_MOTN; i++) {
+        if (q[i].deg == PB_REST) {
+            if (e && m->off[e - 1] == LD_REST && m->dur[e - 1] + q[i].len <= 255)
+                m->dur[e - 1] = (uint8_t)(m->dur[e - 1] + q[i].len);
+            else
+                m->off[e] = (int8_t)LD_REST, m->dur[e++] = q[i].len;
+            continue;
+        }
+        if (ns != 7 && mp[k] == PB_GONE) {       /* (let go: the note before held through its time) */
+            k++;
+            if (e)
+                m->dur[e - 1] = (uint8_t)(m->dur[e - 1] + q[i].len);
+            continue;
+        }
+        if (ns == 7)
+            m->off[e] = q[i].deg;
+        else {
+            const int s = mp[k], o = s >= 0 ? s / 12 : -((-s + 11) / 12), c = s - 12 * o;
+            int j = 0;
+            while (j < ns - 1 && steps[j] != c)
+                j++;
+            m->off[e] = (int8_t)(j + ns * o - r);
+        }
+        k++;
+        if ((q[i].mark & PB_BREATH) && q[i].len > 1 && e + 2 <= LD_MOTN) {   /* (the breath: a sixteenth's rest) */
+            m->dur[e++] = (uint8_t)(q[i].len - 1);
+            m->off[e] = (int8_t)LD_REST, m->dur[e++] = 1;
+        } else
+            m->dur[e++] = q[i].len;
+    }
+    for (i = 0, k = 0; i < e; i++)               /* (the octave nearest the register's centre) */
+        if (m->off[i] != LD_REST)
+            sum += m->off[i], k++;
+    for (i = -3; i <= 3 && k; i++) {
+        const int d = sum + (i * ns - c0) * k;
+        if ((d < 0 ? -d : d) < bd)
+            bd = d < 0 ? -d : d, bk = i;
+    }
+    for (i = 0; i < e; i++)
+        if (m->off[i] != LD_REST)
+            m->off[i] = (int8_t)(m->off[i] + bk * ns);
+    m->n = (uint8_t)e;
+    m->heard = 0;
+    m->cm = (uint16_t)(ns == 7 ? 0x15u : ld_cmask());   /* (written on the triad: over another chord its held notes
+                                                  * are fitted) */
+    return 1;
+}
+static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's (Bank's share of the time) */
+{
+    int f, form;
+    if (!ld_pb_share || seq_rand(&ld_pb_rng) % 100u >= ld_pb_share)
+        return 0;
+    f = ld_pb_pick(ld_pb_job(th));
+    if (f < 0)
+        f = ld_pb_pick(-1);
+    if (f < 0)
+        return 0;
+    form = th ? PB_F_IDEA : in < 0.1f ? PB_F_RESTRAINED : in >= 0.7f ? PB_F_INTENSE : PB_F_IDEA;
+    if (!PB_FAM[f].n[form])
+        form = PB_F_IDEA;
+    if (!ld_pb_fill(m, f, form))
+        return 0;
+    ld_pb_recent[ld_pb_ri] = (int16_t)f;
+    ld_pb_ri = (uint8_t)((ld_pb_ri + 1) & 7);
+    ld_pb_last = (int16_t)f;
+    ld_pb_count++;
+    LD_DK(LK_BANK);
+    return 1;
+}
+#endif
+static int ld_fresh_draw(ld_motif_t *m, float in, int th)   /* a fresh motif: the theme (th) or the line's idea; the
+                                                  * bank's at its share (desktop), else as ever. 1: the bank's */
+{
+#ifdef EN_DESKTOP
+    if ((th || !ld_kin_due()) && ld_pb_take(m, in, th))
+        return 1;
+#endif
+    if (th)
+        ld_motif_new(m, in, LR_CALL);
+    else
+        ld_idea_new(m, in);
+    return 0;
+}
 /* the next fresh motif thought of ahead, one draw a bar while nothing is planned that tick (no tick of the grid draws
  * more than one motif: the device's audio block is near its limit in the busiest pieces): before the first block the
  * theme (slot 0, the smoothest of 4 draws: heard again and again, a rare draw of leaps would set the whole piece's
@@ -2783,12 +3011,14 @@ static void ld_think(void)
     if (ld_prep >= tries)
         return;
     if (!ld_prep) {
-        if (th)
-            ld_motif_new(m, in, LR_CALL);
-        else
-            ld_idea_new(m, in);                  /* (the keys' theme's offspring while its kinship lasts) */
+        const int bank = ld_fresh_draw(m, in, th);   /* (the keys' theme's offspring while its kinship lasts; the
+                                                  * bank's at its share: as it is, no other draw against it) */
         LD_KD(sl);
         ld_pint = (uint8_t)(in20 | kb << 5);
+        if (bank) {
+            ld_prep = (uint8_t)tries;
+            return;
+        }
     } else {
         ld_motif_t b;
         if (th)
@@ -3089,7 +3319,7 @@ static int ld_block(void)
                 if (!ld_prep || (ld_pint >> 5) != kb) {   /* (none thought of yet: the line's first idea drawn now;
                                                   * after the keys' theme, as its first offspring: ld_idea still 0;
                                                   * or the one thought of is of a kind gone by) */
-                    ld_idea_new(&ld_bank[ld_slot], ld_int);
+                    ld_fresh_draw(&ld_bank[ld_slot], ld_int, 0);
                     LD_KD(ld_slot);
                 }
                 ld_iband = (uint8_t)kb;
@@ -3105,10 +3335,7 @@ static int ld_block(void)
         }
     }
     if (!ld_bank[ld_slot].n) {
-        if (ld_slot)
-            ld_idea_new(&ld_bank[ld_slot], ld_int);
-        else
-            ld_motif_new(&ld_bank[ld_slot], ld_int, LR_CALL);
+        ld_fresh_draw(&ld_bank[ld_slot], ld_int, !ld_slot);
         LD_KD(ld_slot);
     }
     ld_cb = 0;
@@ -3142,7 +3369,7 @@ static void lead_plan(void)                      /* the next phrase: the group's
     ld_int = ld_level();
     if (!ld_bank[0].n)                           /* (the theme, a piece's first idea, if it wasn't thought of ahead: a
                                                   * figure of about 4 notes, whatever the section it's first heard in) */
-        ld_motif_new(&ld_bank[0], 0.5f, LR_CALL);
+        ld_fresh_draw(&ld_bank[0], 0.5f, 1);
     if (ld_due == 1) {
         ld_step++;
     } else {

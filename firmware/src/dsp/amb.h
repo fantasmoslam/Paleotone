@@ -266,7 +266,7 @@ void en_lead_vary(int slot);                     /* (between renders: motif slot
 /* (the Lead's offspring) how a fresh idea was made: the generator's own; from a theme the keys played, its head (2-4
  * notes) continued; its head and the head again on another chord tone (a sequence); its contour mirrored; its notes
  * backwards; its tail continued; its rhythm with new notes */
-enum { LK_PLAIN, LK_HEAD, LK_SEQ, LK_MIRROR, LK_BACK, LK_TAIL, LK_RHY };
+enum { LK_PLAIN, LK_HEAD, LK_SEQ, LK_MIRROR, LK_BACK, LK_TAIL, LK_RHY, LK_BANK };   /* (LK_BANK: desktop, the phrase bank's) */
 #define LD_REST (-128)                          /* a rest inside a motif */
 #ifndef EN_LEAD_CPMAX
 #define EN_LEAD_CPMAX 16                        /* (the user's ear, Part 3) the white keys' figure: the most entries

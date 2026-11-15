@@ -141,13 +141,15 @@ def run_stats(ph, minutes):
 
 
 def main(argv):
-    seconds, rev, files, up = None, "?", [], False
+    seconds, rev, files, up, bank = None, "?", [], False, 0
     i = 0
     while i < len(argv):
         if argv[i] == "--seconds":
             seconds = float(argv[i + 1]); i += 2
         elif argv[i] == "--up":
             up = True; i += 1
+        elif argv[i] == "--bank":
+            bank = int(argv[i + 1]); i += 2
         elif argv[i] == "--rev":
             rev = argv[i + 1]; i += 2
         else:
@@ -176,6 +178,8 @@ def main(argv):
       f"({nruns // max(len(scenes), 1)} runs each). Made by `desktop/phrases/run.sh`; what each column means is in "
       "`desktop/phrases/reuse.py`. " + ("Every Lead, Sequence and Sequence 2 a scene leaves at level 0 is brought up to 30, "
       "as they are when played. " if up else "Each scene as it loads: a part at level 0 plays nothing. ") +
+      (f"The Lead's Bank at {bank}: that share of its fresh ideas from the phrase bank (`desktop/phrases/bank`). " if bank
+       else "") +
       "This measures repetition; it is not a judgement of how anything sounds.\n\n")
 
     allrhy = Counter()
