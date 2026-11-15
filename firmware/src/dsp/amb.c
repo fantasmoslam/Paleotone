@@ -901,7 +901,14 @@ static uint8_t pt_dheld;                         /* (its notes still held while 
 static float dr_pedal = 0.7f, dr_rev = 1.0f, dr_echo = 1.0f;   /* (the pedal's level; the sends, x1 at 50) */          /* (its own: the voices' phases leave the music's draws alone) */
 
 static uint8_t dr_midi[2];                        /* the banks whose notes went out on MIDI: their note-offs owed */
-static int dr_heard(void) { return !(mutes & EN_M_CHORD) && par[P_CHORD] > 0; }   /* (its MIDI only while heard) */
+#ifdef EN_DESKTOP
+static uint8_t desktop_heard[4];   /* (desktop: a recorded instrument plays this layer's notes, so they go on at level 0) */
+void en_desktop_heard(int layer, int on) { if ((unsigned)layer < 4u) desktop_heard[layer] = (uint8_t)!!on; }
+#define DESKTOP_HEARD(l) desktop_heard[l]
+#else
+#define DESKTOP_HEARD(l) 0
+#endif
+static int dr_heard(void) { return !(mutes & EN_M_CHORD) && (par[P_CHORD] > 0 || DESKTOP_HEARD(0)); }   /* (its MIDI only while heard) */
 static void dr_midi_off(int b)                   /* a bank's MIDI notes let go (muted, level 0, or dying away) */
 {
     int i;
@@ -1667,7 +1674,7 @@ static int sq_audible(int l)
 {
     if (perf & EN_PF_DROP)                       /* (PERFORM's Drop: both sequences out) */
         return 0;
-    return l ? seq2_vol > 0.0f && !(mutes & (EN_M_KICK | EN_M_HATS)) : seq_vol > 0.0f && !(mutes & EN_M_PINGS);
+    return l ? (seq2_vol > 0.0f || DESKTOP_HEARD(3)) && !(mutes & (EN_M_KICK | EN_M_HATS)) : (seq_vol > 0.0f || DESKTOP_HEARD(1)) && !(mutes & EN_M_PINGS);
 }
 
 #ifdef EN_HOST
@@ -2325,7 +2332,7 @@ int en_lead_idea(int8_t *off, uint8_t *dur)
 }
 #endif
 
-static int ld_audible(void) { return lead_vol > 0.0f && !(mutes & EN_M_BASS); }
+static int ld_audible(void) { return (lead_vol > 0.0f || DESKTOP_HEARD(2)) && !(mutes & EN_M_BASS); }
 #ifdef EN_DESKTOP
 static void desktop_update(void){
  unsigned active=0;int part,i;

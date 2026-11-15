@@ -55,8 +55,8 @@ Twenty scenes, fourteen beats and all existing native voices remain available. T
 
 The Drone, Sequence, Lead and Sequence 2 can each play a recorded instrument beside the synth: pick it
 under **Recorded** on the track's page and set its level with the slider next to it. The instrument
-plays the same notes the track plays; the synth keeps playing, so turn the track's own level down to
-hear the recording alone. *None* (the default) leaves the sound exactly as before. The choice and level
+plays the same notes the track plays, beside the synth. To hear the recording alone, turn the track's
+own level to 0: while a recorded instrument is chosen, the track keeps playing its notes at level 0. *None* (the default) leaves the sound exactly as before. The choice and level
 are saved with the project.
 
 The build ships Trumpet (Sonatina), Harmonica (Lee Oskar), and Cello bowed, pizzicato and spiccato

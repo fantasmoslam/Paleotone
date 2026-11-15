@@ -26,6 +26,7 @@
 void pc_lock(void);
 void pc_unlock(void);
 extern void (*en_desktop_note_hook)(uint32_t, uint32_t, uint32_t);
+void en_desktop_heard(int layer, int on);
 
 #define SM_TRACKS 4
 #define SM_MAXINST 32
@@ -158,7 +159,7 @@ static const sm_region *sm_pick(const sm_inst *I, int note, int vel)
 static void sm_refresh_active(void)
 {
     int t; sm_active = 0;
-    for (t = 0; t < SM_TRACKS; t++) if (sm_track_inst[t] >= 0) sm_active = 1;
+    for (t = 0; t < SM_TRACKS; t++) { if (sm_track_inst[t] >= 0) sm_active = 1; en_desktop_heard(t, sm_track_inst[t] >= 0); }
     en_desktop_note_hook = NULL;
     if (sm_active) {
         extern void pc_sampler_note(uint32_t, uint32_t, uint32_t);
