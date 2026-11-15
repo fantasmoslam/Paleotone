@@ -43,7 +43,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] PR 42 marked ready for review (not merged).
 
 ### Research items, started 15 November 2026 (branch `nightclaw-research`)
-- [x] Fixed-seed comparison tool against 0.4 (`desktop/compare/compare.sh`): current build matches 0.4 on 80 of 80 renders.
+- [x] Fixed-seed comparison tool against 0.4 (`desktop/compare/compare.sh`): matched 0.4 on 80 of 80 renders when it was built. Latest check (120 renders, Conductor off and on): 36 identical and 84 different (42 off, 42 on, scenes 0-3, 5, 6, 8-10, 12, 15-18). The modelled instruments change none of them (120 of 120 identical to the build before them); the Conductor-off differences are not yet traced, since the Lead octave change only accounted for Conductor-on renders.
 - [x] VSCO 2 CE trumpet, cello section and timpani, and VCSL harmonicas and percussion, fetched at pinned commits with checksums and provenance (`desktop/sound-library/acquisition/`).
 - [x] Sample-playback experiment: NightClaw's own notes trigger the recorded instruments beside the synth, offline. About 0.03% of one core. Three scene mixes and a percussion reel rendered for listening.
 - [x] Sample note names fixed (VSCO/VCSL call middle C "C3"; everything had played an octave high).
@@ -54,7 +54,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Raptor Night's Lead is now the Theremin, an octave down (A4 to D5), at Dylan's request. The Bone Whistle at G5 to D6 was screechy. Fixed-seed check: only Raptor Night with the Conductor on changes; the other 78 renders are identical to 0.4. 
 - [x] Every scene's Lead is now an octave down (Dylan's choice; on his PC: "a lot better, much much better"). Fixed-seed check against 0.4: the 26 renders that differ are all Conductor-on renders of scenes whose Lead plays in the first 30 s; every Conductor-off render and every scene without a Lead in that window is identical. Lead pads and MIDI keyboard notes on the Lead follow the new octave too (the Lead octave control shifts both); the Lead octave knob can still move it back up.
 - [x] Standing sound rule in the repository's `CLAUDE.md`: err dark and quiet; leads and recorded instruments usually an octave lower.
-- [~] FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan. Pastabass and the bigcat cello turned out to be mirrored on GitHub (sfzinstruments, CC0), so they can be fetched here next.
+- [x] FreePats guitar, Pastabass and the bigcat cello fetched from their GitHub mirrors at pinned commits and modelled. The two Freesound recordings are still blocked by this environment's network policy.
 
 ## Left
 
