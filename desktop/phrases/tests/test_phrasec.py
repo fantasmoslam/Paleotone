@@ -147,7 +147,8 @@ with tempfile.TemporaryDirectory() as d:
                 " PB_FAM[1].tempos==(PB_T_MID|PB_T_FAST)&&PB_FAM[3].part==PB_DRUMS&&PB_NOTE[PB_FAM[3].first[0]].deg==2&&\n"
                 " !strcmp(PB_ID[2],\"accomp.continuation.fan-01\");\n"
                 "printf(\"%d\\n\",ok);return !ok;}\n")
-    b = subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-o", os.path.join(d, "t"), c], capture_output=True, text=True)
+    b = subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-I", os.path.join(os.path.dirname(HERE), "..", "..", "firmware", "src", "dsp"),
+                        "-o", os.path.join(d, "t"), c], capture_output=True, text=True)
     t = subprocess.run([os.path.join(d, "t")], capture_output=True, text=True) if b.returncode == 0 else None
     ok = r.returncode == 0 and b.returncode == 0 and t and t.returncode == 0
     print(("ok   " if ok else "FAIL ") + "build: the table compiles and holds what was written" +

@@ -29,9 +29,14 @@ jobs:
           build/host/test_models
           gcc -DEN_LEGACY_TEST_BANK -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/twr_voice_desktop tests/host/twr_voice_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/twr_voice_desktop 3
-      - name: Phrase bank (the format's checker and compiler; the bank keeps every rule)
+      - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
+          gcc -O2 -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_profiles desktop/phrases/tests/test_profiles.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_profiles
+          sh desktop/phrases/profiles.sh --out build/profiles
+          cmp build/profiles/phrase_profiles.h firmware/src/dsp/phrase_profiles.h   # (measured again: a voice changed means profiles.sh again)
+          cmp build/profiles/profiles.md desktop/phrases/profiles.md
           if ls desktop/phrases/bank/*.txt >/dev/null 2>&1; then
             python3 desktop/phrases/phrasec.py build --out build/phrase_bank.h
             cmp build/phrase_bank.h firmware/src/dsp/phrase_bank.h   # (the engine's table is the bank as written)
