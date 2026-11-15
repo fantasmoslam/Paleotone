@@ -18,7 +18,7 @@
 void en_desktop_direction(int, int, int, int, int);
 void en_desktop_direction_reset(void);
 
-typedef struct { int16_t *d; long n; int root, vel; } smp_t;
+typedef struct { int16_t *d; long n, offset, ls, le; int root, vel, tune; } smp_t;   /* ls..le: loop, 0 0 = none */
 typedef struct { int ch; smp_t s[256]; int ns; float gain, rel; int oct; long maxlen; } inst_t;
 typedef struct { const smp_t *s; double pos, step; float g, env, fall; int ch, note, on; long age, left; } voice_t;
 static inst_t inst[4]; static int ninst;
@@ -54,15 +54,40 @@ static int16_t *load(const char *path, long *frames)
     fclose(f);
     return d;
 }
+/* A folder may carry regions.txt (written from an SFZ by sfz2regions.py): one line per sample,
+ * "file root_midi tune_cents offset loop_start loop_end", root 60 = middle C. Without it, notes come
+ * from the file names. */
+static int load_regions(inst_t *I, const char *dir)
+{
+    char path[1024], line[1024], name[512]; FILE *f; smp_t *s;
+    snprintf(path, sizeof path, "%s/regions.txt", dir);
+    if (!(f = fopen(path, "r"))) return 0;
+    while (fgets(line, sizeof line, f) && I->ns < 256) {
+        s = &I->s[I->ns];
+        memset(s, 0, sizeof *s);
+        if (line[0] == '#' || sscanf(line, "%511s %d %d %ld %ld %ld", name, &s->root, &s->tune, &s->offset, &s->ls, &s->le) != 6) continue;
+        if (strlen(dir) + strlen(name) + 2 > sizeof path) continue;
+        snprintf(path, sizeof path, "%s/%s", dir, name);
+        if (!(s->d = load(path, &s->n))) { fprintf(stderr, "cannot read %s\n", path); exit(2); }
+        if (s->le > s->n - 1) s->le = s->n - 1;
+        if (s->le <= s->ls) s->ls = s->le = 0;
+        if (s->offset >= s->n - 1) s->offset = 0;
+        I->ns++;
+    }
+    fclose(f);
+    return I->ns;
+}
 static void load_inst(inst_t *I, const char *dir)
 {
-    DIR *D = opendir(dir); struct dirent *e; char path[1024];
-    if (!D) { fprintf(stderr, "no folder %s\n", dir); exit(2); }
+    DIR *D; struct dirent *e; char path[1024];
+    if (load_regions(I, dir)) return;
+    if (!(D = opendir(dir))) { fprintf(stderr, "no folder %s\n", dir); exit(2); }
     while ((e = readdir(D)) && I->ns < 256) {
         int vel, n = note_of(e->d_name, &vel);
         if (n < 0 || !strstr(e->d_name, ".wav")) continue;
         if (strlen(dir) + strlen(e->d_name) + 2 > sizeof path) continue;
         snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        memset(&I->s[I->ns], 0, sizeof I->s[I->ns]);
         if ((I->s[I->ns].d = load(path, &I->s[I->ns].n))) { I->s[I->ns].root = n; I->s[I->ns].vel = vel; I->ns++; }
     }
     closedir(D);
@@ -88,7 +113,7 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
         if (type == 0x90 && d2) {
             const int note = (int)d1 + 12 * I->oct; voice_t *v = &vo[0];
             for (i = 0; i < 48; i++) { if (!vo[i].s) { v = &vo[i]; break; } if (vo[i].age < v->age) v = &vo[i]; }
-            v->s = pick(I, note, (int)d2); v->pos = 0; v->step = pow(2.0, (note - v->s->root) / 12.0);
+            v->s = pick(I, note, (int)d2); v->pos = (double)v->s->offset; v->step = pow(2.0, (note - v->s->root) / 12.0 + v->s->tune / 1200.0);
             v->g = I->gain * (0.35f + 0.65f * (float)d2 / 127.0f); v->env = 1; v->fall = 1.0f / (I->rel * 44.1f);
             v->ch = ch; v->note = (int)d1; v->on = 1; v->age = ++age; v->left = I->maxlen;
         } else if (type == 0x80 || type == 0x90 || (type == 0xB0 && d1 == 123)) {
@@ -109,6 +134,7 @@ static void run_voices(float *out, int n)
             out[2 * j] += v->g * v->env * ((1 - fr) * v->s->d[2 * p] + fr * v->s->d[2 * p + 2]) * (1.0f / 32768.0f);
             out[2 * j + 1] += v->g * v->env * ((1 - fr) * v->s->d[2 * p + 1] + fr * v->s->d[2 * p + 3]) * (1.0f / 32768.0f);
             v->pos += v->step;
+            if (v->s->le && v->pos >= (double)v->s->le) v->pos -= (double)(v->s->le - v->s->ls);   /* loop through the release too */
         }
     }
 }

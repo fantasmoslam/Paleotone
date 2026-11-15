@@ -43,10 +43,12 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Fixed-seed comparison tool against 0.4 (`desktop/compare/compare.sh`): current build matches 0.4 on 80 of 80 renders.
 - [x] VSCO 2 CE trumpet, cello section and timpani, and VCSL harmonicas and percussion, fetched at pinned commits with checksums and provenance (`desktop/sound-library/acquisition/`).
 - [x] Sample-playback experiment: NightClaw's own notes trigger the recorded instruments beside the synth, offline. About 0.03% of one core. Three scene mixes and a percussion reel rendered for listening.
+- [x] Sample note names fixed (VSCO/VCSL call middle C "C3"; everything had played an octave high).
+- [x] Replaced the trumpet and harmonica after Dylan's listen: Sonatina solo trumpet and Lee Oskar harmonica, both with loop points so long notes hold. The sample renderer now reads loop points. The Lead plays G5 to D6, too high for either instrument, so the recorded Lead now plays an octave lower.
 
 ## In progress
-- [~] Dylan listens to the three sample mixes and the percussion reel.
-- [~] Karoryfer (Pastabass, bigcat cello), FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan.
+- [~] Dylan listens to the new trumpet and harmonica (solo files plus the three mixes).
+- [~] FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan. Pastabass and the bigcat cello turned out to be mirrored on GitHub (sfzinstruments, CC0), so they can be fetched here next.
 
 ## Left
 
@@ -76,12 +78,12 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Tablet remote control of the PC app.
 
 ### Musical expansion from the research guide (not started)
-- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI waits on Pastabass; next is in-app playback with streaming and CPU profiling.
+- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI next from the Pastabass mirror; next is in-app playback with streaming and CPU profiling.
 - [ ] Instrument profiles: register, articulation and breath/bow/pluck behaviour per role.
 - [ ] Foreground and answer rules: one lead role at a time, others rest or simplify; calls and answers across instruments.
 - [ ] Original phrase bank: 72 families (Theremin 12, Bass VI 12, cello 12, trumpet 8, nylon guitar 8, harmonica/whistle 8, percussion 12), each with an answer, a restrained and an intense variation.
 - [ ] Environment director: landscape and creature events that continue, recede, answer or become exposed in silence.
-- [~] Download and audition the shortlist with provenance records: VSCO 2 CE and VCSL done; Pastabass, bigcat cello, FreePats guitar, the Arizona desert recording and the vintage alligator effects are blocked here.
+- [~] Download and audition the shortlist with provenance records: VSCO 2 CE, VCSL, Sonatina trumpet and Lee Oskar harmonica done; Pastabass and bigcat cello reachable on GitHub; FreePats guitar, the Arizona desert recording and the vintage alligator effects are blocked here.
 - [ ] Reference-cue study notes (lawful link, edition, cue, timestamps, the musical relationship). Optional: Dylan's favourite moments.
 - [x] Fixed-seed comparison tool against 0.4, used for every musical change from now on.
 
