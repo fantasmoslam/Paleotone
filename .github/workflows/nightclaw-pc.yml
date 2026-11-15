@@ -32,6 +32,7 @@ jobs:
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
+          python3 desktop/phrases/tests/test_pent.py   # (the engine's five-note reading is the checker's, note for note)
           gcc -O2 -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_profiles desktop/phrases/tests/test_profiles.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_profiles
           sh desktop/phrases/profiles.sh --out build/profiles
