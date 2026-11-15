@@ -290,12 +290,33 @@ static void answers_and_marks(int piece, int voice, unsigned *marks, int *answer
                     for (i = 0; i < en_lead_plan_n; i++) printf(" %d/%d", en_lead_plan_dg[i], en_lead_plan_dur[i]);
                     printf("\n");
                 }
-                for (i = 0; same && i < n; i++)
-                    if (wd[i] != LD_REST) {
-                        if (pw > -999)
-                            st &= en_lead_plan_dg[i] - pg == wd[i] - pw;
-                        pw = wd[i], pg = en_lead_plan_dg[i];
+                if (same) {                      /* (every note in one transposition, the one most notes take;
+                                                  * a held note, a dotted eighth or more as played, may be fitted
+                                                  * to the chord sounding, at most two degrees off) */
+                    int t = 0, best = 0, j;
+                    for (i = 0; i < n; i++) {
+                        int c = 0;
+                        if (wd[i] == LD_REST)
+                            continue;
+                        for (j = 0; j < n; j++)
+                            c += wd[j] != LD_REST && en_lead_plan_dg[j] - wd[j] == en_lead_plan_dg[i] - wd[i];
+                        if (c > best)
+                            best = c, t = en_lead_plan_dg[i] - wd[i];
                     }
+                    for (i = 0; i < n; i++)
+                        if (wd[i] != LD_REST) {
+                            const int d = en_lead_plan_dg[i] - wd[i] - t;
+                            st &= d == 0 || (en_lead_plan_dur[i] >= 6 && d >= -2 && d <= 2);
+                        }
+                }
+                (void)pw, (void)pg;
+                if (getenv("BANK_DEBUG") && same && !st && seven(pl)) {
+                    printf("steps %s:", en_desktop_bank_id(en_lead_plan_fam));
+                    for (i = 0; i < n; i++) printf(" %d/%d", wd[i], wu[i]);
+                    printf(" | played");
+                    for (i = 0; i < en_lead_plan_n; i++) printf(" %d/%d", en_lead_plan_dg[i], en_lead_plan_dur[i]);
+                    printf("\n");
+                }
                 (*answers)++;
                 *exact += same;
                 *steps += same && st && seven(pl);
@@ -367,7 +388,7 @@ int main(void)
                 sev += an - before;
         }
         CHECK(an > 0 && ex == an, "Bank 100: %d of %d bank answers laid out as written", ex, an);
-        CHECK(sev > 0 && 100 * st >= 95 * sev, "Bank 100: %d of %d bank answers in seven-note scenes step as written", st, sev);
+        CHECK(sev > 0 && st == sev, "Bank 100: %d of %d bank answers in seven-note scenes step as written (held notes fitted to the chord)", st, sev);
         CHECK(mk[0] > 0 && mk[1] > 0 && mk[3] > 0 && mk[2] > 0, "Bank 100: marks played: short %u, accent %u, slur %u, "
               "scoop %u", mk[0], mk[1], mk[2], mk[3]);
         for (v = pi->lo; v <= pi->hi; v++) {     /* (a plucked voice; a harmonica: a blown model, its breath short) */
