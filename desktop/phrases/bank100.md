@@ -1,51 +1,51 @@
-# Phrase reuse report (2279947)
+# Phrase reuse report (d06da50)
 
 120 runs of 60 minutes: 20 scenes, seeds and Conductor off and on pooled per scene (6 runs each). Made by `desktop/phrases/run.sh`; what each column means is in `desktop/phrases/reuse.py`. Every Lead, Sequence and Sequence 2 a scene leaves at level 0 is brought up to 30, as they are when played. The Lead's Bank at 100: that share of its fresh ideas from the phrase bank (`desktop/phrases/bank`). This measures repetition; it is not a judgement of how anything sounds.
 
 ## Summary
 
-- Scenes whose Lead plays: 20 of 20. Lead phrases over all runs: 18251.
-- Different Lead rhythms heard in all scenes together: 149. The ten most common carry 35% of all phrases.
-- How alike two scenes' Lead rhythms are (1 = the same mix): median 0.17, most alike pair 0.51, least alike 0.06.
-- Lead intervals, all scenes: 16% repeated notes, 43% steps (1-2 semitones), 11% leaps of a fourth or more.
+- Scenes whose Lead plays: 20 of 20. Lead phrases over all runs: 18819.
+- Different Lead rhythms heard in all scenes together: 259. The ten most common carry 27% of all phrases.
+- How alike two scenes' Lead rhythms are (1 = the same mix): median 0.16, most alike pair 0.51, least alike 0.01.
+- Lead intervals, all scenes: 15% repeated notes, 51% steps (1-2 semitones), 10% leaps of a fourth or more.
 
 ## Lead, per scene
 
 | scene | name | tempo | mode | phrases / min | notes / phrase | fresh ideas | idea return, bars (median) | rhythms | top rhythm | top 10 overall | contours | top contour | range (5-95%) |
 |---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 0 | EXTINCTION | 60 | Phrygian | 2.24 | 6.0 | 61% | 23 | 38 | 18% | 31% | 143 | 7% | 62-77 |
-| 1 | STAMPEDE | 54 | Phrygian | 1.52 | 5.4 | 50% | 33 | 21 | 21% | 46% | 97 | 6% | 58-72 |
-| 2 | RAPTOR NIGHT | 68 | Phrygian | 2.56 | 6.3 | 65% | 16 | 48 | 9% | 26% | 180 | 5% | 60-77 |
-| 3 | BONE RIDER | 124 | Phrygian | 3.53 | 7.5 | 66% | 16 | 29 | 18% | 44% | 230 | 4% | 63-77 |
-| 4 | BONE TEMPLE | 64 | Phrygian | 2.06 | 5.5 | 56% | 26 | 33 | 28% | 33% | 101 | 8% | 60-75 |
-| 5 | DUST TRAIL | 112 | Minor pent. | 3.14 | 5.5 | 62% | 15 | 31 | 19% | 55% | 146 | 5% | 60-74 |
-| 6 | TAR PIT | 62 | Phrygian | 2.29 | 6.4 | 65% | 16 | 44 | 9% | 33% | 172 | 3% | 59-76 |
-| 7 | DISTANT HERD | 60 | Minor pent. | 1.97 | 5.5 | 63% | 16 | 38 | 11% | 43% | 127 | 6% | 68-87 |
-| 8 | RED MESA | 128 | Phrygian | 3.77 | 6.5 | 64% | 12 | 40 | 9% | 31% | 237 | 3% | 65-79 |
-| 9 | PRIMEVAL | 64 | Phrygian | 2.34 | 6.2 | 62% | 23 | 43 | 21% | 30% | 141 | 8% | 58-77 |
-| 10 | FROZEN BONES | 60 | Aeolian | 2.16 | 6.0 | 61% | 23 | 43 | 10% | 16% | 133 | 4% | 64-81 |
-| 11 | VOLCANIC DUSK | 76 | Phrygian | 2.44 | 6.1 | 64% | 27 | 51 | 9% | 28% | 163 | 4% | 63-80 |
-| 12 | FOSSIL PASS | 104 | Minor pent. | 2.89 | 5.8 | 67% | 15 | 25 | 23% | 27% | 155 | 6% | 58-72 |
-| 13 | SWAMP RITUAL | 70 | Minor pent. | 2.31 | 5.2 | 64% | 15 | 44 | 10% | 28% | 134 | 5% | 60-79 |
-| 14 | STONE SENTINEL | 60 | Phrygian | 1.82 | 6.5 | 61% | 19 | 31 | 14% | 27% | 158 | 4% | 58-75 |
-| 15 | HIGH FRONTIER | 116 | Dorian | 3.30 | 6.1 | 60% | 17 | 36 | 15% | 53% | 180 | 9% | 63-77 |
-| 16 | MAMMOTH PASS | 64 | Dorian | 2.28 | 5.2 | 58% | 25 | 46 | 15% | 25% | 126 | 5% | 60-77 |
-| 17 | NIGHT RIDER | 136 | Phrygian | 3.91 | 7.8 | 66% | 14 | 33 | 15% | 39% | 302 | 3% | 60-74 |
-| 18 | LAST SUNRISE | 62 | Dorian | 2.23 | 5.7 | 64% | 17 | 54 | 11% | 27% | 151 | 3% | 70-85 |
-| 19 | DEEP TIME | 60 | Minor pent. | 1.93 | 5.4 | 62% | 26 | 30 | 25% | 45% | 91 | 10% | 58-77 |
+| 0 | EXTINCTION | 60 | Phrygian | 2.28 | 5.5 | 48% | 27 | 58 | 16% | 24% | 98 | 12% | 60-75 |
+| 1 | STAMPEDE | 54 | Phrygian | 1.56 | 4.9 | 36% | 39 | 30 | 12% | 41% | 62 | 12% | 58-72 |
+| 2 | RAPTOR NIGHT | 68 | Phrygian | 2.58 | 5.3 | 44% | 26 | 63 | 10% | 13% | 136 | 11% | 60-75 |
+| 3 | BONE RIDER | 124 | Phrygian | 3.61 | 7.8 | 50% | 30 | 57 | 8% | 27% | 221 | 9% | 61-77 |
+| 4 | BONE TEMPLE | 64 | Phrygian | 2.12 | 5.2 | 45% | 37 | 39 | 27% | 45% | 70 | 12% | 56-75 |
+| 5 | DUST TRAIL | 112 | Minor pent. | 3.34 | 5.8 | 50% | 26 | 83 | 8% | 15% | 180 | 6% | 57-74 |
+| 6 | TAR PIT | 62 | Phrygian | 2.29 | 4.8 | 48% | 25 | 59 | 8% | 23% | 101 | 11% | 57-74 |
+| 7 | DISTANT HERD | 60 | Minor pent. | 2.05 | 4.5 | 46% | 24 | 47 | 15% | 34% | 75 | 17% | 68-87 |
+| 8 | RED MESA | 128 | Phrygian | 3.79 | 6.8 | 48% | 28 | 60 | 11% | 35% | 199 | 11% | 63-79 |
+| 9 | PRIMEVAL | 64 | Phrygian | 2.44 | 5.4 | 45% | 27 | 56 | 14% | 32% | 98 | 11% | 56-75 |
+| 10 | FROZEN BONES | 60 | Aeolian | 2.24 | 5.3 | 42% | 32 | 43 | 6% | 18% | 92 | 9% | 62-81 |
+| 11 | VOLCANIC DUSK | 76 | Phrygian | 2.51 | 5.5 | 50% | 30 | 62 | 7% | 23% | 124 | 7% | 63-82 |
+| 12 | FOSSIL PASS | 104 | Minor pent. | 2.98 | 5.5 | 48% | 42 | 62 | 6% | 15% | 140 | 11% | 55-72 |
+| 13 | SWAMP RITUAL | 70 | Minor pent. | 2.41 | 4.5 | 49% | 25 | 60 | 10% | 27% | 85 | 13% | 60-79 |
+| 14 | STONE SENTINEL | 60 | Phrygian | 2.01 | 6.3 | 48% | 26 | 48 | 10% | 32% | 129 | 12% | 58-75 |
+| 15 | HIGH FRONTIER | 116 | Dorian | 3.37 | 6.9 | 50% | 26 | 50 | 7% | 32% | 181 | 6% | 62-77 |
+| 16 | MAMMOTH PASS | 64 | Dorian | 2.39 | 4.7 | 43% | 25 | 58 | 7% | 22% | 102 | 15% | 60-77 |
+| 17 | NIGHT RIDER | 136 | Phrygian | 4.06 | 8.1 | 48% | 27 | 53 | 12% | 31% | 237 | 12% | 58-74 |
+| 18 | LAST SUNRISE | 62 | Dorian | 2.28 | 4.6 | 43% | 27 | 55 | 16% | 33% | 95 | 15% | 68-84 |
+| 19 | DEEP TIME | 60 | Minor pent. | 1.96 | 4.2 | 47% | 52 | 46 | 16% | 16% | 62 | 17% | 58-75 |
 
 ## The most alike scenes (Lead rhythms)
 
 | scenes | likeness |
 |---|---:|
-| 3 BONE RIDER and 17 NIGHT RIDER | 0.51 |
-| 8 RED MESA and 15 HIGH FRONTIER | 0.50 |
-| 5 DUST TRAIL and 7 DISTANT HERD | 0.46 |
-| 3 BONE RIDER and 8 RED MESA | 0.45 |
+| 4 BONE TEMPLE and 9 PRIMEVAL | 0.51 |
 | 16 MAMMOTH PASS and 18 LAST SUNRISE | 0.45 |
-| 3 BONE RIDER and 15 HIGH FRONTIER | 0.44 |
-| 15 HIGH FRONTIER and 17 NIGHT RIDER | 0.43 |
-| 7 DISTANT HERD and 13 SWAMP RITUAL | 0.42 |
+| 0 EXTINCTION and 11 VOLCANIC DUSK | 0.40 |
+| 0 EXTINCTION and 4 BONE TEMPLE | 0.39 |
+| 7 DISTANT HERD and 13 SWAMP RITUAL | 0.38 |
+| 11 VOLCANIC DUSK and 18 LAST SUNRISE | 0.37 |
+| 6 TAR PIT and 10 FROZEN BONES | 0.37 |
+| 8 RED MESA and 17 NIGHT RIDER | 0.37 |
 
 ## The ten most common Lead rhythms, all scenes
 
@@ -53,16 +53,16 @@ Notes, then onset to onset in sixteenths.
 
 | rhythm | share of all phrases | scenes using it |
 |---|---:|---:|
-| 6 notes: 6 2 8 6 2 | 7% | 19 |
+| 6 notes: 6 2 8 6 2 | 5% | 19 |
 | 7 notes: 4 4 4 4 4 4 | 4% | 17 |
-| 6 notes: 8 4 4 8 4 | 4% | 15 |
-| 5 notes: 8 4 4 8 | 4% | 12 |
-| 8 notes: 2 2 4 4 4 2 2 | 3% | 11 |
-| 5 notes: 8 8 4 4 | 3% | 8 |
-| 4 notes: 8 8 8 | 3% | 14 |
-| 8 notes: 2 2 2 2 2 2 4 | 3% | 4 |
-| 8 notes: 2 2 4 4 2 2 4 | 3% | 10 |
-| 5 notes: 8 8 8 4 | 2% | 13 |
+| 4 notes: 8 8 8 | 3% | 19 |
+| 2 notes: 16 | 3% | 17 |
+| 8 notes: 2 2 2 2 2 2 4 | 2% | 4 |
+| 4 notes: 1 15 1 | 2% | 6 |
+| 7 notes: 2 2 4 4 4 4 | 2% | 9 |
+| 4 notes: 4 4 8 | 2% | 15 |
+| 10 notes: 2 2 2 2 2 2 2 2 2 | 2% | 4 |
+| 4 notes: 8 4 4 | 2% | 14 |
 
 ## Sequence and Sequence 2, per scene
 
@@ -70,23 +70,23 @@ Figures: every run of 8 notes in a row, by onset gaps and intervals. A loop of L
 
 | scene | name | Sequence: figures / hour | Sequence: top figure | Sequence 2: figures / hour | Sequence 2: top figure |
 |---:|---|---:|---:|---:|---:|
-| 0 | EXTINCTION | 2131 | 1% | 1171 | 0% |
-| 1 | STAMPEDE | 1258 | 6% | - | silent |
-| 2 | RAPTOR NIGHT | 2216 | 1% | 1360 | 0% |
-| 3 | BONE RIDER | 2269 | 5% | 3356 | 1% |
-| 4 | BONE TEMPLE | 1934 | 3% | 1750 | 0% |
-| 5 | DUST TRAIL | 2172 | 5% | 3119 | 1% |
-| 6 | TAR PIT | 2132 | 1% | 1125 | 0% |
-| 7 | DISTANT HERD | 2146 | 1% | 1102 | 0% |
-| 8 | RED MESA | 2201 | 5% | 3263 | 2% |
-| 9 | PRIMEVAL | 2051 | 1% | 1270 | 0% |
-| 10 | FROZEN BONES | 2096 | 1% | 1093 | 0% |
-| 11 | VOLCANIC DUSK | 2305 | 3% | 2142 | 0% |
-| 12 | FOSSIL PASS | 1939 | 5% | 2794 | 2% |
-| 13 | SWAMP RITUAL | 2457 | 1% | 1362 | 0% |
-| 14 | STONE SENTINEL | 1642 | 3% | 1484 | 0% |
-| 15 | HIGH FRONTIER | 2159 | 5% | 3158 | 1% |
-| 16 | MAMMOTH PASS | 2196 | 1% | 1221 | 0% |
-| 17 | NIGHT RIDER | 2318 | 5% | 3444 | 2% |
-| 18 | LAST SUNRISE | 2022 | 1% | 1210 | 0% |
-| 19 | DEEP TIME | 2143 | 1% | 1069 | 0% |
+| 0 | EXTINCTION | 2157 | 1% | 1170 | 0% |
+| 1 | STAMPEDE | 1240 | 6% | - | silent |
+| 2 | RAPTOR NIGHT | 2132 | 1% | 1366 | 0% |
+| 3 | BONE RIDER | 2315 | 5% | 3348 | 1% |
+| 4 | BONE TEMPLE | 1907 | 3% | 1750 | 0% |
+| 5 | DUST TRAIL | 2149 | 5% | 3102 | 1% |
+| 6 | TAR PIT | 2143 | 1% | 1123 | 0% |
+| 7 | DISTANT HERD | 2158 | 1% | 1094 | 0% |
+| 8 | RED MESA | 2207 | 5% | 3241 | 2% |
+| 9 | PRIMEVAL | 2045 | 1% | 1273 | 0% |
+| 10 | FROZEN BONES | 2139 | 1% | 1084 | 0% |
+| 11 | VOLCANIC DUSK | 2276 | 3% | 2143 | 0% |
+| 12 | FOSSIL PASS | 1924 | 5% | 2783 | 2% |
+| 13 | SWAMP RITUAL | 2461 | 1% | 1356 | 0% |
+| 14 | STONE SENTINEL | 1615 | 3% | 1490 | 0% |
+| 15 | HIGH FRONTIER | 2172 | 5% | 3177 | 1% |
+| 16 | MAMMOTH PASS | 2254 | 1% | 1222 | 0% |
+| 17 | NIGHT RIDER | 2302 | 5% | 3465 | 2% |
+| 18 | LAST SUNRISE | 1997 | 1% | 1211 | 0% |
+| 19 | DEEP TIME | 2130 | 1% | 1069 | 0% |
