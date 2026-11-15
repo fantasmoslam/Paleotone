@@ -39,8 +39,14 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Engine soak: four hours per scene for all twenty scenes, Conductor off and on (160 hours): clean, steady levels, flat memory, slowest 84x real time.
 - [x] PR 42 marked ready for review (not merged).
 
+### Research items, started 15 November 2026 (branch `nightclaw-research`)
+- [x] Fixed-seed comparison tool against 0.4 (`desktop/compare/compare.sh`): current build matches 0.4 on 80 of 80 renders.
+- [x] VSCO 2 CE trumpet, cello section and timpani, and VCSL harmonicas and percussion, fetched at pinned commits with checksums and provenance (`desktop/sound-library/acquisition/`).
+- [x] Sample-playback experiment: NightClaw's own notes trigger the recorded instruments beside the synth, offline. About 0.03% of one core. Three scene mixes and a percussion reel rendered for listening.
+
 ## In progress
-- Nothing. Waiting for Dylan's next ask.
+- [~] Dylan listens to the three sample mixes and the percussion reel.
+- [~] Karoryfer (Pastabass, bigcat cello), FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan.
 
 ## Left
 
@@ -70,14 +76,14 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Tablet remote control of the PC app.
 
 ### Musical expansion from the research guide (not started)
-- [ ] Sample playback beside the synth: Bass VI, cello, trumpet, percussion. Then CPU and streaming profiling.
+- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI waits on Pastabass; next is in-app playback with streaming and CPU profiling.
 - [ ] Instrument profiles: register, articulation and breath/bow/pluck behaviour per role.
 - [ ] Foreground and answer rules: one lead role at a time, others rest or simplify; calls and answers across instruments.
 - [ ] Original phrase bank: 72 families (Theremin 12, Bass VI 12, cello 12, trumpet 8, nylon guitar 8, harmonica/whistle 8, percussion 12), each with an answer, a restrained and an intense variation.
 - [ ] Environment director: landscape and creature events that continue, recede, answer or become exposed in silence.
-- [ ] Download and audition the shortlist with provenance records: Pastabass, Karoryfer x bigcat cello, VSCO 2 CE, VCSL, FreePats Spanish guitar, the Arizona desert recording, vintage alligator effects.
+- [~] Download and audition the shortlist with provenance records: VSCO 2 CE and VCSL done; Pastabass, bigcat cello, FreePats guitar, the Arizona desert recording and the vintage alligator effects are blocked here.
 - [ ] Reference-cue study notes (lawful link, edition, cue, timestamps, the musical relationship). Optional: Dylan's favourite moments.
-- [ ] Fixed-seed comparisons against 0.4 for every musical change.
+- [x] Fixed-seed comparison tool against 0.4, used for every musical change from now on.
 
 ## Ground rules
 - Keep the 0.4 sound as the reference. Keep the internal synth.
