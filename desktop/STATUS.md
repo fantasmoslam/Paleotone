@@ -1,5 +1,7 @@
 # NightClaw PC 0.5.0 testing milestone
 
+Full roadmap (done, in progress, left): [ROADMAP.md](ROADMAP.md).
+
 Adds generic Windows MIDI input above the approved 0.4 musical engine. The engine DLL is byte-identical to 0.4; source audio/DSP, factory scenes, conductor and project format remain unchanged.
 
 One selectable MIDI input; last-held-note priority with return to previous keys; channel filter; per-channel sustain; note-on-zero and panic/reset handling; optional channel-10 creature pads for notes 48-55. MIDI Learn maps absolute 7-bit CCs to four macros, seven track levels, master level, three conductor controls and tempo. Assignments save/load separately with validated XML. Live controls reflect mapped levels and macros. Input is cleared on disconnect/device change, overflow, project/scene change, stop/panic and focus loss unless background playing is enabled.
