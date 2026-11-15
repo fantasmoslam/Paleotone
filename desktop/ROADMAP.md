@@ -5,6 +5,8 @@ Last updated: 15 November 2026. Branch `nightclaw-pc`, [PR 42](https://github.co
 
 Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dylan to ask.
 
+**Latest Windows build:** [NightClaw-PC-Windows-x64](https://github.com/fantasmoslam/Paleotone/actions/runs/43668476533/artifacts/14142734182) from `nightclaw-research` (15 November 2026: Theremin Lead in Raptor Night, every Lead an octave down). Self-tests and the two-hour render passed.
+
 ## Done
 
 ### Builds
