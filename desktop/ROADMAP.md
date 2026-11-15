@@ -63,6 +63,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Real-time soak on Dylan's PC with live audio and the MPK attached (the CI soak is offline rendering).
 
 ### Code follow-ups
+- [~] Interface redesign (Dylan, 15 November 2026): softer, rounded, the FM-1's Clayborn typeface and palette, plain-language tooltips on every music control; no new features, sound unchanged. Dylan is having ChatGPT design it from a brief (project files `nightclaw/ui-handoff/`: the brief, the tooltip text, screenshots and the font). Done: CI saves a screenshot of every page with each build (artifact `NightClaw-PC-screenshots`; branch `nightclaw-ui`). Next: build, test and check the returned design.
 - [ ] Two MIDI inputs at once (keyboard plus control surface) with source-aware note ownership.
 - [ ] Aftertouch; more actions; MIDI output and LED feedback; software pickup for faders.
 - [ ] Native snapshot versioning whenever C layouts, parameter counts or voice numbering change.
