@@ -10,7 +10,8 @@ partial class NightClaw {
  static readonly string[] MidiTargets={"Macro - Filter","Macro - Dub","Macro - Energy","Macro - Space","Level - Drone","Level - Sequence","Level - Lead","Level - Sequence 2","Level - Atmosphere","Level - Skin drums","Level - Creature calls","Master level","Conductor - Focus","Conductor - Closing space","Conductor - Development","Tempo","Action - Play / stop","Action - Silence","Action - Next scene","Action - Previous scene","Action - Conductor on / off",
   "Drone - Tone","Drone - Movement","Drone - Reverb","Sequence - Tone","Sequence - Movement","Sequence - Reverb","Lead - Tone","Lead - Movement","Lead - Reverb",
   "Sequence 2 - Tone","Sequence 2 - Movement","Sequence 2 - Reverb","Atmosphere - Tone","Atmosphere - Movement","Atmosphere - Reverb",
-  "Skin drums - Tone","Skin drums - Ghosts","Skin drums - Reverb","Creature calls - Tone","Creature calls - Auto chance","Creature calls - Reverb"};
+  "Skin drums - Tone","Skin drums - Ghosts","Skin drums - Reverb","Creature calls - Tone","Creature calls - Auto chance","Creature calls - Reverb",
+  "Lead - Phrase bank"};
  sealed class MidiGrid : DataGridView {public MidiGrid(){DoubleBuffered=true;}}
  void BuildMidi(){
   var tab=new TabPage("MIDI"){BackColor=Dark};tabs.TabPages.Add(tab);var root=Table(1);tab.Controls.Add(root);
@@ -81,7 +82,8 @@ partial class NightClaw {
   if(midiLearnDetector.Offer(midiLearnTarget,channel,cc,value))FinishLearn(channel,cc,0);
   int target=midiBindings.Find(channel,cc);if(target<0)return;
   if(MidiBindings.IsAction(target)){bool press=value>=64&&midiValues[target]<64;midiValues[target]=value;if(press)RunMidiAction(target);return;}
-  if(target>=MidiBindings.FirstTrackControl){int k=target-MidiBindings.FirstTrackControl,tr=k/3,col=k%3+1,p=Engine.pc_track_param(tr,col);midiValues[target]=value;if(p<0)return;int lo=Engine.pc_min(p),hi=Engine.pc_max(p),v=lo+(value*(hi-lo)+63)/127;Engine.pc_set(p,v);if(!audio)Engine.pc_render(midiFlush,1);Changed();if(selected==tr){bool was=refreshing;refreshing=true;soundRows[col].Set(lo,hi,v);refreshing=was;}return;}
+  if(target==MidiBindings.LeadBank){int b=MidiBindings.Scaled(target,value);midiValues[target]=value;Engine.pc_bank_set(0,b);Changed();bool was=refreshing;refreshing=true;bankRow.Set(0,100,b);refreshing=was;return;}
+  if(target>=MidiBindings.FirstTrackControl&&target<MidiBindings.TrackControlEnd){int k=target-MidiBindings.FirstTrackControl,tr=k/3,col=k%3+1,p=Engine.pc_track_param(tr,col);midiValues[target]=value;if(p<0)return;int lo=Engine.pc_min(p),hi=Engine.pc_max(p),v=lo+(value*(hi-lo)+63)/127;Engine.pc_set(p,v);if(!audio)Engine.pc_render(midiFlush,1);Changed();if(selected==tr){bool was=refreshing;refreshing=true;soundRows[col].Set(lo,hi,v);refreshing=was;}return;}
   int scaled=MidiBindings.Scaled(target,value);midiValues[target]=value;
   int tempo=Engine.pc_global_id(0);
   if(target==15)scaled=Engine.pc_min(tempo)+(value*(Engine.pc_max(tempo)-Engine.pc_min(tempo))+63)/127;

@@ -35,9 +35,9 @@ sealed class MidiRouter {
 sealed class MidiBindings {
  // Kind 0: a controller (CC); kind 1: a note, for the action targets. Target ids are stable:
  // 0-15 are the continuous targets of 0.5.0, 16-20 the actions, appended after them, then 21-41
- // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1).
+ // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1), then 42 the Lead's phrase Bank.
  public sealed class Binding {public int Target,Channel,CC,Kind;}
- public const int TargetCount=42,FirstAction=16,ActionEnd=21,FirstTrackControl=21;
+ public const int TargetCount=43,FirstAction=16,ActionEnd=21,FirstTrackControl=21,TrackControlEnd=42,LeadBank=42;
  public static bool IsAction(int target){return target>=FirstAction&&target<ActionEnd;}
  public static int TrackControl(int track,int column){return FirstTrackControl+3*track+column-1;}
  readonly List<Binding> items=new List<Binding>();

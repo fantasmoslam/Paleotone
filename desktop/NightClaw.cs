@@ -7,7 +7,7 @@ partial class NightClaw : Form {
  ComboBox scene,voice,device;Label state,trackName,voiceLabel;Button play;TableLayoutPanel mixer,editor,compose;
  Panel planView;TabControl tabs;SliderRow masterSlider;NumericUpDown seed;CheckBox expanded;Timer timer;
  bool refreshing,dirty,audio;int selected=2,seenCycle,lastPaintedBar=-1,uiTicks;string path="";
- readonly List<SliderRow> soundRows=new List<SliderRow>(),globalRows=new List<SliderRow>(),composerRows=new List<SliderRow>();
+ readonly List<SliderRow> soundRows=new List<SliderRow>(),globalRows=new List<SliderRow>(),composerRows=new List<SliderRow>();SliderRow bankRow;
  readonly List<TrackBar> levels=new List<TrackBar>();
  readonly List<Button> trackButtons=new List<Button>();
  // Buffer the surfaces we paint and the containers whose children update.
@@ -69,13 +69,14 @@ partial class NightClaw : Form {
   planView=new BufferedPanel{Dock=DockStyle.Fill,BackColor=PanelColor};planView.Paint+=PaintPlan;compRoot.Controls.Add(planView,0,1);
   var seedRow=Table(4);seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,180));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,190));seedRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
   seedRow.Controls.Add(TextLabel("Seed",13,Bone),0,0);seed=new NumericUpDown{Minimum=1,Maximum=int.MaxValue,Value=7391,Font=new Font("Segoe UI",15),BackColor=PanelColor,ForeColor=Bone,Dock=DockStyle.Fill};seed.ValueChanged+=(s,e)=>{if(!refreshing){Engine.pc_direction_set(3,(int)seed.Value);planView.Invalidate();Changed();}};seedRow.Controls.Add(seed,1,0);
-  var fresh=Btn("Original generator");fresh.Click+=(s,e)=>{Engine.pc_planner_set(0,0);Engine.pc_direction_set(0,0);expanded.Checked=false;planView.Invalidate();Changed();};seedRow.Controls.Add(fresh,2,0);compRoot.Controls.Add(seedRow,0,2);
+  var fresh=Btn("Original generator");fresh.Click+=(s,e)=>{Engine.pc_planner_set(0,0);Engine.pc_direction_set(0,0);Engine.pc_bank_set(0,0);bool was=refreshing;refreshing=true;bankRow.Set(0,100,0);refreshing=was;expanded.Checked=false;planView.Invalidate();Changed();};seedRow.Controls.Add(fresh,2,0);compRoot.Controls.Add(seedRow,0,2);
   compose=Sliders();string[] names={"Focus","Closing space","Development"};
   for(int i=0;i<3;i++){int c=i==2?4:i+1;composerRows.Add(AddSlider(compose,i,names[i],0,100,Engine.pc_direction_get(c),colors[i],v=>Engine.pc_direction_set(c,v),v=>v+"%"));}
   compose.RowStyles.Add(new RowStyle(SizeType.Percent,100));compose.RowCount=4;
   compRoot.Controls.Add(compose,0,3);compRoot.Controls.Add(TextLabel("Development shapes activity, rhythm and motifs every four bars. Mix levels and held-note lengths stay yours.",12,Purple),0,4);
   var settings=Table(2);settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));controls.Controls.Add(settings);
   var all=Sliders();for(int i=0;i<11;i++){int id=Engine.pc_global_id(i);globalRows.Add(AddSlider(all,i,Engine.ParamName(id),Engine.pc_min(id),Engine.pc_max(id),Engine.pc_get(id),colors[i%4],v=>Engine.pc_set(id,v),v=>Engine.ValueText(id,v)));}
+  bankRow=AddSlider(all,11,"Lead bank",0,100,Engine.pc_bank_get(0),colors[11%4],v=>Engine.pc_bank_set(0,v),v=>v==0?"Off":v+"%");   /* (the share of the Lead's fresh ideas from the phrase bank) */
   settings.Controls.Add(all,0,0);
   var output=Table(1);output.RowStyles.Add(new RowStyle(SizeType.Absolute,45));output.RowStyles.Add(new RowStyle(SizeType.Absolute,50));output.RowStyles.Add(new RowStyle(SizeType.Absolute,50));output.RowStyles.Add(new RowStyle(SizeType.Absolute,80));output.RowStyles.Add(new RowStyle(SizeType.Percent,100));
   output.Controls.Add(TextLabel("Audio output",19,Bone),0,0);device=Combo();ReloadDevices();output.Controls.Add(device,0,1);var refreshDevices=Btn("Refresh outputs");refreshDevices.Click+=(s,e)=>{StopAudio();ReloadDevices();};output.Controls.Add(refreshDevices,0,2);
@@ -112,7 +113,7 @@ partial class NightClaw : Form {
   soundRows[2].Name.Text=selected==5?"Ghosts":selected==6?"Auto chance":"LFO";
   refreshing=false;
  }
- void RefreshAll(){seenCycle=Engine.pc_cycle();refreshing=true;masterSlider.Set(0,4096,Engine.pc_master_get());scene.SelectedIndex=Engine.pc_scene_current();for(int i=0;i<7;i++)levels[i].Value=Engine.pc_get(Engine.pc_track_param(i,0));for(int i=0;i<11;i++){int p=Engine.pc_global_id(i);globalRows[i].Set(Engine.pc_min(p),Engine.pc_max(p),Engine.pc_get(p));}expanded.Checked=Engine.pc_direction_get(0)!=0;seed.Value=Math.Max(1,Engine.pc_direction_get(3));for(int i=0;i<3;i++)composerRows[i].Set(0,100,Engine.pc_direction_get(i==2?4:i+1));refreshing=false;RefreshEditor();RefreshTools();planView.Invalidate();}
+ void RefreshAll(){seenCycle=Engine.pc_cycle();refreshing=true;masterSlider.Set(0,4096,Engine.pc_master_get());scene.SelectedIndex=Engine.pc_scene_current();for(int i=0;i<7;i++)levels[i].Value=Engine.pc_get(Engine.pc_track_param(i,0));for(int i=0;i<11;i++){int p=Engine.pc_global_id(i);globalRows[i].Set(Engine.pc_min(p),Engine.pc_max(p),Engine.pc_get(p));}bankRow.Set(0,100,Engine.pc_bank_get(0));expanded.Checked=Engine.pc_direction_get(0)!=0;seed.Value=Math.Max(1,Engine.pc_direction_get(3));for(int i=0;i<3;i++)composerRows[i].Set(0,100,Engine.pc_direction_get(i==2?4:i+1));refreshing=false;RefreshEditor();RefreshTools();planView.Invalidate();}
  void PaintPlan(object sender,PaintEventArgs e){var g=e.Graphics;int w=planView.Width,h=planView.Height;string[] names={"LEAD","SEQ","SEQ 2","ALL","SPACE"};Color[] colors={Yellow,Red,Purple,Bone,Bone};int bar=Engine.pc_direction_stat(1),start=bar/32*32;
   for(int i=0;i<8;i++){int role=Engine.pc_direction_preview(start+i*4),x=i*w/8;using(var pen=new Pen(colors[role]))g.DrawLine(pen,x,0,x,h);using(var brush=new SolidBrush(colors[role])){g.DrawString(new[]{"STATE","BUILD","LEAD","DRIVE","CONTRAST","RETURN","CLIMAX","RELEASE"}[i],Font,brush,x+6,2);g.DrawString(names[role],Font,brush,x+6,29);g.DrawString((i*4+1)+"-"+(i*4+4),Font,brush,x+6,56);}}
   if(expanded.Checked){using(var pen=new Pen(Red,3))g.DrawLine(pen,(bar%32)*w/32f,0,(bar%32)*w/32f,h);}

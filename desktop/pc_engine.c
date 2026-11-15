@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdint.h>
+#include <stddef.h>
 #include <string.h>
 #include <math.h>
 #ifdef _WIN32
@@ -34,6 +35,15 @@ extern void en_desktop_direction(int,int,int,int,int);
 extern int en_desktop_direction_stat(int);
 extern void en_desktop_direction_reset(void);
 static void apply_direction(void){en_desktop_direction(direction.enabled,direction.strength,direction.space,direction.seed,direction.development);}
+/* the Bank, each part's (0 Lead; 1-3 bass, accompaniment, drums, kept for their banks): the share of its fresh ideas
+ * from the phrase bank, 0..100 (0: the generator's alone, as ever). Saved with the project (v6) */
+static int bank_share[4];
+extern void en_desktop_bank(int,int);
+static void apply_bank(void){int i;for(i=0;i<4;i++)en_desktop_bank(i,bank_share[i]);}
+API int pc_bank_get(int part){return part>=0&&part<4?bank_share[part]:-1;}
+API void pc_bank_set(int part,int v){if(part<0||part>3)return;pc_lock();bank_share[part]=v<0?0:v>100?100:v;apply_bank();pc_unlock();}
+extern int en_desktop_bank_stat(int);
+API int pc_bank_stat(int field){int v;pc_lock();v=en_desktop_bank_stat(field);pc_unlock();return v;}
 API int pc_direction_get(int p){return p==0?direction.enabled:p==1?direction.strength:p==2?direction.space:p==3?direction.seed:p==4?direction.development:-1;}
 API int pc_direction_stat(int p){int v;pc_lock();v=en_desktop_direction_stat(p);pc_unlock();return v;}
 API int pc_direction_preview(int bar){return direction_role(&direction,(uint32_t)bar);}
@@ -66,7 +76,7 @@ API void pc_init(void){
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
  pc_lock();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
- pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
+ pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();memset(bank_share,0,sizeof bank_share);apply_bank();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}
 API const char *pc_scene_name(int i){return en_piece_name(i);}
@@ -150,27 +160,30 @@ typedef struct {int enabled,strength,space,seed;} pc_direction_v2;
 typedef struct {pc_saved legacy;pc_direction_v2 direction;} pc_saved_v2;
 typedef struct {pc_saved legacy;pc_direction direction;} pc_saved_v3;
 /* v4 and v5: the test builds of 15 November 2026, which added recorded instruments (since removed); they open with
- * everything else as saved, the recorded-instrument choices after the v3 data ignored. New saves are v3 again */
+ * everything else as saved, the recorded-instrument choices after the v3 data ignored. New saves are v6 */
 typedef struct {pc_saved_v3 v3;char sample[4][32];int32_t sample_level[4];} pc_saved_v4;
 typedef struct {pc_saved_v3 v3;char sample[NPIECES][4][32];int32_t sample_level[NPIECES][4];} pc_saved_v5;
-API int pc_save_size(void){return sizeof(pc_saved_v3);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v3 v;pc_saved *s=&v.legacy;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=3;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.direction=direction;s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+/* v6: v3 and each part's Bank (bank_share) */
+typedef struct {pc_saved_v3 v3;int32_t bank[4];} pc_saved_v6;
+API int pc_save_size(void){return sizeof(pc_saved_v6);}
+API int pc_save(uint8_t *out,int cap){pc_saved_v6 v;pc_saved *s=&v.v3.legacy;int i;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=6;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.v3.direction=direction;for(i=0;i<4;i++)v.bank[i]=bank_share[i];s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
 API int pc_load(const uint8_t *data,int len){
- pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;
- if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3)&&len!=(int)sizeof(pc_saved_v4)&&len!=(int)sizeof(pc_saved_v5))return -1;
+ pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;int32_t bank[4]={0,0,0,0};
+ if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3)&&len!=(int)sizeof(pc_saved_v4)&&len!=(int)sizeof(pc_saved_v5)&&len!=(int)sizeof(pc_saved_v6))return -1;
  memcpy(&s,data,sizeof s);
  if(s.magic!=0x3150434e||s.size!=(uint32_t)len||s.hash!=checksum(data+16,len-16))return -1;
  if(s.version==1){if(len!=(int)sizeof s)return -1;}
  else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
  else if(s.version==3){if(len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof d);}
  else if(s.version==4||s.version==5){if(len!=(int)(s.version==4?sizeof(pc_saved_v4):sizeof(pc_saved_v5)))return -1;memcpy(&d,data+sizeof s,sizeof d);}
+ else if(s.version==6){if(len!=(int)sizeof(pc_saved_v6))return -1;memcpy(&d,data+sizeof s,sizeof d);memcpy(bank,data+offsetof(pc_saved_v6,bank),sizeof bank);for(i=0;i<4;i++)if(bank[i]<0||bank[i]>100)return -1;}
  else return -1;
  if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&s.plan.enabled))return -1;
  if(s.plan.count<0||s.plan.count>PC_PLAN_EVENTS||s.plan.theme_count>8||s.plan.theme_next>=8||s.plan.enabled<0||s.plan.enabled>1||s.plan.variation<0||s.plan.variation>100||s.plan.space<0||s.plan.space>100||s.plan.memory<0||s.plan.memory>100||s.plan.register_oct<-2||s.plan.register_oct>2||s.gain<0||s.gain>4096)return -1;
  for(i=0;i<NPIECES;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s.project.envelope[i][l][k]>128)return -1;
  for(i=0;i<s.plan.count;i++)if(s.plan.events[i].tick>=PC_PLAN_TICKS||s.plan.events[i].degree>6||!s.plan.events[i].duration||s.plan.events[i].section>3)return -1;
  pc_lock();prior=proj;proj=s.project;if(!project_valid()){proj=prior;pc_unlock();return -1;}
- tools_release();en_panic();direction=d;apply_direction();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
+ tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }
 
 #include "tool_groups.h"

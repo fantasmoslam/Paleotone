@@ -10,9 +10,9 @@ Select All channels or one Lead channel. **Play MIDI in the background** allows 
 
 **Creature pads** optionally routes MIDI channel 10 notes 48-55 to the existing eight calls. It is off by default. Program your controller's pad notes if its current preset uses other numbers. Other channel-10 notes are ignored while this option is enabled. This option is generic and does not depend on a controller brand.
 
-To map a knob or fader, choose one of four macros, seven track levels, master level, three conductor controls or tempo, press Learn next knob, then move the control. Pedal and panic CCs are reserved. Each target has one mapping, and each channel/CC pair controls one target. Macros are bipolar (-50 to +50, centred near CC64); track levels use 0-100. Save map and Load map transfer assignments in a separate XML file. Project files retain their version-3 format; controller maps are not embedded in them. Learned level changes are saved as scene edits, while macro moves remain temporary.
+To map a knob or fader, choose one of four macros, seven track levels, master level, three conductor controls, tempo, a track's tone, movement or reverb, or the Lead bank, press Learn next knob, then move the control. Pedal and panic CCs are reserved. Each target has one mapping, and each channel/CC pair controls one target. Macros are bipolar (-50 to +50, centred near CC64); track levels use 0-100. Save map and Load map transfer assignments in a separate XML file. Controller maps are not embedded in project files. Learned level changes are saved as scene edits, while macro moves remain temporary.
 
-**MPK mini Plus (37 keys):** connecting it with an empty map applies the recommended map, and the MIDI page's *MPK recommended* button applies it at any time: K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead level, K6 Drone level, K7 Sequence level, K8 Master, from the factory program's CC 70-77 on channel 1. Keys play the Lead, pads stay creature calls, and Learn changes any knob.
+**MPK mini Plus (37 keys):** connecting it with an empty map applies the recommended map, and the MIDI page's *MPK recommended* button applies it at any time: K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead level, K6 Drone level, K7 Sequence level, K8 Master, from the factory program's CC 70-77 on channel 1. Keys play the Lead, pads stay creature calls, and Learn changes any knob. Neither recommended map has a free knob for the Lead bank; learn it onto any spare control.
 
 **Akai MIDImix:** connecting it with an empty map, or the *MIDImix recommended* button, applies its map (factory preset, channel 1). Strips 1-7 are Drone, Sequence, Lead, Sequence 2, Atmosphere, Skin drums and Creature calls: top knob tone, middle knob movement (Ghosts for the drums, Auto chance for the calls), bottom knob reverb, fader level. Strip 8: knobs Focus, Closing space and Development, fader Energy. Master fader: Master. Bank Left/Right: previous/next scene; Solo: Conductor on/off; strip 8 Rec Arm: play/stop; strip 8 Mute: silence. Its other buttons do nothing (they never play the Lead). Only one MIDI input is open at a time, so the MPK and the MIDImix can't be used together yet.
 
@@ -41,7 +41,7 @@ Enable Conductor in Composer to hear eight four-bar stages: Statement, Build, Le
 - **Closing space** reduces new entries by up to 45% in Release. Existing notes and complete Lead continuations can ring through.
 - **Seed** controls foreground exchanges and the new sequence-development choices. It does not reseed the entire original generator.
 
-Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Original generator disables the conductor.
+Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Original generator disables the conductor and turns the Lead bank off.
 
 The new director remains a testing feature. Three 96-second scene comparisons produced more musical entries than 0.3 and 21-23 pattern/motif changes each; automated counts do not establish musical quality. The restored toolset can also be used with the original generator.
 
@@ -49,7 +49,9 @@ The new director remains a testing feature. Three 96-second scene comparisons pr
 
 Select a track on the left, choose its instrument or beat, and edit the large sliders. ADSR set to **Voice** uses the voice's original envelope. Skin drums retain their percussion decay model. Hold the lower numbered pads to play Lead manually; click the creature buttons to trigger calls. Manual Lead retains the original engine's priority and motif capture behavior.
 
-Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, effects, audio output selection and Master. Rest stops transport and permits tails; Silence stops notes and effects.
+Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, Lead bank, effects, audio output selection and Master.
+
+**Lead bank** (0-100, Off by default) is the share of the Lead's fresh ideas taken from the phrase bank (`desktop/phrases/bank`, 96 written Lead families) instead of the generator. At Off the Lead plays exactly as before. A bank idea is chosen for the arc's moment, the tempo, the scale and the mode, and its form (restrained, the idea or intense) by intensity; from there the Lead remembers, varies, answers and brings it back as it does its own ideas. While the Lead's ideas are growing from a theme played on the keys, those come first. It applies to every scene and is saved with the project. The families' written marks (short, accent, slur, scoop) are not played yet; a breath mark is. Rest stops transport and permits tails; Silence stops notes and effects.
 
 ## Modelled instruments
 
@@ -94,13 +96,13 @@ stay at the recorded frequencies when an instrument is played away from its reco
 
 Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.
 
-Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 3 to include Development. These saves require 0.4 or newer. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
+Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 6, which adds the Lead bank to the version-3 data (Development and the conductor); they need this build or newer. Version-3 projects open with the Lead bank off. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
 
 ## Build and checks
 
 Run desktop/build.ps1 -Gcc C:/path/to/gcc.exe with native MinGW-w64 GCC. Without -Gcc, the existing WSL cross-compiler route is used. The interface compiler ships with Windows .NET Framework. Both routes produce build/nightclaw-pc/NightClaw.exe.
 
-NightClaw.exe --self-test OUTPUT_DIRECTORY checks all twenty scenes both with and without direction, legacy planner, envelopes, project validation, conductor persistence and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
+NightClaw.exe --self-test OUTPUT_DIRECTORY checks all twenty scenes both with and without direction, legacy planner, envelopes, project validation, conductor and Lead bank persistence, the bank's ideas in all twenty scenes, and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
 
 desktop/test_conductor.c checks direction permissions and seeds. The Python integration check takes baseline DLL, new DLL, a real version-1 project and output folder; it compares original audio, directed output and project migration. It uses Python standard-library modules only. Automated checks establish behavior and compatibility, not a human listening assessment.
 

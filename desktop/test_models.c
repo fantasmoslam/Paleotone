@@ -21,7 +21,7 @@
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
-void pc_render(float *, int);
+void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int);
 void en_desktop_lead_note(int note, int velocity);
 
 static int fails;
@@ -281,7 +281,8 @@ static void whole(void)
                LNAME[l], nm, l & 1 ? " Drop," : "", t0.cen, t1.cen);
     }
 }
-/* ---- projects: a modelled voice is kept; the recorded-instrument test builds' projects (v4, v5) open */
+/* ---- projects: a modelled voice is kept; the recorded-instrument test builds' projects (v4, v5) open; v6 keeps each
+ * part's Bank, a v3 project opens with the Bank at 0, a Bank out of range is refused */
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void files(void)
@@ -292,10 +293,29 @@ static void files(void)
     pc_init();
     pc_scene(2);
     pc_set(p, v);
+    pc_bank_set(0, 60);
+    pc_bank_set(3, 100);
     n = pc_save(data, sizeof data);
     CHECK(n == pc_save_size(), "save: %d bytes", n);
     pc_init();
     CHECK(pc_load(data, n) == 0 && pc_get(p) == v, "a modelled Lead voice not kept (%d)", pc_get(p));
+    CHECK(pc_bank_get(0) == 60 && pc_bank_get(1) == 0 && pc_bank_get(3) == 100, "the Bank not kept (%d %d %d)",
+          pc_bank_get(0), pc_bank_get(1), pc_bank_get(3));
+    {                                    /* (v6: the v3 data, then the four Banks) */
+        const int n3 = n - 16;
+        memcpy(old, data, (size_t)n);
+        put32(old + n3, 101u);
+        put32(old + 12, fnv(old + 16, n - 16));
+        pc_init();
+        CHECK(pc_load(old, n) != 0 && pc_bank_get(0) == 0, "a Bank of 101 opens");
+        memcpy(old, data, (size_t)n3);
+        put32(old + 4, 3u);
+        put32(old + 8, (uint32_t)n3);
+        put32(old + 12, fnv(old + 16, n3 - 16));
+        pc_bank_set(0, 40);
+        CHECK(pc_load(old, n3) == 0 && pc_get(p) == v && pc_bank_get(0) == 0, "a v3 project does not open with the Bank at 0");
+        n = n3;                          /* (the older versions below: the v3 data) */
+    }
     for (ver = 4; ver <= 5; ver++) {   /* the v3 data, then the recorded-instrument choices (ignored) */
         const int extra = ver == 4 ? 4 * 32 + 4 * 4 : EN_NPIECES * 4 * 32 + EN_NPIECES * 4 * 4, len = n + extra;
         memcpy(old, data, (size_t)n);
@@ -309,7 +329,7 @@ static void files(void)
         put32(old + 8, (uint32_t)(len - 1));
         CHECK(pc_load(old, len - 1) != 0, "a short v%d project opens", ver);
     }
-    printf("ok: projects keep a modelled voice; v4 and v5 projects open (their recorded instruments ignored)\n");
+    printf("ok: projects keep a modelled voice and the Bank; v3, v4 and v5 projects open (the Bank 0, recorded instruments ignored)\n");
 }
 
 int main(int argc, char **argv)
