@@ -2,7 +2,7 @@
 using System;using System.Collections.Generic;using System.Drawing;using System.IO;using System.Windows.Forms;
 partial class NightClaw {
  MidiInput midiInput;MidiRouter midiRouter;readonly MidiBindings midiBindings=new MidiBindings();readonly MidiLearnDetector midiLearnDetector=new MidiLearnDetector();
- ComboBox midiDevice,midiChannel,midiTarget;CheckBox midiBackground,midiPads,midiVelocity;ComboBox midiBendRange,midiKeys;Label midiStatus,midiLearnStatus;
+ ComboBox midiDevice,midiChannel,midiTarget;CheckBox midiBackground,midiPads,midiVelocity;ComboBox midiBendRange;Label midiStatus,midiLearnStatus;
  DataGridView midiGrid;Button midiConnect,midiLearn;Timer midiTimer;bool midiOwnsLead,midiAppActive,midiTopology;
  string midiSignature="";int midiLearnTarget=-1,midiTicks;string midiLast="No MIDI messages received.";
  readonly float[] midiFlush=new float[2];
@@ -26,10 +26,6 @@ partial class NightClaw {
   midiVelocity=new CheckBox{Text="Velocity shapes Lead level",ForeColor=Bone,Width=300,Height=38,Checked=true};options.Controls.Add(midiVelocity);
   options.Controls.Add(new Label{Text="Pitch bend",ForeColor=Bone,AutoSize=true,Margin=new Padding(5,10,5,0)});
   midiBendRange=Combo();midiBendRange.Dock=DockStyle.None;midiBendRange.Width=170;midiBendRange.Items.AddRange(new object[]{"Off","2 semitones","5 semitones","7 semitones","12 semitones"});midiBendRange.SelectedIndex=1;options.Controls.Add(midiBendRange);
-  options.Controls.Add(new Label{Text="Keys",ForeColor=Bone,AutoSize=true,Margin=new Padding(5,10,5,0)});
-  // Snap (the default, as in 0.5.0): every key plays the scene scale's nearest note, so a black key
-  // outside the scale doubles a white key. Chromatic: every key plays its own pitch.
-  midiKeys=Combo();midiKeys.Dock=DockStyle.None;midiKeys.Width=250;midiKeys.Items.AddRange(new object[]{"Snap to scene scale","Chromatic"});midiKeys.SelectedIndex=0;options.Controls.Add(midiKeys);
   var learn=new FlowLayoutPanel{Dock=DockStyle.Fill};root.Controls.Add(learn,0,3);midiTarget=Combo();midiTarget.Dock=DockStyle.None;midiTarget.Width=260;midiTarget.Items.AddRange(MidiTargets);midiTarget.SelectedIndex=0;learn.Controls.Add(midiTarget);
   var arm=Btn("Learn next knob");midiLearn=arm;arm.Click+=(s,e)=>{if(!midiInput.Connected){midiLearnStatus.Text="Connect a MIDI controller first.";return;}if(midiLearnTarget>=0){CancelMidiLearn();midiLearnStatus.Text="MIDI Learn cancelled.";return;}midiLearnTarget=midiTarget.SelectedIndex;midiLearn.Text="Cancel learn";midiLearnStatus.Text=(MidiBindings.IsAction(midiLearnTarget)?"Press the pad, key or button for "+MidiTargets[midiLearnTarget]+".":"Turn the knob for "+MidiTargets[midiLearnTarget]+" through part of its range.")+" Pedal and panic controls are reserved.";};learn.Controls.Add(arm);
   var clear=Btn("Unassign");clear.Click+=(s,e)=>{CancelMidiLearn();midiBindings.Remove(midiTarget.SelectedIndex);UpdateMidiMap();midiLearnStatus.Text="Assignment removed.";};learn.Controls.Add(clear);
@@ -41,7 +37,6 @@ partial class NightClaw {
   midiStatus=TextLabel("MIDI disconnected. Keyboard notes play Lead in the selected scale.",12,Bone);root.Controls.Add(midiStatus,0,6);
   midiRouter=new MidiRouter();midiRouter.Note=MidiNote;midiRouter.Control=MidiControl;midiRouter.Creature=n=>{if(StartAudio())Engine.pc_call(n);};midiRouter.Bend=MidiBend;midiRouter.Button=MidiButton;
   midiBendRange.SelectedIndexChanged+=(s,e)=>Engine.pc_bend(0);
-  midiKeys.SelectedIndexChanged+=(s,e)=>{ResetMidiNotes();Engine.pc_keys_chromatic(midiKeys.SelectedIndex);};
   midiInput=new MidiInput(()=>{if(!IsDisposed&&!Disposing&&IsHandleCreated)try{BeginInvoke(new Action(PumpMidi));}catch(InvalidOperationException){}});
   midiChannel.SelectedIndexChanged+=(s,e)=>{ResetMidiNotes();midiRouter.Channel=midiChannel.SelectedIndex-1;CancelMidiLearn();};
   midiPads.CheckedChanged+=(s,e)=>{ResetMidiNotes();midiRouter.CreaturePads=midiPads.Checked;};
