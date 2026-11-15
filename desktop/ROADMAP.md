@@ -47,7 +47,8 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Replaced the trumpet and harmonica after Dylan's listen: Sonatina solo trumpet and Lee Oskar harmonica, both with loop points so long notes hold. The sample renderer now reads loop points. The Lead plays G5 to D6, too high for either instrument, so the recorded Lead now plays an octave lower.
 
 ## In progress
-- [~] Dylan listens to the new trumpet and harmonica (solo files plus the three mixes).
+- [x] Dylan: the solo trumpet and harmonica sound good; they need a good ADSR (no more test renders needed for that).
+- [ ] Raptor Night's synth Lead (Bone Whistle, playing G5 to D6) sounds screechy and jarring to Dylan. Explained; no change made yet.
 - [~] FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan. Pastabass and the bigcat cello turned out to be mirrored on GitHub (sfzinstruments, CC0), so they can be fetched here next.
 
 ## Left
@@ -78,7 +79,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Tablet remote control of the PC app.
 
 ### Musical expansion from the research guide (not started)
-- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI next from the Pastabass mirror; next is in-app playback with streaming and CPU profiling.
+- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI next from the Pastabass mirror; Dylan approved the solo trumpet and harmonica sound; next is in-app playback with a proper ADSR per instrument, streaming and CPU profiling.
 - [ ] Instrument profiles: register, articulation and breath/bow/pluck behaviour per role.
 - [ ] Foreground and answer rules: one lead role at a time, others rest or simplify; calls and answers across instruments.
 - [ ] Original phrase bank: 72 families (Theremin 12, Bass VI 12, cello 12, trumpet 8, nylon guitar 8, harmonica/whistle 8, percussion 12), each with an answer, a restrained and an intense variation.
