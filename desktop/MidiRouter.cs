@@ -34,10 +34,12 @@ sealed class MidiRouter {
 }
 sealed class MidiBindings {
  // Kind 0: a controller (CC); kind 1: a note, for the action targets. Target ids are stable:
- // 0-15 are the continuous targets of 0.5.0, 16-20 the actions, appended after them.
+ // 0-15 are the continuous targets of 0.5.0, 16-20 the actions, appended after them, then 21-41
+ // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1).
  public sealed class Binding {public int Target,Channel,CC,Kind;}
- public const int TargetCount=21,FirstAction=16;
- public static bool IsAction(int target){return target>=FirstAction&&target<TargetCount;}
+ public const int TargetCount=42,FirstAction=16,ActionEnd=21,FirstTrackControl=21;
+ public static bool IsAction(int target){return target>=FirstAction&&target<ActionEnd;}
+ public static int TrackControl(int track,int column){return FirstTrackControl+3*track+column-1;}
  readonly List<Binding> items=new List<Binding>();
  public IList<Binding> Items{get{return items.AsReadOnly();}}
  public static bool AllowedCC(int cc){return cc>=0&&cc<120&&cc!=64;}
@@ -59,6 +61,17 @@ sealed class MidiBindings {
  public static MidiBindings MpkRecommended(){var m=new MidiBindings();for(int k=0;k<8;k++)m.Assign(MpkKnobTargets[k],0,70+k);return m;}
  public static bool IsMpk(string portName){return portName!=null&&portName.IndexOf("MPK",StringComparison.OrdinalIgnoreCase)>=0;}
  public void CopyFrom(MidiBindings other){items.Clear();foreach(var b in other.items)items.Add(new Binding{Target=b.Target,Channel=b.Channel,CC=b.CC,Kind=b.Kind});}
+ // Recommended map for the Akai MIDImix factory preset (channel 1). Strips 1-7 are the tracks
+ // (Drone, Sequence, Lead, Sequence 2, Atmosphere, Skin drums, Creature calls): top knob tone,
+ // middle movement, bottom reverb, fader level. Strip 8: knobs Focus, Closing space,
+ // Development, fader Energy. Master fader: Master. Bank left/right: previous/next scene;
+ // Solo: Conductor on/off; strip 8 Rec Arm: play/stop; strip 8 Mute: silence.
+ static readonly int[] MidimixKnobBase={16,20,24,28,46,50,54,58};
+ public static MidiBindings MidimixRecommended(){var m=new MidiBindings();
+  for(int s=0;s<7;s++){int b=MidimixKnobBase[s];for(int c=1;c<=3;c++)m.Assign(TrackControl(s,c),0,b+c-1);m.Assign(4+s,0,b+3);}
+  m.Assign(12,0,58);m.Assign(13,0,59);m.Assign(14,0,60);m.Assign(2,0,61);m.Assign(11,0,62);
+  m.Assign(19,0,25,1);m.Assign(18,0,26,1);m.Assign(20,0,27,1);m.Assign(16,0,24,1);m.Assign(17,0,22,1);return m;}
+ public static bool IsMidimix(string portName){return portName!=null&&portName.IndexOf("MIDI Mix",StringComparison.OrdinalIgnoreCase)>=0||portName!=null&&portName.IndexOf("MIDImix",StringComparison.OrdinalIgnoreCase)>=0;}
  public static int Scaled(int target,int value){int v=Math.Max(0,Math.Min(127,value));return target==11?(v*4096+63)/127:(v*100+63)/127-(target<4?50:0);}
 }
 // MIDI Learn waits for a deliberate turn: the first controller whose value moves

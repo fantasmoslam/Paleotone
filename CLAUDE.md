@@ -23,3 +23,4 @@ Standing preferences from Dylan, the owner. Follow them in every session.
   is applied automatically when it connects with an empty map.
 - Look up project facts (hardware, past decisions) in `desktop/STATUS.md`, `desktop/BACKLOG.md` and
   `desktop/ROADMAP.md` before asking Dylan.
+- Planned control surface: Akai MIDImix (not owned yet). Its recommended map is MidiBindings.MidimixRecommended.

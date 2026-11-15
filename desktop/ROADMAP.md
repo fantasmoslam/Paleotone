@@ -69,7 +69,8 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Simpler chord and pattern editing, without removing existing controls.
 
 ### Controllers (paused)
-- [ ] Akai MIDImix profile: track faders 1-7, Energy on 8, master, tone/movement/reverb rows, conductor controls, buttons. MIDImix is the pick; not purchased.
+- [x] Akai MIDImix recommended map (Dylan asked, 15 November 2026): strips 1-7 the tracks (tone, movement, reverb, level), strip 8 the Conductor knobs and Energy, master fader, bank buttons for scenes, Solo for the Conductor, Rec Arm 8 play/stop, Mute 8 silence. 21 new learnable targets (each track's tone, movement, reverb). Untested on hardware: Dylan doesn't own one yet.
+- [ ] Two MIDI inputs at once, so the MPK and the MIDImix work together.
 - [ ] Used Arturia BeatStep Pro: Dylan is researching it. No listing or price searches.
 
 ### Sound bank (paused)
