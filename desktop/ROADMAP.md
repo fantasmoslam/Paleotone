@@ -48,7 +48,8 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 
 ## In progress
 - [x] Dylan: the solo trumpet and harmonica sound good; they need a good ADSR (no more test renders needed for that).
-- [ ] Raptor Night's synth Lead (Bone Whistle, playing G5 to D6) sounds screechy and jarring to Dylan. Explained; no change made yet.
+- [x] Raptor Night's Lead is now the Theremin, an octave down (A4 to D5), at Dylan's request. The Bone Whistle at G5 to D6 was screechy. Fixed-seed check: only Raptor Night with the Conductor on changes; the other 78 renders are identical to 0.4. Scenes now set the Lead octave (0 everywhere else).
+- [x] Standing sound rule in the repository's `CLAUDE.md`: err dark and quiet; leads and recorded instruments usually an octave lower.
 - [~] FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan. Pastabass and the bigcat cello turned out to be mirrored on GitHub (sfzinstruments, CC0), so they can be fetched here next.
 
 ## Left
@@ -89,6 +90,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Fixed-seed comparison tool against 0.4, used for every musical change from now on.
 
 ## Ground rules
+- Err dark and quiet: start lower, darker and quieter than seems right (also in `CLAUDE.md`, which every session reads).
 - Keep the 0.4 sound as the reference. Keep the internal synth.
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
 - Don't present simulated MIDI as hardware validation, or test metrics as musical approval.
