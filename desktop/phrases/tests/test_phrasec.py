@@ -84,7 +84,8 @@ expect("2 a tension resolved is kept", text(idea="0/4 3/8 2/8 4/8"), None)
 # rule 3: strong beats
 expect("3 off the chord on a strong beat by leap", text(idea="0/8 5/2 2/6"), "strong beat")
 # rule 4: leaps turn back (Lead only)
-expect("4 a leap goes on", text(idea="0/4 4/4 5/4 4/4"), "doesn't turn back")
+expect("4 a leap goes on", text(idea="0/4 4/4 5/4 4/4"), "goes on the same way")
+expect("4 a note repeated after a leap is kept", text(idea="0/4 4/4 4/4 5/8. 4/12"), None)
 expect("4 bass may leap on", text(fid="bass.statement.t-01", part="bass", idea="0/4 4/4 7/4 4/4",
                                   answer="0/4 4/4 0/8", restrained="0/8 4/8", intense="0/2 4/2 7/2 4/2 2/2 4/6"), None)
 # rule 5: range
@@ -108,6 +109,8 @@ expect("8 intense busier", text(intense="0/8 2/4 4/4 3/8 2/8"), "'intense' has n
 # rule 9: families differ
 expect("9 same rhythm and contour", text() + text(fid="lead.statement.t-02", idea="7/8 9/4 11/4 12/8. 11/8"),
        "same rhythm and contour")
+expect("9 a form note for note another family's", text() + text(fid="lead.statement.t-02", idea="0/4 4/4 2/4 1/4 0/4 2/8",
+       answer="2/4 1/4 0/8 0/8", restrained=BASE["answer"], intense="0/4 4/4 2/4 1/4, 0/4 2/4 4/4 7/8"), "is the same as lead.statement.t-01's 'answer'")
 # rule 10: drums
 D = dict(fid="drums.statement.t-01", part="drums", idea="B/4 g/4 g/2 g/2 B/4", answer="B/8 g/8",
          restrained="B/16", intense="B/2 g/2 g/2 g/2 h/2 g/2 B/2 B/2")
