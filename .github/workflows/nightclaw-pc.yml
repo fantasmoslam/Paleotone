@@ -3,6 +3,11 @@ on:
   push:
     branches: [nightclaw-pc]
   workflow_dispatch:
+    inputs:
+      screenshots_in_log:
+        description: Also print the interface screenshots into the job log (base64), for reviewers who cannot download artifacts
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -75,6 +80,16 @@ jobs:
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\nightclaw-shots" | Out-Null
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--smoke", "$env:RUNNER_TEMP\nightclaw-shots\instrument.png") -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode) { throw "Interface screenshots failed" }
+      - name: Interface screenshots in the log
+        if: ${{ inputs.screenshots_in_log }}
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem "$env:RUNNER_TEMP\nightclaw-shots\*.png") {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            "SHOT-BEGIN $($f.Name)"
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { "SHOT-DATA " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }
+            "SHOT-END $($f.Name)"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: NightClaw-PC-screenshots
