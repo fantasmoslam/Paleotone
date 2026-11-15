@@ -727,8 +727,15 @@ static uint32_t rnd(void)
 static float frand(void) { return (float)(rnd() >> 8) * (1.0f / 16777216.0f); }
 static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; }
 
+#ifdef EN_DESKTOP
+void (*en_desktop_note_hook)(uint32_t, uint32_t, uint32_t);   /* (desktop: the sampled instruments; NULL: none) */
+#endif
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
+#ifdef EN_DESKTOP
+    if (en_desktop_note_hook)
+        en_desktop_note_hook(st, d1, d2);
+#endif
     if (par[P_MIDI])
         en_midi_out(st, d1, d2);
 }

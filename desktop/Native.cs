@@ -21,6 +21,16 @@ internal static class Engine {
  [DllImport("nightclaw-engine.dll",CallingConvention=CallingConvention.Cdecl)] public static extern IntPtr pc_pool_note_name(int step);
  const string D="nightclaw-engine.dll";
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_init();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_samples_dir(byte[] dir);
+ public static int SamplesDir(string dir){return pc_samples_dir(Encoding.Default.GetBytes(dir+"\0"));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sample_count();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_sample_name(int i);
+ public static string SampleName(int i){return Marshal.PtrToStringAnsi(pc_sample_name(i));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sample_set(int track,int i);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sample_get(int track);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_sample_level(int track,int level);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sample_level_get(int track);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sample_voices();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_scene_count();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_scene_name(int i);
  public static string SceneName(int i){return Marshal.PtrToStringAnsi(pc_scene_name(i));}

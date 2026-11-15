@@ -51,6 +51,20 @@ Select a track on the left, choose its instrument or beat, and edit the large sl
 
 Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, effects, audio output selection and Master. Rest stops transport and permits tails; Silence stops notes and effects.
 
+## Recorded instruments
+
+The Drone, Sequence, Lead and Sequence 2 can each play a recorded instrument beside the synth: pick it
+under **Recorded** on the track's page and set its level with the slider next to it. The instrument
+plays the same notes the track plays; the synth keeps playing, so turn the track's own level down to
+hear the recording alone. *None* (the default) leaves the sound exactly as before. The choice and level
+are saved with the project.
+
+The build ships Trumpet (Sonatina), Harmonica (Lee Oskar), and Cello bowed, pizzicato and spiccato
+(VSCO 2 CE section) in the `samples` folder beside `NightClaw.exe`, with their licences and
+`PROVENANCE.md`. Each instrument is a folder with `regions.txt` (root note, tuning, start, loop) and
+`profile.txt` (attack, decay, sustain, release, gain, octave), so its envelope can be adjusted in a text
+editor; the app reads it when a track first picks the instrument.
+
 ## Projects
 
 Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.

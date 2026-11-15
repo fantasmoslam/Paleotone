@@ -85,7 +85,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [ ] Tablet remote control of the PC app.
 
 ### Musical expansion from the research guide (not started)
-- [~] Sample playback beside the synth: offline experiment done with trumpet, cello and harmonica; Bass VI next from the Pastabass mirror; Dylan approved the solo trumpet and harmonica sound; next is in-app playback with a proper ADSR per instrument, streaming and CPU profiling.
+- [~] Sample playback beside the synth: in the app (15 November 2026). The Drone, Sequence, Lead and Sequence 2 can each play a recorded instrument (Trumpet, Harmonica, Cello bowed, pizzicato, spiccato) with its own ADSR, loops and level; *None* by default, so the sound is unchanged (fixed-seed check: no render differs beyond the Lead-octave change). Ships in the build's `samples` folder. Waiting on Dylan to try it. Later: Bass VI from the Pastabass mirror, a solo cello (bigcat), per-scene instrument choices.
 - [ ] Instrument profiles: register, articulation and breath/bow/pluck behaviour per role.
 - [ ] Foreground and answer rules: one lead role at a time, others rest or simplify; calls and answers across instruments.
 - [ ] Original phrase bank: 72 families (Theremin 12, Bass VI 12, cello 12, trumpet 8, nylon guitar 8, harmonica/whistle 8, percussion 12), each with an answer, a restrained and an intense variation.
