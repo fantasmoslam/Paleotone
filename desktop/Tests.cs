@@ -4,6 +4,31 @@ static class Tests {
  static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
  static string Plan(){var s=new StringBuilder();for(int i=0;i<Engine.pc_plan_count();i++)for(int f=0;f<4;f++)s.Append(Engine.pc_plan_event(i,f)).Append(',');return s.ToString();}
  static float Render(int frames){float peak=0;var b=new float[256];while(frames>0){int n=Math.Min(128,frames);Engine.pc_render(b,n);for(int i=0;i<n*2;i++){Check(!float.IsNaN(b[i])&&!float.IsInfinity(b[i])&&Math.Abs(b[i])<=1.05f,"finite bounded audio");peak=Math.Max(peak,Math.Abs(b[i]));}frames-=n;}return peak;}
+ // Long-session check: an offline render through the app's engine calls, a scene a minute
+ // with the Conductor switched every ten minutes, MIDI-style notes with velocity and bend,
+ // and a project save/load every ten minutes. Fails on non-finite or unbounded audio, a
+ // scene falling silent, or memory/handle growth after warm-up.
+ public static int Soak(string dir,int minutes){Directory.CreateDirectory(dir);var log=new StringBuilder();try{
+  var proc=System.Diagnostics.Process.GetCurrentProcess();long mem0=0;int handles0=0;var clock=System.Diagnostics.Stopwatch.StartNew();
+  Engine.pc_init();Engine.pc_master(2048);int frames=44100*60;var b=new float[256];double slowest=1e9;
+  for(int m=0;m<minutes;m++){
+   if(m%10==0){Engine.pc_direction_set(0,(m/10)%2);var data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"soak save");Check(Engine.pc_load(data,data.Length)==0,"soak load");}
+   Engine.pc_scene(m%20);Engine.pc_play(1);float peak=0;long t0=clock.ElapsedMilliseconds;
+   for(int f=0,k=0;f<frames;f+=128,k++){
+    if(k%2000==700)Engine.pc_note_velocity(60+(k/2000)%12,40+(k*7)%88);
+    if(k%2000==900)Engine.pc_bend(((k/2000)%5-2)*100);
+    if(k%2000==1400){Engine.pc_note_velocity(60+(k/2000)%12,0);Engine.pc_bend(0);}
+    Engine.pc_render(b,128);for(int i=0;i<256;i++){if(float.IsNaN(b[i])||float.IsInfinity(b[i])||Math.Abs(b[i])>1.05f)Check(false,"finite bounded audio at minute "+m);peak=Math.Max(peak,Math.Abs(b[i]));}}
+   Check(peak>.0001,"scene "+m%20+" audible at minute "+m);
+   double rt=60000.0/Math.Max(1,clock.ElapsedMilliseconds-t0);slowest=Math.Min(slowest,rt);
+   proc.Refresh();GC.Collect();if(m==2){mem0=proc.PrivateMemorySize64;handles0=proc.HandleCount;}
+   if(m%10==9||m==minutes-1)log.AppendLine("minute "+(m+1)+" scene "+m%20+" peak "+peak.ToString("0.000")+" realtime x"+rt.ToString("0")+" private "+(proc.PrivateMemorySize64>>10)+" KB handles "+proc.HandleCount);
+  }
+  Engine.pc_panic();proc.Refresh();
+  if(minutes>3){Check(proc.PrivateMemorySize64-mem0<16L<<20,"memory grew "+((proc.PrivateMemorySize64-mem0)>>10)+" KB");Check(proc.HandleCount-handles0<32,"handles grew "+(proc.HandleCount-handles0));}
+  Check(slowest>2,"render slower than twice real time");
+  log.AppendLine("PASS: "+minutes+" minutes rendered; slowest minute x"+slowest.ToString("0")+" real time.");File.WriteAllText(Path.Combine(dir,"soak.log"),log.ToString());return 0;
+ }catch(Exception e){log.AppendLine("FAIL "+e);File.WriteAllText(Path.Combine(dir,"soak.log"),log.ToString());return 1;}}
  public static int Run(string dir){Directory.CreateDirectory(dir);var log=new StringBuilder();try{
   Engine.pc_init();Check(Engine.pc_scene_count()==20,"20 scenes");Check(Engine.pc_playing()==0,"silent transport on startup");
   for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);float p=Render(44100*3);Check(p>.0001,"scene audible "+i);Engine.pc_play(0);log.AppendLine("scene "+i+" "+Engine.SceneName(i)+" peak "+p);}

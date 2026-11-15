@@ -48,6 +48,12 @@ jobs:
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--self-test", "$env:RUNNER_TEMP\nightclaw-qa") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\nightclaw-qa\self-test.log"
           if ($p.ExitCode) { throw "Native tests failed" }
+      - name: Long render (two hours of audio through the app's engine calls)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--soak", "$env:RUNNER_TEMP\nightclaw-soak", "120") -WindowStyle Hidden -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\nightclaw-soak\soak.log"
+          if ($p.ExitCode) { throw "Long render failed" }
       - name: Package development build
         shell: pwsh
         run: |
