@@ -48,7 +48,8 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 
 ## In progress
 - [x] Dylan: the solo trumpet and harmonica sound good; they need a good ADSR (no more test renders needed for that).
-- [x] Raptor Night's Lead is now the Theremin, an octave down (A4 to D5), at Dylan's request. The Bone Whistle at G5 to D6 was screechy. Fixed-seed check: only Raptor Night with the Conductor on changes; the other 78 renders are identical to 0.4. Scenes now set the Lead octave (0 everywhere else).
+- [x] Raptor Night's Lead is now the Theremin, an octave down (A4 to D5), at Dylan's request. The Bone Whistle at G5 to D6 was screechy. Fixed-seed check: only Raptor Night with the Conductor on changes; the other 78 renders are identical to 0.4. 
+- [x] Every scene's Lead is now an octave down (Dylan's choice). Fixed-seed check against 0.4: the 26 renders that differ are all Conductor-on renders of scenes whose Lead plays in the first 30 s; every Conductor-off render and every scene without a Lead in that window is identical. Lead pads follow the new octave; notes from a MIDI keyboard are unchanged.
 - [x] Standing sound rule in the repository's `CLAUDE.md`: err dark and quiet; leads and recorded instruments usually an octave lower.
 - [~] FreePats guitar and the two Freesound recordings: blocked by this environment's network policy; waiting on Dylan. Pastabass and the bigcat cello turned out to be mirrored on GitHub (sfzinstruments, CC0), so they can be fetched here next.
 
