@@ -66,8 +66,8 @@ more than a quarter of its notes, the family must say `scales 7`.
 
 The checker enforces these on every form, and on every family in every mode and every chord root.
 
-1. **Size.** Lead forms up to 16 entries (notes and rests; a ',' breath is a sixteenth's rest, so it counts as one) and 4 bars; bass and accompaniment up to 32 entries and
-   4 bars; drums up to 32 entries and 2 bars.
+1. **Size.** Lead forms up to 16 entries (notes and rests; a ',' breath is a sixteenth's rest, so it counts as one)
+   and 4 bars; bass and accompaniment up to 32 entries and 4 bars; drums up to 32 entries and 2 bars.
 2. **Held notes are chord tones.** A note of a dotted eighth or longer (6 sixteenths) is on the chord (degree 0, 2
    or 4, in any octave), unless it is a tension that the next note resolves a step down onto a chord tone.
 3. **Strong beats.** A note off the chord on beat 1 or 3 is reached or left by step.
