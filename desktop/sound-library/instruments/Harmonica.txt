@@ -1,6 +1,0 @@
-attack 25
-decay 700
-sustain 85
-release 220
-gain 50
-octave 0

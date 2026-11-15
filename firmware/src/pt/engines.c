@@ -99,6 +99,9 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
 #if FELUCCA_SLICE
 #include "eng_slice.c"
 #endif
+#ifdef EN_DESKTOP
+#include "eng_model.c"          /* MODEL: NightClaw PC's instruments modelled on recordings (desktop only) */
+#endif
 
 #if !FELUCCA_DIGITAL
 #define ENG_DIGITAL ENG_ANALOG                 /* (engine 1's slot: never offered, never loaded: core.h FELUCCA_DIGITAL) */
@@ -114,6 +117,9 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &EN
                                                     &ENG_DRUM,   /* 15 (ENGI_DRUM): Paleotone's DRUM */
 #if FELUCCA_SLICE
                                                     &ENG_SLICE,
+#endif
+#ifdef EN_DESKTOP
+                                                    &ENG_MODEL,  /* ENGI_MODEL: NightClaw PC only */
 #endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");

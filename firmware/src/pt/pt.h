@@ -9,10 +9,19 @@ enum { PT_DRONE, PT_SEQ, PT_LEAD, PT_SEQ2, PT_NLAYER };
 enum { PT_CALLS = PT_NLAYER, PT_NPART };
 #define PT_NCALL 8
 /* the sounds each layer offers (pt.c PT_LIST's); a layer's voice knob has them after its own voices */
-#define PT_NDRONE 30
-#define PT_NSEQ 26
-#define PT_NLEAD 22
-#define PT_NSEQ2 38
+#ifdef EN_DESKTOP                               /* NightClaw PC: the modelled instruments after them (pt.c) */
+#define PT_NMD_DRONE 8
+#define PT_NMD_SEQ 18
+#define PT_NMD_LEAD 18
+#else
+#define PT_NMD_DRONE 0
+#define PT_NMD_SEQ 0
+#define PT_NMD_LEAD 0
+#endif
+#define PT_NDRONE (30 + PT_NMD_DRONE)
+#define PT_NSEQ (26 + PT_NMD_SEQ)
+#define PT_NLEAD (22 + PT_NMD_LEAD)
+#define PT_NSEQ2 (38 + PT_NMD_SEQ)
 extern const uint8_t PT_N[PT_NPART];
 
 void pt_init(void);
@@ -26,6 +35,11 @@ void pt_note_on(int layer, int note, int vel, uint32_t gate);
 void pt_note_off(int layer, int note);
 #ifdef EN_DESKTOP
 void pt_bend(int layer, float semis);            /* NightClaw PC: pitch bend, semitones */
+/* NightClaw PC: what the modelled instruments (MODEL) take from the layer: its Tone (1 at the knob's middle, moved by
+ * its Movement; 0: none, the Drone's Colour filters it as every Drone sound), the Lead's Vibrato knob (-1: none), its
+ * glide (ms), its key velocity (0..1). Other sounds ignore it */
+void pt_desktop_expr(int layer, float tone, float vib, float glide_ms, float vel);
+int pt_is_model(int layer);                     /* 1: the layer plays a modelled instrument */
 #endif
 void pt_notes_off(int layer);                   /* everything it holds let go (its tails ring on) */
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */

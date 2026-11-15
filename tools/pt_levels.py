@@ -5,7 +5,10 @@
 Runs build/host/twr_voice_test (tests/run_tests.sh builds it), reads each sound's level against its layer's own
 voice (dB, by RMS, the layer alone) and writes each sound's g in pt.c so that it sits at 0 dB: g times 10^(-dB/20),
 within x1/8 .. x8. The Sequence's sounds are Sequence 2's too: their g from the Sequence's run.
-  tools/pt_levels.py [SECS]      (twr_voice_test's seconds a sound; default 8)"""
+  tools/pt_levels.py [SECS]      (twr_voice_test's seconds a sound; default 8)
+  tools/pt_levels.py --desktop [SECS]   NightClaw PC's modelled instruments only (ENGI_MODEL), from
+                                 build/host/twr_voice_desktop (twr_voice_test built with -DEN_DESKTOP), at -3 dB:
+                                 recorded instruments sit a little under the synth (err quiet); the rest untouched"""
 import re
 import subprocess
 import sys
@@ -17,8 +20,12 @@ TABLES = [("DRONE_SND", 0, 0), ("SEQ_SND", 1, 0), ("LEAD_SND", 2, 0), ("BASS_SND
 
 
 def main():
-    secs = sys.argv[1] if len(sys.argv) > 1 else "8"
-    out = subprocess.run([str(ROOT / "build/host/twr_voice_test"), secs], capture_output=True, text=True).stdout
+    desk = len(sys.argv) > 1 and sys.argv[1] == "--desktop"
+    args = sys.argv[2:] if desk else sys.argv[1:]
+    secs = args[0] if args else "8"
+    exe = "build/host/twr_voice_desktop" if desk else "build/host/twr_voice_test"
+    target = -3.0 if desk else 0.0
+    out = subprocess.run([str(ROOT / exe), secs], capture_output=True, text=True).stdout
     db = {}
     for m in re.finditer(r"\(level (\d+) (\d+) ([-+]\d+\.\d+)\)", out):
         db[(int(m[1]), int(m[2]))] = float(m[3])
@@ -35,11 +42,11 @@ def main():
             g = float(m[4]) if m[4] else 1.0
             d = db.get((layer, k))
             k += 1
-            if d is None:
+            if d is None or desk != (m[1] == "ENGI_MODEL"):
                 return m[0]
-            g = min(max(g * 10 ** (-d / 20), g / 8, 0.05), g * 8)
+            g = min(max(g * 10 ** ((target - d) / 20), g / 8, 0.05), g * 8)
             return f'{{{m[1]}, "{m[2]}", "{m[3]}", {g:.3f}f}}'
-        body = re.sub(r'\{(\d+), "([^"]*)", "([^"]*)"(?:, ([0-9.]+)f)?\}', one, body)
+        body = re.sub(r'\{(\d+|ENGI_MODEL), "([^"]*)", "([^"]*)"(?:, ([0-9.]+)f)?\}', one, body)
         src = src[:a] + body + src[b:]
     PT.write_text(src)
     for (l, k), d in sorted(db.items()):

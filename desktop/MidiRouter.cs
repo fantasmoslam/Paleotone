@@ -35,13 +35,11 @@ sealed class MidiRouter {
 sealed class MidiBindings {
  // Kind 0: a controller (CC); kind 1: a note, for the action targets. Target ids are stable:
  // 0-15 are the continuous targets of 0.5.0, 16-20 the actions, appended after them, then 21-41
- // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1), then 42-45 the
- // Recorded instrument level of Drone, Sequence, Lead and Sequence 2 (42+t).
+ // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1).
  public sealed class Binding {public int Target,Channel,CC,Kind;}
- public const int TargetCount=46,FirstAction=16,ActionEnd=21,FirstTrackControl=21,FirstRecordedLevel=42;
+ public const int TargetCount=42,FirstAction=16,ActionEnd=21,FirstTrackControl=21;
  public static bool IsAction(int target){return target>=FirstAction&&target<ActionEnd;}
  public static int TrackControl(int track,int column){return FirstTrackControl+3*track+column-1;}
- public static int RecordedLevel(int track){return FirstRecordedLevel+track;}
  readonly List<Binding> items=new List<Binding>();
  public IList<Binding> Items{get{return items.AsReadOnly();}}
  public static bool AllowedCC(int cc){return cc>=0&&cc<120&&cc!=64;}

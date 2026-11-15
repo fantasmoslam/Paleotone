@@ -54,10 +54,12 @@ static class Tests {
   Check(Engine.pc_direction_get(0)==1&&Engine.pc_direction_get(1)==93&&Engine.pc_direction_get(2)==77&&Engine.pc_direction_get(3)==123456,"direction persisted");
   for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);Engine.pc_play(0);}
   log.AppendLine("PASS: conductor persisted; all twenty directed scenes finite, bounded and audible.");
-  string samples=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"samples");int ninst=Directory.Exists(samples)?Engine.SamplesDir(samples):0;log.AppendLine("Recorded instruments found: "+ninst);
-  if(ninst>0){Engine.pc_scene(2);Engine.pc_direction_set(0,1);for(int k=0;k<ninst;k++){Check(Engine.pc_sample_set(2,k)==0,"recorded instrument loads: "+Engine.SampleName(k));Engine.pc_sample_level(2,50);Engine.pc_play(1);int most=0;for(int b=0;b<44100*30/4410;b++){Render(4410);most=Math.Max(most,Engine.pc_sample_voices());}Engine.pc_play(0);Check(most>0,"recorded instrument plays on the Lead: "+Engine.SampleName(k));}
-   data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save with recorded instrument");Engine.pc_sample_set(2,-1);Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_sample_get(2)==ninst-1,"recorded instrument persisted");Engine.pc_sample_set(2,-1);Check(Engine.pc_sample_voices()==0,"recorded instrument off");
-   log.AppendLine("PASS: every recorded instrument loads and plays on the Lead; the choice persists.");}
+  // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists): each
+  // track on three of them plays audibly, finite and bounded, and a project keeps the choice.
+  Engine.pc_direction_set(0,0);Engine.pc_scene(2);
+  for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p);for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"modelled voice audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
+   var md=new byte[Engine.pc_save_size()];Check(Engine.pc_save(md,md.Length)==md.Length,"save modelled voice");Engine.pc_set(p,0);Check(Engine.pc_load(md,md.Length)==0&&Engine.pc_get(p)==top-2,"modelled voice persisted: "+Engine.ValueText(p,top-2));Engine.pc_set(p,0);}
+  log.AppendLine("PASS: the modelled instruments play on the Drone, Sequence, Lead and Sequence 2 and are saved.");
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}

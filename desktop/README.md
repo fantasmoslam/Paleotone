@@ -51,40 +51,50 @@ Select a track on the left, choose its instrument or beat, and edit the large sl
 
 Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, effects, audio output selection and Master. Rest stops transport and permits tails; Silence stops notes and effects.
 
-## Recorded instruments
+## Modelled instruments
 
-The Drone, Sequence, Lead and Sequence 2 can each play a recorded instrument beside the synth: pick it
-under **Recorded** on the track's page and set its level with the slider next to it. The instrument
-plays the same notes the track plays, beside the synth. To hear the recording alone, turn the track's
-own level to 0: while a recorded instrument is chosen, the track keeps playing its notes at level 0. *None* (the default) leaves the sound exactly as before.
+The Drone, Sequence, Lead and Sequence 2 voice lists end with instruments synthesized from recordings: each one
+measured from every note and dynamic layer of its CC0 recordings (the partials' levels over time, a plucked string's
+stiffness, the breath, bow and hammer noise between the partials, vibrato, drift and the instrument's body), and
+played back by additive synthesis. No recording ships with the app.
 
-The recording is part of the track, not laid on top of the mix:
+- **Drone (8):** Cellos, Tremolo, SoloCello, Harmonica, Special20, Super 64, Timp Roll, Gong.
+- **Sequence and Sequence 2 (18):** Pizz, Spiccato, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat, VI Mute,
+  VI Finger, Tpt Stac, Timpani, Bass Drum, Frame Drm, Tom, Log Drum, Anvil, Gong, Slapstick.
+- **Lead (18, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
+  Spec Vib, Super 64, Super Vib, Cellos, Tremolo, SoloCello, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat.
 
-- The track's ADSR shapes it, live. With the envelope set to *Voice*, the instrument's own envelope
-  from its `profile.txt` is used.
-- The track's Tone, Movement, Reverb and echo send reach it, as do the master Reverb and Echo, the
-  track's mute, Drop (on the Sequences), Sweep (on the Sequence) and the track's meter.
-- On the Lead it follows pitch bend, key velocity and pan. Glide and vibrato reach it when the scene's
-  Lead is one of the synth's own voices; the Paleotone Lead sounds have no glide or vibrato, on the
-  synth or the recording.
+They behave like the track's other voices:
 
-Each scene keeps its own choice and level per track, saved with the project (projects from the
-earlier build that had one choice per track apply it to every scene). *Reset scene to factory* clears
-that scene's recorded instruments. Each track's Recorded level can be learned as a MIDI target
-(*Recorded level - Drone* and so on); the MPK and MIDImix recommended maps leave it unassigned.
+- **ADSR.** The track's envelope shapes them; *Voice* is the instrument's own. On a bowed or blown instrument the
+  envelope is a dynamic, not a volume knob: a slow attack is a crescendo from nothing (darker while it is quiet,
+  without the recording's tongued or bowed start), and the release darkens as it dies. Plucked and struck ones ring
+  down at their measured rate.
+- **Velocity** moves through the recorded dynamic layers, softer and darker, on every track (the Lead's key
+  velocity too).
+- **Tone** on the Sequences and the Lead is a 24 dB-per-octave low-pass on each note, a little dark at the middle,
+  moved by Movement (and Sweep on the Sequence). The Drone's Colour and Reso filter them as they filter the Drone's
+  other Paleotone sounds.
+- **Lead:** the Vibrato knob scales the recorded vibrato (40 plays it as recorded, 0 removes it; on instruments
+  recorded without vibrato, turning past 40 adds some). Glide slides between held notes. Pitch bend reaches them.
+- Level, mute, Drop (on the Sequences), the meters and the reverb and echo sends work as for every voice. Projects save the choice as
+  the track's voice.
+- On the Drone, the cellos and the timpani roll sound an octave below the chord, where they were recorded.
 
-The build ships Trumpet (Sonatina), Harmonica (Lee Oskar), and Cello bowed, pizzicato and spiccato
-(VSCO 2 CE section) in the `samples` folder beside `NightClaw.exe`, with their licences and
-`PROVENANCE.md`. Each instrument is a folder with `regions.txt` (root note, tuning, start, loop) and
-`profile.txt` (attack, decay, sustain, release, gain, octave), so its envelope can be adjusted in a text
-editor; the app reads it when a track first picks the instrument. The track's ADSR, when set, takes the
-place of the profile's envelope.
+`desktop/sound-library/model/` holds the measurement (`manifest.py`: which recordings make each instrument;
+`analyze.py`: the measuring; `verify.py`: each instrument played back and measured again against its recordings) and
+`report.md`, the numbers. Played back on 150 of their recorded notes and layers and measured again, the partials come
+within 2.5 dB of the recordings' over the note's life (median; the worst instrument, the slapstick, 7 dB) and the noise
+within 4.2 dB. `sound-library/acquisition/fetch.sh` fetches the recordings at pinned commits.
+
+Not modelled: VCSL's harmonica release samples, the solo cello's noises and the bass drum and tom rolls. Noise bands
+stay at the recorded frequencies when an instrument is played away from its recorded notes.
 
 ## Projects
 
 Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.
 
-New saves use version 3 to include Development. These saves require 0.4 or newer. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
+Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 3 to include Development. These saves require 0.4 or newer. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
 
 ## Build and checks
 

@@ -40,7 +40,12 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
+#ifdef EN_DESKTOP
+#define NENGINES (17 + FELUCCA_SLICE)    /* NightClaw PC: MODEL (eng_model.c), the instruments modelled on recordings, last */
+#define ENGI_MODEL (16u + FELUCCA_SLICE)
+#else
 #define NENGINES (16 + FELUCCA_SLICE)
+#endif
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u

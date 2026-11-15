@@ -77,6 +77,11 @@ static const pt_snd_t DRONE_SND[PT_NDRONE] = {
     {9, "GLACIER PAD", "Glacier", 2.556f}, {7, "TEMPLE ORGAN", "Temple", 1.327f},
     {0, "CONCERT CELLO", "Cello", 1.0f}, {0, "DARK CELLO", "Cello Low", 1.0f},
     {0, "DEEP SUB PAD", "Sub Pad", 0.65f}, {0, "FAT BASS PAD", "Fat Pad", 0.85f},
+#ifdef EN_DESKTOP   /* (NightClaw PC: the instruments modelled on recordings, eng_model.c) */
+    {ENGI_MODEL, "MD CELLOS", "Cellos", 1.517f}, {ENGI_MODEL, "MD CELLOS TREM", "Tremolo", 3.754f}, {ENGI_MODEL, "MD CELLO", "SoloCello", 2.165f},
+    {ENGI_MODEL, "MD HARMONICA", "Harmonica", 2.404f}, {ENGI_MODEL, "MD SPECIAL20", "Special20", 2.168f}, {ENGI_MODEL, "MD SUPER64", "Super 64", 4.145f},
+    {ENGI_MODEL, "MD TIMPANI ROLL", "Timp Roll", 2.087f}, {ENGI_MODEL, "MD GONG", "Gong", 8.000f},
+#endif
 };
 static const pt_snd_t SEQ_SND[PT_NSEQ] = {
     {10, "KALIMBA", "Kalimba", 1.975f}, {10, "LOG MARIMBA", "Log Bars", 2.848f}, {10, "MARIMBA", "Marimba", 3.886f},
@@ -88,6 +93,14 @@ static const pt_snd_t SEQ_SND[PT_NSEQ] = {
     {6, "PRIMAL STAB", "Primal", 1.187f}, {0, "SINE KEY", "Sine Key", 0.815f},
     {0, "CONCERT CELLO", "Cello", 1.0f}, {0, "DARK CELLO", "Cello Low", 1.0f},
     {0, "DEEP SUB PAD", "Sub Pad", 0.65f}, {0, "FAT BASS PAD", "Fat Pad", 0.85f},
+#ifdef EN_DESKTOP
+    {ENGI_MODEL, "MD CELLOS PIZZ", "Pizz", 1.243f}, {ENGI_MODEL, "MD CELLOS SPIC", "Spiccato", 0.774f}, {ENGI_MODEL, "MD CELLO STAC", "Cello Stc", 1.024f},
+    {ENGI_MODEL, "MD CELLO PIZZ", "Cello Plk", 1.189f}, {ENGI_MODEL, "MD GUITAR", "Nylon Gtr", 0.893f}, {ENGI_MODEL, "MD BASS6", "Bass VI", 0.590f},
+    {ENGI_MODEL, "MD BASS6 FLAT", "VI Flat", 0.756f}, {ENGI_MODEL, "MD BASS6 MUTE", "VI Mute", 0.948f}, {ENGI_MODEL, "MD BASS6 FINGER", "VI Finger", 0.551f},
+    {ENGI_MODEL, "MD TRUMPET STAC", "Tpt Stac", 1.013f}, {ENGI_MODEL, "MD TIMPANI", "Timpani", 1.315f}, {ENGI_MODEL, "MD BASS DRUM", "Bass Drum", 0.920f},
+    {ENGI_MODEL, "MD FRAME DRUM", "Frame Drm", 0.909f}, {ENGI_MODEL, "MD TOM", "Tom", 1.240f}, {ENGI_MODEL, "MD SLIT DRUM", "Log Drum", 0.951f},
+    {ENGI_MODEL, "MD ANVIL", "Anvil", 1.421f}, {ENGI_MODEL, "MD GONG", "Gong", 0.520f}, {ENGI_MODEL, "MD SLAPSTICK", "Slapstick", 1.811f},
+#endif
 };
 static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {9, "MAMMOTH", "Mammoth", 2.097f}, {9, "MAMMOTH CALL", "Mammoth 2", 1.822f}, {6, "BRONTO HORN", "Bronto", 2.084f},
@@ -98,6 +111,14 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {6, "SYNC LEAD", "Sync Lead", 1.059f},
     {0, "CONCERT CELLO", "Cello", 1.0f}, {0, "DARK CELLO", "Cello Low", 1.0f},
     {0, "DEEP SUB PAD", "Sub Pad", 0.65f}, {0, "FAT BASS PAD", "Fat Pad", 0.85f},
+#ifdef EN_DESKTOP   /* (mono: legato, as the Lead's others) */
+    {ENGI_MODEL, "MD TRUMPET L", "Trumpet", 1.090f}, {ENGI_MODEL, "MD TRUMPET VIB L", "Tpt Vib", 0.951f}, {ENGI_MODEL, "MD TRUMPET STRAIGHT L", "Tpt Mute", 1.290f},
+    {ENGI_MODEL, "MD TRUMPET HARMON L", "Harmon", 1.112f}, {ENGI_MODEL, "MD TRUMPET STAC L", "Tpt Stac", 1.966f}, {ENGI_MODEL, "MD HARMONICA L", "Harmonica", 1.263f},
+    {ENGI_MODEL, "MD SPECIAL20 L", "Special20", 1.371f}, {ENGI_MODEL, "MD SPECIAL20 VIB L", "Spec Vib", 1.424f}, {ENGI_MODEL, "MD SUPER64 L", "Super 64", 1.300f},
+    {ENGI_MODEL, "MD SUPER64 VIB L", "Super Vib", 1.392f}, {ENGI_MODEL, "MD CELLOS L", "Cellos", 1.352f}, {ENGI_MODEL, "MD CELLOS TREM L", "Tremolo", 0.919f},
+    {ENGI_MODEL, "MD CELLO L", "SoloCello", 1.629f}, {ENGI_MODEL, "MD CELLO STAC L", "Cello Stc", 1.742f}, {ENGI_MODEL, "MD CELLO PIZZ L", "Cello Plk", 2.972f},
+    {ENGI_MODEL, "MD GUITAR L", "Nylon Gtr", 1.440f}, {ENGI_MODEL, "MD BASS6 L", "Bass VI", 1.044f}, {ENGI_MODEL, "MD BASS6 FLAT L", "VI Flat", 1.413f},
+#endif
 };
 static const pt_snd_t BASS_SND[PT_NSEQ2 - PT_NSEQ] = {   /* (Sequence 2's: these, then the Sequence's) */
     {9, "TAR PIT BASS", "Tar Bass", 0.977f}, {9, "TAR GROWL", "Tar Growl", 1.142f}, {0, "SUB BASS", "Sub Bass", 0.590f},
@@ -112,6 +133,9 @@ static const pt_snd_t CALL_SND[PT_NCALL] = {
     {12, "HADRO HORN", "Hadro", 0.366f}, {12, "SAURO SNORT", "Snort", 1.884f},
 };
 const uint8_t PT_N[PT_NPART] = {PT_NDRONE, PT_NSEQ, PT_NLEAD, PT_NSEQ2, PT_NCALL};
+#ifdef EN_DESKTOP
+_Static_assert(PT_NMD_DRONE == MD_N_DRONE && PT_NMD_SEQ == MD_N_SEQ && PT_NMD_LEAD == MD_N_LEAD, "pt.h's counts: manifest.py's lists");
+#endif
 static const pt_snd_t *snd_of(int layer, int k)
 {
     if ((unsigned)layer >= PT_NPART || k < 0 || k >= PT_N[layer])
@@ -263,11 +287,20 @@ void pt_clean_organ(int on)
     t->p[P_E1]=on?-8:6;t->p[P_E3]=on?-1:2;t->p[P_E5]=on?0:8;t->p[P_E6]=on?0:10;t->p[P_E7]=on?0:1;
 }
 int pt_is(int layer) { return (unsigned)layer < PT_NPART ? lay[layer].snd : 0; }
+#ifdef EN_DESKTOP
+int pt_is_model(int layer) { return (unsigned)layer < PT_NPART && lay[layer].snd && trk[layer].eng_req == ENGI_MODEL; }
+#endif
 
 /* Drone chords sit high in the composer: give the new lower instruments
  * their intended register. Keyboard and sequence notes keep their written pitch. */
 static int instrument_note(int layer, int note)
 {
+#ifdef EN_DESKTOP
+    if (layer == PT_DRONE && trk[layer].engine == ENGI_MODEL) {   /* (a modelled instrument: its own place, MD_DRONE_DOWN) */
+        const int down = MD_DRONE_DOWN[(unsigned)trk[layer].p[P_E0] % MD_NMODEL];
+        return note >= down ? note - down : 0;
+    }
+#endif
     if (layer == PT_DRONE && lay[layer].snd >= 27u) {
         int down = lay[layer].snd >= 29u ? 24 : 12;
         return note >= down ? note - down : 0;
