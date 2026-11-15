@@ -1,4 +1,4 @@
-# Phrase reuse report (a9e67d0+)
+# Phrase reuse report (6fa203a)
 
 120 runs of 60 minutes: 20 scenes, seeds and Conductor off and on pooled per scene (6 runs each). Made by `desktop/phrases/run.sh`; what each column means is in `desktop/phrases/reuse.py`. Every Lead, Sequence and Sequence 2 a scene leaves at level 0 is brought up to 30, as they are when played. This measures repetition; it is not a judgement of how anything sounds.
 
