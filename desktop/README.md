@@ -34,14 +34,14 @@ This is a control-restoration pass, not a claim of complete desktop feature pari
 
 ## Conductor development
 
-Enable Conductor in Composer to hear eight four-bar stages: Statement, Build, Lead, Drive, Contrast, Return, Climax and Release. The original motif and sequence generators still write the notes. This revision adds positive activity and development instead of mostly removing entries.
+Enable the Conductor on the Conductor page to hear eight four-bar stages: Statement, Build, Lead, Drive, Contrast, Return, Climax and Release. The original motif and sequence generators still write the notes. This revision adds positive activity and development instead of mostly removing entries.
 
 - **Development** controls staged lifts to sequence density, Lead phrase opportunities and existing drum ghost-note density. It also asks the existing sequence developer for changes at section boundaries, restores the opening sequences at Return, and can vary an automatic Lead motif at new-pair boundaries during Drive and Climax. Additional Lead variation keeps its note durations; player-captured themes are excluded from this additional mutation. At zero, these new lifts and development actions are disabled.
 - **Focus** reduces supporting entries by up to 35%, rather than silencing them at maximum. Resting or muted foreground parts still yield to the ensemble; a manually held Lead takes the foreground outside Release.
 - **Closing space** reduces new entries by up to 45% in Release. Existing notes and complete Lead continuations can ring through.
 - **Seed** controls foreground exchanges and the new sequence-development choices. It does not reseed the entire original generator.
 
-Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Original generator disables the conductor and turns the Lead bank off.
+Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Return to classic (formerly Original generator) disables the conductor and turns the Lead bank off.
 
 The new director remains a testing feature. Three 96-second scene comparisons produced more musical entries than 0.3 and 21-23 pattern/motif changes each; automated counts do not establish musical quality. The restored toolset can also be used with the original generator.
 
@@ -49,7 +49,7 @@ The new director remains a testing feature. Three 96-second scene comparisons pr
 
 Select a track on the left, choose its instrument or beat, and edit the large sliders. ADSR set to **Voice** uses the voice's original envelope. Skin drums retain their percussion decay model. Hold the lower numbered pads to play Lead manually; click the creature buttons to trigger calls. Manual Lead retains the original engine's priority and motif capture behavior.
 
-Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, Lead bank, effects, audio output selection and Master.
+Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & space contains tempo, scale, Motion, Lead In, Bridge, Arc, Memory, echo, reverb, cloud and audio output selection; Master is beside Play and the Lead bank is on Conductor.
 
 **Lead bank** (0-100, Off by default) is the share of the Lead's fresh ideas taken from the phrase bank (`desktop/phrases/bank`, 191 written Lead families) instead of the generator. At Off the Lead plays exactly as before. A bank idea is chosen for the arc's moment, the tempo, the scale and the mode, and its form (restrained, the idea or intense) by intensity; from there the Lead remembers, varies, answers and brings it back as it does its own ideas. While the Lead's ideas are growing from a theme played on the keys, those come first. A bank idea's answer is its family's written answer, in the same octave. Its written articulation is played as the voice can sound it: slurred notes glide legato, other notes take their own attack, short notes sound for half their length, accents at full level (other bank notes a little under), scoops rise into the note from two semitones below, a breath leaves a sixteenth's gap, and a blown or bowed model's note ends at that instrument's longest held note. A plucked or struck voice never slurs. It applies to every scene and is saved with the project. Rest stops transport and permits tails; Silence stops notes and effects.
 
@@ -116,5 +116,5 @@ Run NightClaw.exe --midi-test OUTPUT_DIRECTORY for deterministic MIDI routing, s
 
 
 ## Redesigned PC interface
-The `codex/nightclaw-pc-interface` branch rebuilds the six pages with rounded controls, Clayborn headings and plain-language hover help. Master is beside Play; the Lead bank is on Conductor. Scene & effects is now Scene & space. Performance actions, toggles and holds are grouped separately. Pattern lanes use a lane picker and a full sixteen-step row. Controller maps remain on MIDI. Details and validation are in [UI-REDESIGN.md](UI-REDESIGN.md).
+The `codex/nightclaw-pc-interface` branch rebuilds the six pages with rounded controls, the FM-1's Clayborn typeface for all text and plain-language hover help. Master is beside Play; the Lead bank is on Conductor. Scene & effects is now Scene & space. Performance actions, toggles and holds are grouped separately. Pattern lanes use a lane picker and a full sixteen-step row. Controller maps remain on MIDI. Details and validation are in [UI-REDESIGN.md](UI-REDESIGN.md).
 

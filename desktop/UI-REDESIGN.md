@@ -29,7 +29,7 @@ All six tab indexes are retained for existing tests. The tree still contains eve
 ## Interaction and safety
 
 - Faders support pointer dragging, capture release, focused wheel changes, arrow keys, Home and End; accessible slider values are exposed.
-- Lead pads and held effects show a small hold marker; click actions and toggles have distinct appearances. The selected instrument has a filled card and a crimson edge, rather than text color alone.
+- Click actions and toggles have distinct appearances; held controls sit under captions that say "hold" (the small hold-marker dot was removed in review: it read as a rendering glitch). The selected instrument has a filled card and a crimson edge, rather than text color alone.
 - Mouse-up, lost capture, lost focus and app deactivation release held input. Solos and Lead pads also support keyboard holds.
 - Background MIDI, held-note ownership and refresh/dirty guards are retained. Performance macros remain temporary. Reset scene still asks first.
 - Plain-language tooltips cover transport, pads, sound shaping, conductor, scene, performance, MIDI and dynamic tools. Unavailable drum envelope controls are disabled with muted labels.
@@ -52,3 +52,16 @@ No merge, deployment, installation, controller purchase, sound approval or new l
 ## Typography follow-up — 15 November 2026
 
 Dylan approved this interface direction and asked for unified FM-1 typography with readable words. Clayborn now covers the entire application (Segoe UI is only a font-load fallback; native OS dialog/window chrome stays system-managed). The minimum is 12 pt, including secondary text and map rows. Labels and value columns are wider, pads use two rows of four, and the sixteen held effects plus eight moves use three small banks, FX 1 / FX 2 / Moves, to keep every name readable without reducing the type size. Existing sounds, mappings, actions and main page indexes remain unchanged. The automated UI checks verify the embedded face, minimum font size and access to all three performance banks.
+
+## Review fixes — 16 November 2026
+
+After Claude's review of PR 44 (Dylan: "Go on and fix em"):
+
+- Page tabs are drawn by a strip (`PageStrip`) that sizes each tab to its Clayborn caption; the page control keeps a one-pixel header. Windows measures tab captions without the embedded font, so its own tabs could not be sized to them, and six equal tabs wide enough for "NightClaw tools" do not fit at 1024×768. Click or Left/Right selects a page; the page indexes are unchanged.
+- Seed: a rounded field with − and + buttons in place of the light Windows spinner (arrow keys still step; typing still works).
+- MIDI: the connection status sits under the map, on up to two lines, instead of being cut off; the input box reads "No MIDI inputs found" when the list is empty; the MPK and MIDImix messages are short, with the full layouts in the buttons' tooltips. Map rows are 28 px (header 30) so at least three stay visible.
+- Labels no longer swallow "&" (Scene & motion, Space & output, Effects & moves).
+- The status line says "Classic generator", matching Return to classic; the caption beside that button says what it does; the Pedal tooltip is corrected (the Drone chord's root an octave below).
+- No hold-marker dots.
+- New check in `--ui-test`: every visible caption, tab, selector, MIDI message and the longest status line is measured as drawn and must fit (no cut-off words or ellipses).
+- Workflow: LF line endings again; no branch-specific skips or source guard (every engine check runs on every build); the screenshots go in the log only on a manual run with `screenshots_in_log`; the step comparing the engine DLL with a hash taken in the same job was removed. The package keeps `ENGINE-SHA256.txt` as a record.

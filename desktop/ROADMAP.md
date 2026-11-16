@@ -114,3 +114,10 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - Dylan chose the original rounded PC redesign over the three illustrated concepts.
 - Unified application text to FM-1 Clayborn, minimum 12 pt, including tooltips, MIDI table rows and status text. Wider labels, two-row pad groups and three held-effect/move banks make space for the larger type.
 - Font, six-page fit, every tools group, performance banks and simulated 150/200% DPI checks are tracked with the existing UI/MIDI and engine checks in PR 44. Native engine unchanged.
+
+### Interface review fixes — 16 November 2026 (PR 44)
+- [x] Claude reviewed PR 44 and Dylan asked for the fixes: page tabs sized to their captions (a strip above the pages), a dark Seed field with − and +, MIDI status under the map instead of cut off, "No MIDI inputs found" in the empty input box, "&" no longer dropped from headings, Classic generator in the status line, a clearer caption by Return to classic, the Pedal tooltip corrected, no hold-marker dots.
+- [x] New layout check: every caption, tab, selector, MIDI message and status line must fit as drawn.
+- [x] Workflow cleaned: LF line endings, no branch-specific skips (all engine checks run), no screenshot in every log, no self-comparing DLL hash step.
+- [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
+- [ ] Dylan: try the build. Merge only when Dylan asks.
