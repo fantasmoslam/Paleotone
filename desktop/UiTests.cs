@@ -27,6 +27,12 @@ partial class NightClaw {
   ClientSize=new Size(1008,729);foreach(TabPage page in tabs.TabPages){tabs.SelectedTab=page;Application.DoEvents();CheckTypography(page);}tabs.SelectedIndex=4;Application.DoEvents();CheckEffectBanks(performTab);UiCheck(help.OwnerDraw,"Tooltips must use the unified font");UiCheck(Ui.Font(12).FontFamily.Name.IndexOf("Clayborn",StringComparison.OrdinalIgnoreCase)>=0,"Embedded Clayborn failed to load");log.AppendLine("PASS: unified Clayborn typography, minimum 12 pt, all three performance banks reachable.");
   foreach(TabPage page in tabs.TabPages){tabs.SelectedTab=page;Application.DoEvents();CheckText(this);
    if(page==performTab)foreach(Control c in Descendants(performTab)){var bank=c as TabControl;if(bank==null)continue;for(int b=0;b<bank.TabCount;b++){bank.SelectedIndex=b;Application.DoEvents();CheckText(bank.TabPages[b]);}bank.SelectedIndex=0;}}
+  tabs.SelectedIndex=1;Application.DoEvents();   // the painted plan: every card inside the panel, every line inside its card, for any part in front
+  UiCheck(PlanCard(7).Bottom<=planView.ClientSize.Height&&PlanCard(7).Right<=planView.ClientSize.Width,"Plan cards outside the plan: "+PlanCard(7)+" in "+planView.ClientSize);
+  using(var heading=(Font)Ui.Font(12,true).Clone())using(var small=(Font)Ui.Font(9).Clone())for(int i=0;i<8;i++){Rectangle r=PlanCard(i);int hh=TextHeight(heading),sh=TextHeight(small);
+   UiCheck(PlanPad+hh+PlanLineGap+sh+PlanPad<=r.Height,"Plan card too short for its text: "+r);
+   FitsText(PlanStages[i],heading,new Rectangle(0,0,r.Width-24,hh),false,"plan stage");
+   for(int role=0;role<PlanRoles.Length;role++)FitsText(PlanLine(role,i),small,new Rectangle(0,0,r.Width-24,sh),false,"plan line");}
   tabs.SelectedIndex=5;Application.DoEvents();
   CheckMessages(midiStatus,new[]{"No MIDI inputs found. Plug in a controller, then refresh inputs.","MIDI inputs changed. Notes released; choose an input and reconnect.","Input list refreshed. Choose a controller and connect.","Connected: MPK mini Plus. Keyboard plays Lead; use MIDI Learn for knobs.","Channel 16 / CC 127 / value 127 / background input disabled"});
   CheckMessages(midiLearnStatus,new[]{MpkMapText,MidimixMapText,"Turn the knob for Creature calls - Auto chance through part of its range. Pedal and panic are reserved.","Press a pad, key or button for Action - Conductor on / off. Pedal and panic are reserved.","Select a target, press Learn knob, then move a controller knob."});
