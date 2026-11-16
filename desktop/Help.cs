@@ -36,6 +36,68 @@ partial class NightClaw {
   if(n.Contains("lead"))return "Shape the melody in front of the music.";
   return "Explore "+name+". Its named setting and value are saved with the scene; use the part editor for the main sound controls.";
  }
+ static string ParamHelp(int p){
+  if(p>=64&&p<=71)return "Choose the home note for this chord slot.";
+  if(p>=72&&p<=79)return "Choose this chord slot's named chord quality.";
+  if(p>=80&&p<=87)return "Choose the additional chord type for this slot.";
+  switch(p){
+   case 0:return "How loud the Drone chord is.";case 1:case 2:case 3:return "How loud this musical part is. 0 silences it.";
+   case 4:return "How busy the first Sequence is. Lower values leave more gaps.";
+   case 5:return "How readily the sequences develop new variations instead of repeating unchanged.";
+   case 6:return "How many bars a chord lasts before the progression may move on. Off stops the automatic chord drift.";
+   case 7:case 27:return "How much of this delayed sequence repeat is heard.";
+   case 9:return "The echo's repeat spacing. The named value follows the music's timing.";
+   case 11:return "How much echo feeds into another repeat. Higher values ring for longer.";
+   case 12:case 112:return HelpText("Filter");case 13:case 56:return "How quickly this sequence's notes fade after their attack.";
+   case 14:return "The stored Sequence sweep setting: how much its tone is swept.";
+   case 16:return "Fine-tune the instrument's pitch, in cents. 100 cents is one semitone.";
+   case 17:return "External MIDI output routing is not available in this PC interface yet.";
+   case 21:case 23:case 44:return "Move this part down or up in octaves.";
+   case 22:case 33:case 34:case 35:return "Choose this part's instrument sound.";
+   case 24:return "Choose the rhythmic grid the Sequence follows.";
+   case 25:return "Transpose the music's pitch by the amount shown.";
+   case 26:case 30:return "Choose the spacing of this sequence repeat tap.";
+   case 28:case 116:return "How long the sequence pattern runs before it repeats.";
+   case 29:return "How much background atmosphere is heard.";
+   case 31:return "The size setting of the surrounding space and haze.";
+   case 36:case 61:return HelpText("Attack");case 37:case 106:case 115:return HelpText("Filter");
+   case 38:return "How strongly the Drone's filter rings around its cutoff.";
+   case 39:return HelpText("Release");case 40:return "The Drone's pedal setting: how strongly its held foundation is emphasized.";
+   case 41:case 43:case 49:case 114:case 122:case 135:case 140:return "How much this part sends into reverb or plate, so it rings farther away.";
+   case 42:case 46:case 50:case 51:case 123:return "How much this part sends into the echo.";
+   case 45:return "How much the Lead's held pitch gently wavers.";
+   case 47:return "How smoothly the Lead slides between pitches.";
+   case 48:case 53:case 57:case 62:case 102:return "How long this part's filter takes to glide toward a new tone.";
+   case 52:case 60:case 98:case 124:return "How far this part's filter can wander from its main tone setting.";
+   case 54:case 58:case 63:case 103:case 127:return "How often this part chooses a new filter destination, in bars.";
+   case 55:case 59:case 96:case 97:case 128:return "How many opening bars this part takes to brighten from its closed-down intro.";
+   case 88:return "Choose how the chord progression walks, or loops through its written slots.";
+   case 89:case 90:return "Write the sequence's sixteen note-on steps.";
+   case 91:case 92:return "Choose which of the sixteen steps use the octave variation.";
+   case 93:return "Choose the sequence steps marked for skipping.";
+   case 94:case 95:return "Choose which sequence steps receive an accent.";
+   case 99:case 100:return "The chance that this sequence plays its next eligible step.";
+   case 104:return "How strongly the sequence's accented notes stand out.";
+   case 105:return "Choose the Sequence's generated or written-pattern behavior.";
+   case 107:return "How thickly the atmosphere's noise grains arrive.";
+   case 108:return "How airy and roomy the atmospheric texture feels.";
+   case 109:return "How much the atmosphere drifts and changes over time.";
+   case 110:return "Choose the atmosphere's noise character.";
+   case 111:return "How strongly the phaser swirls through the sound.";
+   case 113:return "How often the Lead starts a fresh melodic phrase.";
+   case 117:return "How much the echo smears its repeats rather than making clean copies.";
+   case 118:return "How dark or bright the sound entering the echo is.";
+   case 119:return "How widely the echo spreads between the speakers. Low moves toward mono.";
+   case 120:return "Tune the ringing colour within the atmosphere.";
+   case 121:return "How widely the atmosphere spreads between the speakers.";
+   case 125:return "How much the atmosphere's tone slowly wobbles.";
+   case 131:case 136:return "How loud the drums or creature calls are. 0 silences this part.";
+   case 132:return HelpText("Ghosts");case 133:case 139:return "Shape the drums' or creature's tone, from darker to brighter.";
+   case 134:return "How long the drum skins ring after a hit.";
+   case 137:return HelpText("Auto chance");case 138:return "Choose the creature voice used for automatic calls.";
+   default:return HelpText(Engine.ParamName(p));
+  }
+ }
  void InstallHelp(){foreach(TabPage page in tabs.TabPages)DescribeChildren(page);}
  void DescribeChildren(Control parent){foreach(Control c in parent.Controls){if(string.IsNullOrEmpty(help.GetToolTip(c))&&(c is Button||c is CheckBox||c is Fader||c is ComboBox))Tip(c,HelpText(string.IsNullOrEmpty(c.AccessibleName)?c.Text:c.AccessibleName));DescribeChildren(c);}}
 }
