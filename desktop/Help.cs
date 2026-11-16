@@ -62,7 +62,7 @@ partial class NightClaw {
    case 31:return "The size setting of the surrounding space and haze.";
    case 36:case 61:return HelpText("Attack");case 37:case 106:case 115:return HelpText("Filter");
    case 38:return "How strongly the Drone's filter rings around its cutoff.";
-   case 39:return HelpText("Release");case 40:return "The Drone's pedal setting: how strongly its held foundation is emphasized.";
+   case 39:return HelpText("Release");case 40:return "Adds the Drone chord's root an octave below, as a low pedal note.";
    case 41:case 43:case 49:case 114:case 122:case 135:case 140:return "How much this part sends into reverb or plate, so it rings farther away.";
    case 42:case 46:case 50:case 51:case 123:return "How much this part sends into the echo.";
    case 45:return "How much the Lead's held pitch gently wavers.";

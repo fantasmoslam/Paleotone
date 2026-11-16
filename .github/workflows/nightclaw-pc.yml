@@ -1,8 +1,13 @@
 name: NightClaw PC
 on:
   push:
-    branches: [nightclaw-pc, codex/nightclaw-pc-interface]
+    branches: [nightclaw-pc]
   workflow_dispatch:
+    inputs:
+      screenshots_in_log:
+        description: Also print the page screenshots into the job log (base64), for reviewers who cannot download artifacts
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -12,17 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Windows cross compiler
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
-      - name: UI branch keeps the engine source unchanged
-        if: github.ref_name == 'codex/nightclaw-pc-interface'
-        run: |
-          git fetch --no-tags origin 93f73ae7e87128e2c6051378b21e63d8cc415a69
-          git diff --exit-code 93f73ae7e87128e2c6051378b21e63d8cc415a69 HEAD -- firmware desktop/pc_engine.c desktop/pc_audio.c desktop/conductor.h desktop/planner.h desktop/tool_groups.h
       - name: Build native engine
         run: sh desktop/build-engine.sh
       - name: Host checks (expression at rest matches the approved Lead; firmware golden renders)
-        # UI commits cannot alter native inputs: the source guard above pins them.
-        # Full native checks passed in run 43779572017; retain them on other branches.
-        if: github.ref_name != 'codex/nightclaw-pc-interface'
         run: |
           mkdir -p build/host
           gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o build/host/ptd.o
@@ -32,18 +29,12 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
           build/host/golden tests/host/golden.txt
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
-        # UI commits cannot alter native inputs: the source guard above pins them.
-        # Full native checks passed in run 43779572017; retain them on other branches.
-        if: github.ref_name != 'codex/nightclaw-pc-interface'
         run: |
           gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_models
           gcc -DEN_LEGACY_TEST_BANK -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/twr_voice_desktop tests/host/twr_voice_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/twr_voice_desktop 3
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
-        # UI commits cannot alter native inputs: the source guard above pins them.
-        # Full native checks passed in run 43779572017; retain them on other branches.
-        if: github.ref_name != 'codex/nightclaw-pc-interface'
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
           python3 desktop/phrases/tests/test_pent.py   # (the engine's five-note reading is the checker's, note for note)
@@ -98,22 +89,22 @@ jobs:
           New-Item -ItemType Directory -Force build/nightclaw-pc/interface-preview | Out-Null
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--smoke", "build/nightclaw-pc/interface-preview/instrument.png", "1008", "729") -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode) { throw "UI screenshots failed" }
-      - name: Preview image for review
+      - name: Screenshots in the log
+        if: ${{ inputs.screenshots_in_log }}
         shell: pwsh
         run: |
-          $bytes = [IO.File]::ReadAllBytes("build/nightclaw-pc/interface-preview/instrument.png")
-          Write-Output ("NIGHTCLAW_PREVIEW_PNG=" + [Convert]::ToBase64String($bytes))
+          foreach ($f in Get-ChildItem build/nightclaw-pc/interface-preview/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            'SHOT-BEGIN ' + $f.Name
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { 'SHOT-DATA ' + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }
+            'SHOT-END ' + $f.Name
+          }
       - name: Long render (two hours of audio through the app's engine calls)
         shell: pwsh
         run: |
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--soak", "$env:RUNNER_TEMP\nightclaw-soak", "120") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\nightclaw-soak\soak.log"
           if ($p.ExitCode) { throw "Long render failed" }
-      - name: Engine DLL remains unchanged through UI tests
-        shell: pwsh
-        run: |
-          $expected = (Get-Content build/nightclaw-pc/ENGINE-SHA256.txt).Trim()
-          if ((Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash -ne $expected) { throw "Engine DLL changed" }
       - name: Package development build
         shell: pwsh
         run: |
@@ -126,4 +117,3 @@ jobs:
         with:
           name: NightClaw-PC-Windows-x64
           path: build/nightclaw-pc/
-

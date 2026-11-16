@@ -43,14 +43,14 @@ partial class NightClaw {
   c.CheckedChanged+=(s,e)=>{if(toolsRefreshing)return;int current=Engine.pc_tool_state(kind);Engine.pc_tool_set(kind,c.Checked?current|flag:current&~flag);};transientChecks.Add(c);Tip(c,HelpText(text));return c;
  }
  void ToolHold(Control panel,string text,int kind,int flag){
-  var b=Btn(text);((SoftButton)b).Held=true;bool held=false;
+  var b=Btn(text);bool held=false;
   b.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left){held=true;b.Capture=true;Engine.pc_tool_set(kind,Engine.pc_tool_state(kind)|flag);b.BackColor=Red;}};
   Action release=()=>{if(!held)return;held=false;Engine.pc_tool_set(kind,Engine.pc_tool_state(kind)&~flag);b.BackColor=PanelColor;};
   heldToolReleases.Add(release);
   b.MouseUp+=(s,e)=>{release();b.Capture=false;};b.MouseCaptureChanged+=(s,e)=>{if(!b.Capture)release();};b.KeyDown+=(s,e)=>{if((e.KeyCode==Keys.Space||e.KeyCode==Keys.Enter)&&!held){held=true;Engine.pc_tool_set(kind,Engine.pc_tool_state(kind)|flag);b.BackColor=Red;e.Handled=true;}};b.KeyUp+=(s,e)=>release();b.Leave+=(s,e)=>release();b.Dock=DockStyle.Fill;Tip(b,HelpText(text));panel.Controls.Add(b);
  }
  void ToolSolo(Control panel,string text,int audibleMask){
-  var b=Btn(text);((SoftButton)b).Held=true;bool held=false;int prior=0;
+  var b=Btn(text);bool held=false;int prior=0;
   Action release=()=>{if(held){held=false;Engine.pc_tool_set(2,prior);b.BackColor=PanelColor;}};
   heldToolReleases.Add(release);
   b.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left){prior=Engine.pc_tool_state(2);held=true;b.Capture=true;Engine.pc_tool_set(2,127&~audibleMask);b.BackColor=Red;}};

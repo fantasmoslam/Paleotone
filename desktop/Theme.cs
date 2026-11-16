@@ -22,10 +22,13 @@ partial class NightClaw {
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Ui.DarkChrome(this);}
 }
 sealed class SoftButton:Button {
- public bool Selected,Held;public Color PartColor=Ui.Ink;bool hover;
+ public bool Selected;public Color PartColor=Ui.Ink;bool hover;
+ // where the caption is drawn, and how (the layout test measures the caption the same way)
+ public Rectangle TextBox{get{return new Rectangle(Width<145?3:12,3,Width-(Width<145?6:24),Height-6);}}
+ public TextFormatFlags TextFlags{get{return TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|(Text.IndexOf(' ')>=0&&Width<145?TextFormatFlags.WordBreak:0);}}
  public SoftButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;BackColor=Ui.Card;ForeColor=Ui.Ink;Font=Ui.Font(10);AutoSize=false;Cursor=Cursors.Hand;Margin=new Padding(3);MinimumSize=new Size(0,28);Height=36;UseVisualStyleBackColor=false;}
  protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}protected override void OnMouseLeave(EventArgs e){hover=false;Invalidate();base.OnMouseLeave(e);}protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
- protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);bool active=Selected||BackColor==Ui.Active;var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,!Enabled?Ui.Bg:active?Color.FromArgb(92,8,25):hover?Color.FromArgb(47,33,43):Ui.Card,10);Ui.Outline(g,r,Focused||active?Ui.Active:hover?Ui.Muted:Ui.Line,10);if(Selected)Ui.Fill(g,new RectangleF(7,Height/2f-8,3,16),Ui.Active,2);Ui.Text(g,Text,Font,!Enabled?Ui.Line:active?Ui.Ink:ForeColor,new Rectangle(Width<145?3:12,3,Width-(Width<145?6:24),Height-6),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|(Text.IndexOf(' ')>=0&&Width<145?TextFormatFlags.WordBreak:0));if(Held){using(var b=new SolidBrush(active?Ui.Active:Ui.Muted))g.FillEllipse(b,Width-9,Height-9,3,3);}}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);bool active=Selected||BackColor==Ui.Active;var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,!Enabled?Ui.Bg:active?Color.FromArgb(92,8,25):hover?Color.FromArgb(47,33,43):Ui.Card,10);Ui.Outline(g,r,Focused||active?Ui.Active:hover?Ui.Muted:Ui.Line,10);if(Selected)Ui.Fill(g,new RectangleF(7,Height/2f-8,3,16),Ui.Active,2);Ui.Text(g,Text,Font,!Enabled?Ui.Line:active?Ui.Ink:ForeColor,TextBox,TextFlags);}
 }
 sealed class StepToggle:CheckBox {
  public StepToggle(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);AutoSize=false;Font=Ui.Font(9);Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.CheckButton;}
@@ -54,12 +57,18 @@ sealed class Fader:Control {
  protected override void OnKeyDown(KeyEventArgs e){if(e.KeyCode==Keys.Left||e.KeyCode==Keys.Down)Value-=SmallChange;else if(e.KeyCode==Keys.Right||e.KeyCode==Keys.Up)Value+=SmallChange;else if(e.KeyCode==Keys.Home)Value=Minimum;else if(e.KeyCode==Keys.End)Value=Maximum;else{base.OnKeyDown(e);return;}e.Handled=true;}
 }
 sealed class SoftCombo:ComboBox {
+ public string Placeholder="";   // shown, dimmed, while the list is empty
  public SoftCombo(){DropDownStyle=ComboBoxStyle.DropDownList;DrawMode=DrawMode.OwnerDrawFixed;FlatStyle=FlatStyle.Flat;ItemHeight=28;BackColor=Ui.Card;ForeColor=Ui.Ink;Font=Ui.Font(10);Margin=new Padding(3);DropDownHeight=320;}
  protected override void OnDrawItem(DrawItemEventArgs e){if(e.Index<0)return;bool active=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(active?Color.FromArgb(65,25,40):Ui.Card))e.Graphics.FillRectangle(b,e.Bounds);Ui.Text(e.Graphics,GetItemText(Items[e.Index]),Font,Enabled?Ui.Ink:Ui.Muted,e.Bounds,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);}
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Ui.DarkScroll(this);}
- void PaintClosed(Graphics g){g.SmoothingMode=SmoothingMode.AntiAlias;g.SetClip(ClientRectangle);using(var back=new SolidBrush(Parent==null?Ui.Bg:Parent.BackColor))g.FillRectangle(back,ClientRectangle);var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,Ui.Card,9);Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,9);Ui.Text(g,SelectedIndex>=0?GetItemText(SelectedItem):Text,Font,Enabled?Ui.Ink:Ui.Muted,new Rectangle(9,1,Math.Max(1,Width-36),Height-2),TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);using(var p=new Pen(Ui.Muted,1.5f))g.DrawLines(p,new[]{new Point(Width-23,Height/2-2),new Point(Width-18,Height/2+3),new Point(Width-13,Height/2-2)});}
+ void PaintClosed(Graphics g){g.SmoothingMode=SmoothingMode.AntiAlias;g.SetClip(ClientRectangle);using(var back=new SolidBrush(Parent==null?Ui.Bg:Parent.BackColor))g.FillRectangle(back,ClientRectangle);var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,Ui.Card,9);Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,9);bool empty=SelectedIndex<0&&Items.Count==0&&Placeholder!="";Ui.Text(g,SelectedIndex>=0?GetItemText(SelectedItem):empty?Placeholder:Text,Font,Enabled&&!empty?Ui.Ink:Ui.Muted,new Rectangle(9,1,Math.Max(1,Width-36),Height-2),TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);using(var p=new Pen(Ui.Muted,1.5f))g.DrawLines(p,new[]{new Point(Width-23,Height/2-2),new Point(Width-18,Height/2+3),new Point(Width-13,Height/2-2)});}
  protected override void WndProc(ref Message m){if((m.Msg==0x317||m.Msg==0x318)&&IsHandleCreated){using(var g=Graphics.FromHdc(m.WParam))PaintClosed(g);m.Result=IntPtr.Zero;return;}base.WndProc(ref m);if(m.Msg==0xF&&IsHandleCreated)using(var g=Graphics.FromHwnd(Handle))PaintClosed(g);}
 
+}
+sealed class SoftField:Panel {   // a rounded frame around a text field (the seed)
+ public SoftField(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);BackColor=Ui.Card;Padding=new Padding(10,6,6,4);}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);var r=new RectangleF(1,1,Width-3,Height-3);bool focus=ContainsFocus;Ui.Fill(g,r,Ui.Card,9);Ui.Outline(g,r,focus?Ui.Active:Ui.Line,9);}
+ protected override void OnControlAdded(ControlEventArgs e){base.OnControlAdded(e);e.Control.GotFocus+=(o,a)=>Invalidate();e.Control.LostFocus+=(o,a)=>Invalidate();}
 }
 sealed class ScrollRail:Control {
  int max=1,value;bool dragging;public event EventHandler ValueChanged;
@@ -74,6 +83,8 @@ sealed class SoftTabs:TabControl {
  public SoftTabs(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);SizeMode=TabSizeMode.Fixed;ItemSize=new Size(145,40);Padding=new Point(12,8);Font=Ui.Font(11);}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
  protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();base.OnSelectedIndexChanged(e);}
+ // Called once, after every page is added (never from a resize: changing ItemSize there recurses).
+ public void FitTabs(){int w=0;foreach(TabPage p in TabPages)w=Math.Max(w,TextRenderer.MeasureText(p.Text,Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width);ItemSize=new Size(w+30,ItemSize.Height);}
 }
 sealed class DesertMark:Control {
  public DesertMark(){DoubleBuffered=true;BackColor=Ui.Bg;}
