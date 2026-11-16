@@ -81,7 +81,7 @@ jobs:
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--ui-test", "$env:RUNNER_TEMP/nightclaw-ui") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP/nightclaw-ui/ui-checks.log"
           if ($p.ExitCode) { throw "UI checks failed" }
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File desktop/test_ui.ps1 -BuildDirectory build/nightclaw-pc
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File desktop/test_ui.ps1 -BuildDirectory build/nightclaw-pc -OfflineAudio
           if ($LASTEXITCODE) { throw "Live UI regression checks failed" }
       - name: Capture all six pages at minimum size
         shell: pwsh
