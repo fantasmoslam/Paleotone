@@ -3,6 +3,11 @@ on:
   push:
     branches: [nightclaw-pc]
   workflow_dispatch:
+    inputs:
+      screenshots_in_log:
+        description: Also print the page screenshots into the job log (base64), for reviewers who cannot download artifacts
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -60,15 +65,40 @@ jobs:
       - name: Build Windows interface
         shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiTests.cs desktop\Tests.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiCatalog.cs desktop\MidiDestinations.cs desktop\MidimixSurface.cs desktop\MidiMapper.cs desktop\MappingTests.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
+          (Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash | Set-Content build/nightclaw-pc/ENGINE-SHA256.txt
       - name: Native Windows tests
         shell: pwsh
         run: |
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--self-test", "$env:RUNNER_TEMP\nightclaw-qa") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\nightclaw-qa\self-test.log"
           if ($p.ExitCode) { throw "Native tests failed" }
+      - name: UI layout, help and control behavior
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--ui-test", "$env:RUNNER_TEMP/nightclaw-ui") -WindowStyle Hidden -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP/nightclaw-ui/ui-checks.log"
+          if ($p.ExitCode) { throw "UI checks failed" }
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File desktop/test_ui.ps1 -BuildDirectory build/nightclaw-pc -OfflineAudio
+          if ($LASTEXITCODE) { throw "Live UI regression checks failed" }
+      - name: Capture all six pages at minimum size
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/nightclaw-pc/interface-preview | Out-Null
+          $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--smoke", "build/nightclaw-pc/interface-preview/instrument.png", "1008", "729") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode) { throw "UI screenshots failed" }
+      - name: Screenshots in the log
+        if: ${{ inputs.screenshots_in_log }}
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem build/nightclaw-pc/interface-preview/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            'SHOT-BEGIN ' + $f.Name
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { 'SHOT-DATA ' + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }
+            'SHOT-END ' + $f.Name
+          }
       - name: Long render (two hours of audio through the app's engine calls)
         shell: pwsh
         run: |
@@ -78,6 +108,7 @@ jobs:
       - name: Package development build
         shell: pwsh
         run: |
+          Copy-Item assets/fonts/Clayborn-LICENSE.txt build/nightclaw-pc/Clayborn-LICENSE.txt
           Copy-Item desktop/README.md build/nightclaw-pc/README.md
           Copy-Item LICENSE build/nightclaw-pc/LICENSE.txt
           Copy-Item tools/research/taiko-bank-05/ATTRIBUTION.md build/nightclaw-pc/TAIKO-ATTRIBUTION.md

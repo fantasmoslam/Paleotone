@@ -100,3 +100,40 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - Keep the 0.4 sound as the reference. Keep the internal synth.
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
 - Don't present simulated MIDI as hardware validation, or test metrics as musical approval.
+
+
+## PC interface redesign — 15 November 2026
+- New presentation on `codex/nightclaw-pc-interface`, based on `93f73ae7e87128e2c6051378b21e63d8cc415a69`. Engine and firmware sources unchanged.
+- Rounded owner-painted buttons, toggles, faders and selectors; embedded Clayborn headings with Segoe UI body text; FM-1 palette.
+- Master beside transport; Lead bank beside Conductor; grouped actions, toggles and held performance pads; lane selection keeps every pattern step reachable.
+- Added six-page fit/help/control checks, simulated 150/200% layout checks and minimum-window screenshots. See `desktop/UI-REDESIGN.md` for scope and evidence. CI validation in progress; no merge or listening approval implied.
+
+
+
+### Approved interface typography follow-up — 15 November 2026
+- Dylan chose the original rounded PC redesign over the three illustrated concepts.
+- Unified application text to FM-1 Clayborn, minimum 12 pt, including tooltips, MIDI table rows and status text. Wider labels, two-row pad groups and three held-effect/move banks make space for the larger type.
+- Font, six-page fit, every tools group, performance banks and simulated 150/200% DPI checks are tracked with the existing UI/MIDI and engine checks in PR 44. Native engine unchanged.
+
+### Interface review fixes — 16 November 2026 (PR 44)
+- [x] Claude reviewed PR 44 and Dylan asked for the fixes: page tabs sized to their captions (a strip above the pages), a dark Seed field with − and +, MIDI status under the map instead of cut off, "No MIDI inputs found" in the empty input box, "&" no longer dropped from headings, Classic generator in the status line, a clearer caption by Return to classic, the Pedal tooltip corrected, no hold-marker dots.
+- [x] New layout check: every caption, tab, selector, MIDI message and status line must fit as drawn.
+- [x] Conductor plan cards sized to their text (the second line sat on the card's edge, overlapping the row below); checked by the layout test.
+- [x] Workflow cleaned: LF line endings, no branch-specific skips (all engine checks run), no screenshot in every log, no self-comparing DLL hash step.
+- [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
+- [ ] Dylan: try the build. Merge only when Dylan asks.
+
+## Visual MIDImix mapping (2026-11-15)
+
+Implemented on `codex/nightclaw-midimix`, based on the reviewed PC interface: compact MIDI sub-tab, expandable controller window, categorized/searchable full control catalog, per-input response modes, both upper-button layers, source learning, version-2 map files and shared mouse/MIDI gesture ownership. See [MIDI-MAPPING.md](MIDI-MAPPING.md). Physical MIDImix verification and simultaneous multi-port MIDI input remain follow-up work.
+
+### MIDImix page review fixes — 16 November 2026 (PR 45)
+
+- [x] Compact MIDImix tab: the controller fills the tab's height on the left (knobs about 15 px at the smallest window, was a thin strip of dots); the selected control's name and assignment sit in a column beside it; the three actions stay along the bottom.
+- [x] Assignment summary on separate lines: function, its group in the function list, then response and input. No gap above it.
+- [x] Assignments list shows each function's name (with the part added when names are shared, e.g. "Drone: Attack"); the group is in the row tooltip. Channel, CC / note and Last value are fixed narrow columns. The Learn selector and learn messages use the same names.
+- [x] Expanded window: the button reads "Close view" and works, instead of a greyed-out "Expand view"; the controller has focus when the window opens.
+- [x] Softer edges: no square box around a selected knob (its ring is already heavier), rounded outline on selected buttons and faders, the switch focus ring is a pill around the switch and its caption (all switches), the Map picker's search box is a rounded field.
+- [x] Workflow: removed the `codex/nightclaw-midimix` push trigger.
+- [x] Tests: knob size on the MIDI page, every control name and every possible assignment summary fit, every function name and the column headings fit the Assignments list, labels are unique, the expanded window's Close view and focus, the controller returns to the tab.
+- [ ] At the smallest window the Assignments list shows three rows (more at the default size). Dylan: try the build. Merge only when Dylan asks.

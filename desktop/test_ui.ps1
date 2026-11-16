@@ -1,4 +1,4 @@
-param([string]$BuildDirectory=(Join-Path $PSScriptRoot '../build/nightclaw-pc'))
+param([string]$BuildDirectory=(Join-Path $PSScriptRoot '../build/nightclaw-pc'),[switch]$OfflineAudio)
 $ErrorActionPreference='Stop'
 $taskRoot=(Resolve-Path $BuildDirectory).Path
 Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class PcDllPath{[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]public static extern bool SetDllDirectory(string path);[DllImport("nightclaw-engine.dll",EntryPoint="pc_render",CallingConvention=CallingConvention.Cdecl)]public static extern void Render(float[] data,int frames);}'
@@ -71,6 +71,11 @@ $taskFormType.GetMethod('ReleaseHeldTools',$taskFlags).Invoke($taskForm,@()) | O
 if([int]$taskEngine.GetMethod('pc_tool_state').Invoke($null,@(3)) -ne 0){throw 'Effect did not release'}
 "PASS: all 141 controls reachable; pattern bit 16 toggles; held effect routes and releases."
 # Inject decoded MIDI without opening a physical controller port.
+if($OfflineAudio){
+ # Synthetic routing only: a hosted runner may have no audio endpoint. Do not
+ # enter StartAudio's user-facing device-error dialog during packet injection.
+ $taskFormType.GetField('audio',$taskFlags).SetValue($taskForm,$true)
+}
 $taskTabs.SelectedIndex=5
 [System.Windows.Forms.Application]::DoEvents()
 $taskMidi=$taskFormType.GetField('midiRouter',$taskFlags).GetValue($taskForm)
@@ -123,6 +128,7 @@ $taskEngine.GetMethod('pc_panic').Invoke($null,@()) | Out-Null
 $taskFormType.GetField('dirty',$taskFlags).SetValue($taskForm,$false)
 $taskForm.Close();$taskForm.Dispose()
 "PASS: buffered live form; $taskPrior conductor invalidations over six seconds of playback; no hidden-panel invalidations."
+
 
 
 
