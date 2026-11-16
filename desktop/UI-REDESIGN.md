@@ -69,6 +69,6 @@ After Claude's review of PR 44 (Dylan: "Go on and fix em"):
 
 ## MIDImix page — 16 November 2026 (PR 45)
 
-- The MIDImix tab puts the controller on the left at the tab's full height and the selected control's details in a 290 px column beside it, so the drawing stays readable at 1024 × 768. The expanded window uses the same layout, and its button becomes "Close view".
+- The MIDImix tab puts the controller on the left at the tab's full height and the selected control's details in a 306 px column beside it, so the drawing stays readable at 1024 × 768. The expanded window uses the same layout, and its button becomes "Close view".
 - The Assignments list shows function names, adding the part only where a name is shared ("Drone: Attack"). The three short columns have fixed widths, so the name gets the rest.
 - Selection and focus marks follow the rounded style: knobs are marked by their ring alone, and a switch's focus ring is a pill around the switch and caption.

@@ -129,7 +129,7 @@ Implemented on `codex/nightclaw-midimix`, based on the reviewed PC interface: co
 
 ### MIDImix page review fixes — 16 November 2026 (PR 45)
 
-- [x] Compact MIDImix tab: the controller fills the tab's height on the left (knobs about 16 px at the smallest window, was a thin strip of dots); the selected control's name and assignment sit in a column beside it; the three actions stay along the bottom.
+- [x] Compact MIDImix tab: the controller fills the tab's height on the left (knobs about 15 px at the smallest window, was a thin strip of dots); the selected control's name and assignment sit in a column beside it; the three actions stay along the bottom.
 - [x] Assignment summary on separate lines: function, its group in the function list, then response and input. No gap above it.
 - [x] Assignments list shows each function's name (with the part added when names are shared, e.g. "Drone: Attack"); the group is in the row tooltip. Channel, CC / note and Last value are fixed narrow columns. The Learn selector and learn messages use the same names.
 - [x] Expanded window: the button reads "Close view" and works, instead of a greyed-out "Expand view"; the controller has focus when the window opens.
