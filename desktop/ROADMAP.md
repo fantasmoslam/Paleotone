@@ -122,3 +122,9 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Workflow cleaned: LF line endings, no branch-specific skips (all engine checks run), no screenshot in every log, no self-comparing DLL hash step.
 - [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
 - [ ] Dylan: try the build. Merge only when Dylan asks.
+
+
+
+## Visual MIDImix mapping (2026-11-15)
+
+Implemented on `codex/nightclaw-midimix`, based on the reviewed PC interface: compact MIDI sub-tab, expandable controller window, categorized/searchable full control catalog, per-input response modes, both upper-button layers, source learning, version-2 map files and shared mouse/MIDI gesture ownership. See [MIDI-MAPPING.md](MIDI-MAPPING.md). Physical MIDImix verification and simultaneous multi-port MIDI input remain follow-up work.
