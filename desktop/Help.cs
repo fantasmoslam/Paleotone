@@ -99,5 +99,6 @@ partial class NightClaw {
   }
  }
  void InstallHelp(){foreach(TabPage page in tabs.TabPages)DescribeChildren(page);}
+ void SetupHelpTypography(){help.OwnerDraw=true;help.Popup+=(o,e)=>{string text=help.GetToolTip(e.AssociatedControl);var measured=TextRenderer.MeasureText(text,Ui.Font(12),new System.Drawing.Size(500,0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);e.ToolTipSize=new System.Drawing.Size(measured.Width+24,measured.Height+24);};help.Draw+=(o,e)=>{using(var back=new System.Drawing.SolidBrush(Ui.Card))e.Graphics.FillRectangle(back,e.Bounds);var r=e.Bounds;r.Inflate(-12,-12);Ui.Text(e.Graphics,e.ToolTipText,Ui.Font(12),Ui.Ink,r,TextFormatFlags.WordBreak);};}
  void DescribeChildren(Control parent){foreach(Control c in parent.Controls){if(string.IsNullOrEmpty(help.GetToolTip(c))&&(c is Button||c is CheckBox||c is Fader||c is ComboBox))Tip(c,HelpText(string.IsNullOrEmpty(c.AccessibleName)?c.Text:c.AccessibleName));DescribeChildren(c);}}
 }

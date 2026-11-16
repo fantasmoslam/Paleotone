@@ -108,3 +108,9 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - Master beside transport; Lead bank beside Conductor; grouped actions, toggles and held performance pads; lane selection keeps every pattern step reachable.
 - Added six-page fit/help/control checks, simulated 150/200% layout checks and minimum-window screenshots. See `desktop/UI-REDESIGN.md` for scope and evidence. CI validation in progress; no merge or listening approval implied.
 
+
+
+### Approved interface typography follow-up — 15 November 2026
+- Dylan chose the original rounded PC redesign over the three illustrated concepts.
+- Unified application text to FM-1 Clayborn, minimum 12 pt, including tooltips, MIDI table rows and status text. Wider labels, two-row pad groups and three held-effect/move banks make space for the larger type.
+- Font, six-page fit, every tools group, performance banks and simulated 150/200% DPI checks are tracked with the existing UI/MIDI and engine checks in PR 44. Native engine unchanged.

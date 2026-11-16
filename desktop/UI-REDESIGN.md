@@ -8,7 +8,7 @@ This is a replacement of the desktop presentation, using the existing WinForms/.
 
 The near-black, warm plum, bone, crimson, violet and sulfur palette comes from the FM-1. Crimson marks active selection or holds. Sequence controls use violet, drums/calls sulfur and other parts bone. The controls no longer cycle through unrelated row colors. A quiet desert-at-night mark accompanies the title; there is no decorative animation.
 
-Clayborn is embedded for headings under its existing OFL, with its license included in the build. Segoe UI handles small labels, values and explanations for readability. Font load failures fall back to Segoe UI. Buttons, cards, navigation, selectors, toggle switches, steps and faders use rounded custom drawing. The app remains a normal resizable Windows window, with standard native file/confirmation dialogs and keyboard behavior.
+Clayborn is embedded for all application text under its existing OFL, with its license included in the build. Labels, values, navigation, buttons, lists, status text and owner-drawn tooltips use the same FM-1 face, at a minimum of 12 pt. Font load failures fall back to Segoe UI. Buttons, cards, navigation, selectors, toggle switches, steps and faders use rounded custom drawing. The app remains a normal resizable Windows window, with standard native file/confirmation dialogs and keyboard behavior.
 
 ## What moved and why
 
@@ -47,3 +47,8 @@ Builds use the stock .NET Framework C# compiler, System.Drawing and System.Windo
 The local pixel-layout probe used an older local DLL with temporary bank/expression stubs because the current generated model header exceeds the connector's file limit and artifact download could not reach this machine. That probe executable and its stubs are NOT part of the branch, build, package or functional validation. Current-engine behavior is checked in CI from the pinned current source. Do not distribute LayoutProbe.exe.
 
 No merge, deployment, installation, controller purchase, sound approval or new live hardware validation is implied by this UI work.
+
+
+## Typography follow-up — 15 November 2026
+
+Dylan approved this interface direction and asked for unified FM-1 typography with readable words. Clayborn now covers the entire application (Segoe UI is only a font-load fallback; native OS dialog/window chrome stays system-managed). The minimum is 12 pt, including secondary text and map rows. Labels and value columns are wider, pads use two rows of four, and the sixteen held effects plus eight moves use three small banks, FX 1 / FX 2 / Moves, to keep every name readable without reducing the type size. Existing sounds, mappings, actions and main page indexes remain unchanged. The automated UI checks verify the embedded face, minimum font size and access to all three performance banks.
