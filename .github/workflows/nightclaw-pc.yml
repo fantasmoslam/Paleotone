@@ -98,6 +98,15 @@ jobs:
           New-Item -ItemType Directory -Force build/nightclaw-pc/interface-preview | Out-Null
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--smoke", "build/nightclaw-pc/interface-preview/instrument.png", "1008", "729") -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode) { throw "UI screenshots failed" }
+      - name: All pages in the log (review)
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem build/nightclaw-pc/interface-preview/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            'SHOT-BEGIN ' + $f.Name
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { 'SHOT-DATA ' + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }
+            'SHOT-END ' + $f.Name
+          }
       - name: Preview image for review
         shell: pwsh
         run: |
