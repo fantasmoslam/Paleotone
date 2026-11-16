@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Windows cross compiler
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
+      - name: UI branch keeps the engine source unchanged
+        if: github.ref_name == 'codex/nightclaw-pc-interface'
+        run: |
+          git fetch --no-tags origin 93f73ae7e87128e2c6051378b21e63d8cc415a69
+          git diff --exit-code 93f73ae7e87128e2c6051378b21e63d8cc415a69 HEAD -- firmware desktop/pc_engine.c desktop/pc_audio.c desktop/conductor.h desktop/planner.h desktop/tool_groups.h
       - name: Build native engine
         run: sh desktop/build-engine.sh
       - name: Host checks (expression at rest matches the approved Lead; firmware golden renders)
@@ -63,6 +68,7 @@ jobs:
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
+          (Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash | Set-Content build/nightclaw-pc/ENGINE-SHA256.txt
       - name: Native Windows tests
         shell: pwsh
         run: |
@@ -94,6 +100,11 @@ jobs:
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--soak", "$env:RUNNER_TEMP\nightclaw-soak", "120") -WindowStyle Hidden -Wait -PassThru
           Get-Content "$env:RUNNER_TEMP\nightclaw-soak\soak.log"
           if ($p.ExitCode) { throw "Long render failed" }
+      - name: Engine DLL remains unchanged through UI tests
+        shell: pwsh
+        run: |
+          $expected = (Get-Content build/nightclaw-pc/ENGINE-SHA256.txt).Trim()
+          if ((Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash -ne $expected) { throw "Engine DLL changed" }
       - name: Package development build
         shell: pwsh
         run: |

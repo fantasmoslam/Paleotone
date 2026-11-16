@@ -14,6 +14,11 @@ static class Ui {
  public static void DarkScroll(Control c){if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return;try{SetWindowTheme(c.Handle,"DarkMode_Explorer",null);}catch{}}
  [DllImport("gdi32.dll")]static extern IntPtr AddFontMemResourceEx(IntPtr p,uint size,IntPtr reserved,ref uint count);
  [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)]static extern int SetWindowTheme(IntPtr h,string app,string id);
+ [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr h,int attribute,ref int value,int size);
+ public static void DarkChrome(Form window){try{int dark=1;DwmSetWindowAttribute(window.Handle,20,ref dark,4);}catch{}}
+}
+partial class NightClaw {
+ protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Ui.DarkChrome(this);}
 }
 sealed class SoftButton:Button {
  public bool Selected,Held;public Color PartColor=Ui.Ink;bool hover;
