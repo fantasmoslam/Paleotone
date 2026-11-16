@@ -118,6 +118,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 ### Interface review fixes — 16 November 2026 (PR 44)
 - [x] Claude reviewed PR 44 and Dylan asked for the fixes: page tabs sized to their captions (a strip above the pages), a dark Seed field with − and +, MIDI status under the map instead of cut off, "No MIDI inputs found" in the empty input box, "&" no longer dropped from headings, Classic generator in the status line, a clearer caption by Return to classic, the Pedal tooltip corrected, no hold-marker dots.
 - [x] New layout check: every caption, tab, selector, MIDI message and status line must fit as drawn.
+- [x] Conductor plan cards sized to their text (the second line sat on the card's edge, overlapping the row below); checked by the layout test.
 - [x] Workflow cleaned: LF line endings, no branch-specific skips (all engine checks run), no screenshot in every log, no self-comparing DLL hash step.
 - [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
 - [ ] Dylan: try the build. Merge only when Dylan asks.
