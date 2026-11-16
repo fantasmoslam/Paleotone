@@ -100,3 +100,11 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - Keep the 0.4 sound as the reference. Keep the internal synth.
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
 - Don't present simulated MIDI as hardware validation, or test metrics as musical approval.
+
+
+## PC interface redesign — 15 November 2026
+- New presentation on `codex/nightclaw-pc-interface`, based on `93f73ae7e87128e2c6051378b21e63d8cc415a69`. Engine and firmware sources unchanged.
+- Rounded owner-painted buttons, toggles, faders and selectors; embedded Clayborn headings with Segoe UI body text; FM-1 palette.
+- Master beside transport; Lead bank beside Conductor; grouped actions, toggles and held performance pads; lane selection keeps every pattern step reachable.
+- Added six-page fit/help/control checks, simulated 150/200% layout checks and minimum-window screenshots. See `desktop/UI-REDESIGN.md` for scope and evidence. CI validation in progress; no merge or listening approval implied.
+

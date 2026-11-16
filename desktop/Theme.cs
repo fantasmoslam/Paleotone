@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;using System.Drawing;using System.Drawing.Drawing2D;using System.Drawing.Text;using System.IO;using System.Reflection;using System.Runtime.InteropServices;using System.Windows.Forms;
+
+// Presentation only. No engine calls or sound state live in these controls.
+static class Ui {
+ public static readonly Color Bg=Color.FromArgb(5,5,8),Card=Color.FromArgb(27,18,24),Line=Color.FromArgb(83,69,86),Muted=Color.FromArgb(166,160,166),Ink=Color.FromArgb(230,220,194),Active=Color.FromArgb(255,40,78),Violet=Color.FromArgb(166,58,255),Sulfur=Color.FromArgb(234,255,0);
+ static readonly PrivateFontCollection fonts=new PrivateFontCollection();static FontFamily face;static bool loaded;static IntPtr fontMemory;
+ public static Font Font(float size,bool heading=false){if(!loaded){loaded=true;try{using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("NightClaw.Clayborn.ttf")){if(s!=null){byte[] b=new byte[s.Length];s.Read(b,0,b.Length);fontMemory=Marshal.AllocCoTaskMem(b.Length);Marshal.Copy(b,0,fontMemory,b.Length);uint count=0;AddFontMemResourceEx(fontMemory,(uint)b.Length,IntPtr.Zero,ref count);fonts.AddMemoryFont(fontMemory,b.Length);face=fonts.Families[0];}else{string f=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Clayborn.ttf");if(File.Exists(f)){fonts.AddFontFile(f);face=fonts.Families[0];}}}}catch{face=null;}}
+  return heading&&face!=null?new Font(face,size,FontStyle.Regular):new Font("Segoe UI",size,heading?FontStyle.Bold:FontStyle.Regular);}
+ public static GraphicsPath Round(RectangleF r,float radius){float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));var p=new GraphicsPath();if(d<=0){p.AddRectangle(r);return p;}p.AddArc(r.X,r.Y,d,d,180,90);p.AddArc(r.Right-d,r.Y,d,d,270,90);p.AddArc(r.Right-d,r.Bottom-d,d,d,0,90);p.AddArc(r.X,r.Bottom-d,d,d,90,90);p.CloseFigure();return p;}
+ public static void Fill(Graphics g,RectangleF r,Color c,float radius){using(var p=Round(r,radius))using(var b=new SolidBrush(c))g.FillPath(b,p);}
+ public static void Outline(Graphics g,RectangleF r,Color c,float radius){using(var p=Round(r,radius))using(var pen=new Pen(c))g.DrawPath(pen,p);}
+ public static void Text(Graphics g,string s,Font f,Color c,Rectangle r,TextFormatFlags flags){TextRenderer.DrawText(g,s,f,r,c,flags|TextFormatFlags.NoPrefix);}
+ public static void DarkScroll(Control c){if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return;try{SetWindowTheme(c.Handle,"DarkMode_Explorer",null);}catch{}}
+ [DllImport("gdi32.dll")]static extern IntPtr AddFontMemResourceEx(IntPtr p,uint size,IntPtr reserved,ref uint count);
+ [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)]static extern int SetWindowTheme(IntPtr h,string app,string id);
+}
+sealed class SoftButton:Button {
+ public bool Selected,Held;public Color PartColor=Ui.Ink;bool hover;
+ public SoftButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;BackColor=Ui.Card;ForeColor=Ui.Ink;Font=Ui.Font(10);AutoSize=false;Cursor=Cursors.Hand;Margin=new Padding(3);MinimumSize=new Size(0,32);Height=36;UseVisualStyleBackColor=false;}
+ protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}protected override void OnMouseLeave(EventArgs e){hover=false;Invalidate();base.OnMouseLeave(e);}protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);bool active=Selected||BackColor==Ui.Active;var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,!Enabled?Ui.Bg:active?Color.FromArgb(92,8,25):hover?Color.FromArgb(47,33,43):Ui.Card,10);Ui.Outline(g,r,Focused||active?Ui.Active:hover?Ui.Muted:Ui.Line,10);if(Selected)Ui.Fill(g,new RectangleF(7,Height/2f-8,3,16),Ui.Active,2);Ui.Text(g,Text,Font,!Enabled?Ui.Line:active?Ui.Ink:ForeColor,new Rectangle(Width<100?5:12,3,Width-(Width<100?10:24),Height-6),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);if(Held){using(var b=new SolidBrush(active?Ui.Active:Ui.Muted))g.FillEllipse(b,Width-9,Height-9,3,3);}}
+}
+sealed class StepToggle:CheckBox {
+ public StepToggle(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);AutoSize=false;Font=Ui.Font(9);Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.CheckButton;}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Card:Parent.BackColor);var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,Checked?Color.FromArgb(92,8,25):Ui.Card,7);Ui.Outline(g,r,Checked||Focused?Ui.Active:Ui.Line,7);Ui.Text(g,Text,Font,Enabled?Ui.Ink:Ui.Line,ClientRectangle,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);}
+ protected override void OnCheckedChanged(EventArgs e){Invalidate();base.OnCheckedChanged(e);}
+}
+sealed class SoftToggle:CheckBox {
+ public SoftToggle(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);ForeColor=Ui.Ink;Font=Ui.Font(10);AutoSize=false;Height=32;Cursor=Cursors.Hand;Margin=new Padding(3);}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);Ui.Fill(g,new RectangleF(1,Height/2f-9,30,18),Checked?Color.FromArgb(92,8,25):Ui.Card,9);Ui.Outline(g,new RectangleF(1,Height/2f-9,30,18),Checked?Ui.Active:Ui.Line,9);using(var b=new SolidBrush(!Enabled?Ui.Line:Checked?Ui.Active:Ui.Muted))g.FillEllipse(b,Checked?17:5,Height/2f-5,10,10);Ui.Text(g,Text,Font,Enabled?Ui.Ink:Ui.Line,new Rectangle(40,0,Math.Max(0,Width-42),Height),TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);if(Focused)Ui.Outline(g,new RectangleF(0,0,Width-1,Height-1),Ui.Active,8);}
+ protected override void OnCheckedChanged(EventArgs e){Invalidate();base.OnCheckedChanged(e);}
+}
+sealed class Fader:Control {
+ int lo,hi=100,value;bool drag;public event EventHandler ValueChanged;public Color Accent=Ui.Ink;public int SmallChange{get;set;}public int LargeChange{get;set;}
+ public int Minimum{get{return lo;}set{lo=value;if(hi<lo)hi=lo;Value=Math.Max(lo,this.value);Invalidate();}}
+ public int Maximum{get{return hi;}set{hi=value;if(lo>hi)lo=hi;Value=Math.Min(hi,this.value);Invalidate();}}
+ public int Value{get{return value;}set{int v=Math.Max(lo,Math.Min(hi,value));if(this.value==v)return;this.value=v;Invalidate();if(ValueChanged!=null)ValueChanged(this,EventArgs.Empty);}}
+ public Fader(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);TabStop=true;Height=32;SmallChange=LargeChange=1;BackColor=Ui.Bg;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.Slider;}
+ protected override AccessibleObject CreateAccessibilityInstance(){return new FaderAccessible(this);}
+ sealed class FaderAccessible:ControlAccessibleObject {readonly Fader f;public FaderAccessible(Fader o):base(o){f=o;}public override string Value{get{return f.Value.ToString();}set{int v;if(int.TryParse(value,out v))f.Value=v;}}}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);float x=12+(Width-24)*(hi==lo?0:(value-lo)/(float)(hi-lo)),mid=12+(Width-24)*(hi==lo?0:(0-lo)/(float)(hi-lo));Ui.Fill(g,new RectangleF(12,Height/2f-3,Math.Max(1,Width-24),6),Ui.Line,3);if(lo<0&&hi>0){Ui.Fill(g,new RectangleF(Math.Min(x,mid),Height/2f-3,Math.Max(1,Math.Abs(x-mid)),6),Enabled?Accent:Ui.Line,3);using(var p=new Pen(Ui.Muted))g.DrawLine(p,mid,Height/2f-6,mid,Height/2f+6);}else Ui.Fill(g,new RectangleF(12,Height/2f-3,Math.Max(1,x-12),6),Enabled?Accent:Ui.Line,3);using(var b=new SolidBrush(Enabled?Ui.Ink:Ui.Line))g.FillEllipse(b,x-7,Height/2f-7,14,14);if(Focused)Ui.Outline(g,new RectangleF(x-10,Height/2f-10,20,20),Ui.Active,10);}
+ void MoveTo(int x){Value=lo+(int)Math.Round(Math.Max(0,Math.Min(1,(x-12)/(double)Math.Max(1,Width-24)))*(hi-lo));}
+ protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left){Focus();drag=true;Capture=true;MoveTo(e.X);}}
+ protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);if(drag)MoveTo(e.X);}protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);drag=false;Capture=false;}protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)drag=false;base.OnMouseCaptureChanged(e);}
+ protected override void OnMouseWheel(MouseEventArgs e){base.OnMouseWheel(e);if(Focused)Value+=Math.Sign(e.Delta)*SmallChange;}
+ protected override bool IsInputKey(Keys k){return k==Keys.Left||k==Keys.Right||k==Keys.Up||k==Keys.Down||k==Keys.Home||k==Keys.End||base.IsInputKey(k);}
+ protected override void OnKeyDown(KeyEventArgs e){if(e.KeyCode==Keys.Left||e.KeyCode==Keys.Down)Value-=SmallChange;else if(e.KeyCode==Keys.Right||e.KeyCode==Keys.Up)Value+=SmallChange;else if(e.KeyCode==Keys.Home)Value=Minimum;else if(e.KeyCode==Keys.End)Value=Maximum;else{base.OnKeyDown(e);return;}e.Handled=true;}
+}
+sealed class SoftCombo:ComboBox {
+ public SoftCombo(){DropDownStyle=ComboBoxStyle.DropDownList;DrawMode=DrawMode.OwnerDrawFixed;FlatStyle=FlatStyle.Flat;ItemHeight=25;BackColor=Ui.Card;ForeColor=Ui.Ink;Font=Ui.Font(10);Margin=new Padding(3);DropDownHeight=320;}
+ protected override void OnDrawItem(DrawItemEventArgs e){if(e.Index<0)return;bool active=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(active?Color.FromArgb(65,25,40):Ui.Card))e.Graphics.FillRectangle(b,e.Bounds);Ui.Text(e.Graphics,GetItemText(Items[e.Index]),Font,Enabled?Ui.Ink:Ui.Muted,e.Bounds,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);}
+ protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Ui.DarkScroll(this);}
+ protected override void WndProc(ref Message m){base.WndProc(ref m);if(m.Msg==0xF&&IsHandleCreated){using(var g=Graphics.FromHwnd(Handle)){g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Parent==null?Ui.Bg:Parent.BackColor);var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,Ui.Card,9);Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,9);Ui.Text(g,SelectedIndex>=0?GetItemText(SelectedItem):Text,Font,Enabled?Ui.Ink:Ui.Muted,new Rectangle(9,1,Math.Max(1,Width-36),Height-2),TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);using(var p=new Pen(Ui.Muted,1.5f))g.DrawLines(p,new[]{new Point(Width-23,Height/2-2),new Point(Width-18,Height/2+3),new Point(Width-13,Height/2-2)});}}}
+}
+sealed class ScrollRail:Control {
+ int max=1,value;bool dragging;public event EventHandler ValueChanged;
+ public int Maximum{get{return max;}set{max=Math.Max(0,value);Value=this.value;Invalidate();}}
+ public int Value{get{return value;}set{int v=Math.Max(0,Math.Min(max,value));if(v==this.value)return;this.value=v;Invalidate();if(ValueChanged!=null)ValueChanged(this,EventArgs.Empty);}}
+ public ScrollRail(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);Width=14;AccessibleRole=AccessibleRole.ScrollBar;TabStop=false;Cursor=Cursors.Hand;}
+ protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Parent==null?Ui.Card:Parent.BackColor);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;Ui.Fill(e.Graphics,new RectangleF(5,6,4,Math.Max(1,Height-12)),Ui.Line,2);float y=6+(Height-44)*(max==0?0:value/(float)max);Ui.Fill(e.Graphics,new RectangleF(3,y,8,32),Ui.Muted,4);}
+ void MoveTo(int y){Value=(int)Math.Round(Math.Max(0,Math.Min(1,(y-22)/(double)Math.Max(1,Height-44)))*max);}
+ protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left){dragging=true;Capture=true;MoveTo(e.Y);}}protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);if(dragging)MoveTo(e.Y);}protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);dragging=false;Capture=false;}protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)dragging=false;base.OnMouseCaptureChanged(e);}
+}
+sealed class SoftTabs:TabControl {
+ public SoftTabs(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);SizeMode=TabSizeMode.Fixed;ItemSize=new Size(145,40);Padding=new Point(12,8);Font=Ui.Font(11);}
+ protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
+ protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();base.OnSelectedIndexChanged(e);}
+}
+sealed class DesertMark:Control {
+ public DesertMark(){DoubleBuffered=true;BackColor=Ui.Bg;}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Ui.Bg);using(var b=new SolidBrush(Color.FromArgb(75,61,67)))g.FillEllipse(b,Width-45,5,24,24);PointF[] p={new PointF(0,Height),new PointF(Width*.2f,Height*.65f),new PointF(Width*.32f,Height*.72f),new PointF(Width*.49f,Height*.32f),new PointF(Width*.64f,Height*.55f),new PointF(Width*.79f,Height*.45f),new PointF(Width,Height*.8f),new PointF(Width,Height)};using(var b=new SolidBrush(Ui.Card))g.FillPolygon(b,p);using(var pen=new Pen(Ui.Line,1))g.DrawLines(pen,new[]{new PointF(Width*.26f,Height*.94f),new PointF(Width*.45f,Height*.7f),new PointF(Width*.67f,Height*.83f),new PointF(Width*.89f,Height*.6f)});}
+}

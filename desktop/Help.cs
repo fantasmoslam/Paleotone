@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;using System.Collections.Generic;using System.Windows.Forms;
+partial class NightClaw {
+ static readonly Dictionary<string,string> hints=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase){
+ {"Master","Overall volume."},{"Level","How loud this part is. 0 silences it."},{"Filter","Darker or brighter. Low is muffled and warm; high is bright and open."},{"Movement","How much this part's tone slowly wobbles and moves by itself."},{"LFO","How much this part's tone slowly wobbles and moves by itself."},{"Ghosts","How many soft in-between hits the drummer adds."},{"Auto chance","How often a creature calls by itself, once Automatic calls is on."},{"Reverb","How much sound goes into the reverb, giving it a sense of distance."},
+ {"Attack","How slowly a note fades in. Low starts immediately; high makes a slow swell. Voice keeps the instrument's own setting."},{"Decay","How quickly a note falls from its first peak to its held level. Voice keeps the instrument's own setting. On drums, this controls how long the skins ring."},{"Sustain","How loud a note stays while held. Voice keeps the instrument's own setting."},{"Release","How long a note rings after it ends. Voice keeps the instrument's own setting."},
+ {"Focus","When one part is in front, how much the others step back."},{"Closing space","How much the music thins out in the final Release stage."},{"Development","How much the music changes between stages: busier patterns, Lead phrases and variations. 0 keeps development steady."},{"Lead bank","How often the Lead takes a written phrase from the bank instead of inventing a fresh idea. Off means never."},
+ {"Tempo","Speed, in beats per minute."},{"Root","The key's home note."},{"Mode","The scale's flavour. Minor is sad, Phrygian dark and Spanish-sounding, Dorian moody and Major bright."},{"Motion","How much the piece moves by itself, and how quickly its sections change."},{"Echo","How much music goes into the echo."},{"Cloud","A soft, grainy haze of sound behind the music."},{"Lead In","How many bars the piece plays before the Lead may enter."},{"Bridge","How far bridge sections open or close each part's filter."},{"Arc","The Sequence's long, slow rise, in bars. 0 turns it off."},{"Memory","High keeps the Lead close to remembered melodies. Low lets it invent more new ones."},
+ {"Filter macro","Down muffles the whole mix; up thins it to the bright top. The middle is off."},{"Dub macro","Less or more echo, with shorter or longer repeats, on everything. The middle is off."},{"Energy macro","Sparser or busier: fewer or more notes and hits. The middle is off."},{"Space macro","A smaller or bigger room: reverb, haze and plate together. The middle is off."},
+ {"Next chord","Move to the next chord on the next bar."},{"Grow new patterns","Discard the current sequences and grow fresh ones."},{"Forget Lead theme","Let the Lead forget its remembered melody and start fresh."},{"Rewalk chords","Pick a new path through the chord progression."},{"Reset scene to factory","Put this scene back to how it shipped. Asks before resetting."},{"Stop creature call","Cut off a creature call that is playing."},{"Release all performance","Release every held effect and move, and reset mutes, solos and macros."},{"Hold / Freeze","Hold the current chord and patterns until switched off."},{"Lock patterns","Keep current rhythms and patterns repeating instead of varying."},{"Automatic calls","Let creatures call by themselves occasionally."},
+ {"Repeat","Hold to throw the Sequence into the echo so it repeats."},{"Time","Hold to double the echo time, or halve it if it is already long."},{"Tape stop","Hold to slow the echo like a tape machine winding down."},{"Shimmer","Hold for reverb that climbs in octaves."},{"Low-pass","Hold to muffle everything."},{"High-pass","Hold to thin everything to the top end."},{"Sweep","Hold to sweep the Sequence's tone up and down."},{"Phaser","Hold for a swirling, whooshing tone."},{"Take-off","Hold for a crash of noise falling into the echo."},{"Freeze","Hold to freeze the haze into a cloud of sound."},{"Wash","Hold to wash the music into reverb."},{"Octave","Hold to play the Sequence an octave higher."},{"Return","Hold to loop the sequences back over their first four steps."},{"Twitter","Hold for bird-like bleeps into the echo."},{"Supernova","Hold to push the echo beyond full so it builds and swells. Let go to return."},{"Rise","Hold to open each part's filter and brighten the sound."},{"Close","Hold to close each part's filter and darken the sound."},{"Transpose","Hold to shift both sequences up three scale steps."},{"Drop sequences","Hold to drop the sequences out."},{"Echo move","Hold to throw the music into the echo."},{"Sweep move","Hold to sweep the filters."},{"Open move","Hold to open the filters."},{"Close move","Hold to close the filters."},
+ {"Motion and evolution","How much the piece moves and changes by itself."},{"Space","The size and character of the room around the music."},{"Repeats","The two echo taps: their spacing and how they repeat."},{"Pattern","Choose or write the sequence's rhythm and note pattern."},{"Pattern lanes","Write the sixteen on/off steps of each sequence lane."},{"Key","Tempo, home note and transposition."},{"Custom scale","Choose which notes the music may use."},{"Chord progression","Choose how the harmony moves between chords."}
+ };
+ static string HelpText(string name){string s;if(hints.TryGetValue(name,out s))return s;string n=name.ToLowerInvariant();
+  if(n.StartsWith("solo "))return "Hold to hear only "+name.Substring(5)+". Let go to bring the other parts back.";
+  if(n.Contains("chord slot"))return "Write this step of the chord progression: its root and chord colour.";
+  if(n.Contains("sound"))return "Shape this part's tone and how its notes ring.";
+  if(n.Contains("move"))return "Shape this part's slow filter wandering: its range, speed and chance.";
+  if(n.Contains("oct"))return "Shift this part down or up in octaves. Lower values sound deeper.";
+  if(n.Contains("density")||n.Contains("chance"))return "How often this part plays. Lower values leave more silence.";
+  if(n.Contains("length")||n.Contains("gate"))return "How long this part holds its notes before letting go.";
+  if(n.Contains("voice"))return "Choose the instrument sound this part plays.";
+  if(n.Contains("tone")||n.Contains("cutoff")||n.Contains("colour")||n.Contains("color"))return "Shape this part's tone, from darker and softer to brighter and more open.";
+  if(n.Contains("level")||n.Contains("mix"))return "Set how much of this sound is heard in the mix.";
+  if(n.Contains("verb")||n.Contains("plate"))return "How much of this sound rings into the surrounding space.";
+  if(n.Contains("feedback"))return "How much echo is fed back for another repeat. Higher values ring for longer.";
+  if(n.Contains("rate")||n.Contains("speed"))return "How quickly this part's repeating movement runs.";
+  if(n.Contains("depth")||n.Contains("amount"))return "How strongly this movement changes the sound.";
+  if(n.Contains("root")||n.Contains("transpose"))return "Move the home pitch or shift this part within the current harmony.";
+  if(n.Contains("phrase"))return "Shape the Lead's musical phrases and how they return or change.";
+  if(n.Contains("drum"))return "Shape the hand drums: their rhythm, tone and ring.";
+  if(n.Contains("call")||n.Contains("creature"))return "Shape the creatures' voices and how often they call.";
+  if(n.Contains("atmos"))return "Shape the texture behind the musical parts.";
+  if(n.Contains("seq"))return "Shape this sequence's notes, rhythm and movement.";
+  if(n.Contains("drone"))return "Shape the held foundation beneath the music.";
+  if(n.Contains("lead"))return "Shape the melody in front of the music.";
+  return "Explore "+name+". Its named setting and value are saved with the scene; use the part editor for the main sound controls.";
+ }
+ void InstallHelp(){foreach(TabPage page in tabs.TabPages)DescribeChildren(page);}
+ void DescribeChildren(Control parent){foreach(Control c in parent.Controls){if(string.IsNullOrEmpty(help.GetToolTip(c))&&(c is Button||c is CheckBox||c is Fader||c is ComboBox))Tip(c,HelpText(string.IsNullOrEmpty(c.AccessibleName)?c.Text:c.AccessibleName));DescribeChildren(c);}}
+}

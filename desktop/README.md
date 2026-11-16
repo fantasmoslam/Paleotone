@@ -113,3 +113,8 @@ Activity regression checks: run desktop/test_responsive.py with baseline DLL, ne
 Additional tests: desktop/test_tools.py validates parameter persistence, signed pattern masks, custom scales, macros and effects. desktop/test_ui.ps1 checks all control entries are reachable, a real bit-16 checkbox edit, held effect routing/release, and bounded playback redraws.
 
 Run NightClaw.exe --midi-test OUTPUT_DIRECTORY for deterministic MIDI routing, sustain, channel, map validation, callback-queue and native held-note checks. The regular --self-test includes these checks.
+
+
+## Redesigned PC interface
+The `codex/nightclaw-pc-interface` branch rebuilds the six pages with rounded controls, Clayborn headings and plain-language hover help. Master is beside Play; the Lead bank is on Conductor. Scene & effects is now Scene & space. Performance actions, toggles and holds are grouped separately. Pattern lanes use a lane picker and a full sixteen-step row. Controller maps remain on MIDI. Details and validation are in [UI-REDESIGN.md](UI-REDESIGN.md).
+
