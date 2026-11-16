@@ -47,9 +47,12 @@ sealed class MidiCatalog {
   for(int i=0;i<12;i++){Add(30000+i,i==0?"Root (fixed)":"Scale step "+i,"Composition/Custom scale",MidiFeature.ScaleBit,i,0,1,"Allow this relative note in the scale. The root and two other notes must remain.");if(i==0)Get(30000+i).Unavailable="The home note must stay in the scale.";}
   NameShared();
  }
- // A name that several destinations share is labelled with the category parts that tell them apart:
- // "Drone: Attack", "Lead: Attack". Unique names stay as they are.
- void NameShared(){foreach(var group in All.GroupBy(x=>x.Name)){var list=group.ToList();if(list.Count==1){list[0].Label=list[0].Name;continue;}var paths=list.Select(x=>x.Category.Split('/')).ToList();int depth=paths.Max(a=>a.Length);for(int k=0;k<list.Count;k++){var own=paths[k];var parts=new List<string>();for(int i=0;i<own.Length;i++){bool shared=paths.All(a=>a.Length==depth&&a.Length>i&&a[i]==own[i]);if(!shared)parts.Add(own[i]);}list[k].Label=(parts.Count==0?list[k].Category:string.Join(" ",parts))+": "+list[k].Name;}}
+ // A name that several destinations share is labelled with the shortest part of its category that
+ // tells it apart: "Drone: Attack", then "Lead sound: Attack" or "Lead Envelope: Attack" where the part
+ // alone is not enough. Unique names stay as they are.
+ void NameShared(){foreach(var group in All.GroupBy(x=>x.Name)){var list=group.ToList();if(list.Count==1){list[0].Label=list[0].Name;continue;}
+   Func<MidiDestination,int,string> pick=(dest,depth)=>{var a=dest.Category.Split('/');string part=a.Length>1?a[1]:a[0],last=a[a.Length-1];return depth==0?part:depth==1?last:depth==2?(part==last?part:part+" "+last):dest.Category.Replace("/"," / ");};
+   foreach(var d in list){for(int level=0;level<4;level++){string mine=pick(d,level);if(level==3||list.Count(o=>pick(o,level)==mine)==1){d.Label=mine+": "+d.Name;break;}}}}
   foreach(var group in All.GroupBy(x=>x.Label))if(group.Count()>1)foreach(var d in group)d.Label=d.Category+": "+d.Name;}
  static string Category(string n){if(n=="Drone"||n=="Drone sound"||n=="Drone move")return "Parts/Drone/"+n;if(n=="Sequence"||n=="Seq sound"||n=="Seq move")return "Parts/Sequence/"+n;if(n=="Sequence 2"||n=="Seq2 sound"||n=="Seq2 move")return "Parts/Sequence 2/"+n;if(n=="Lead"||n=="Lead sound"||n=="Lead move"||n=="Arc")return "Parts/Lead/"+n;if(n.StartsWith("Atmos"))return "Parts/Atmosphere/"+n;if(n=="Skin drums"||n=="Creature calls")return "Parts/"+n;if(n.StartsWith("Chord"))return "Composition/Harmony/"+n;if(n.StartsWith("Pattern"))return "Composition/Patterns";if(n=="Key")return "Composition/Key";if(n=="Space"||n=="Echo"||n=="Repeats")return "Space & effects/"+n;if(n=="Setup")return "System/Tuning & output";return "Composition/"+n;}
  public void Validate(MidiBindings map){foreach(var b in map.Items){var d=Get(b.Target);if(d==null||!d.Enabled||!d.Supports(MidiBindings.Effective(b)))throw new System.IO.InvalidDataException("Unavailable or incompatible destination: "+(d==null?b.Target.ToString():d.Name));}}
