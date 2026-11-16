@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;using System.Collections.Generic;using System.Linq;using System.Runtime.InteropServices;
+enum MidiFeature {Parameter,Macro,Master,Conductor,Envelope,Beat,Command,Flag,Effect,Solo,Move,Lead,Call,Page,Part,Tool,Scene,PatternBit,ScaleBit}
+sealed class MidiDestination {
+ public int Id,Index,Part=-1,Param=-1,Low,High=100;public string Name,Category,Description,Unavailable="";public MidiFeature Feature;
+ public bool Enabled{get{return Unavailable=="";}}
+ public override string ToString(){return Name;}
+ public MidiBindings.Response[] Responses {get{
+  if(Feature==MidiFeature.Lead)return new[]{MidiBindings.Response.Hold};
+  if(Feature==MidiFeature.Solo)return new[]{MidiBindings.Response.Hold};
+  if(Feature==MidiFeature.Effect||Feature==MidiFeature.Move)return new[]{MidiBindings.Response.Hold,MidiBindings.Response.Toggle};
+  if(Feature==MidiFeature.Flag)return new[]{MidiBindings.Response.Toggle,MidiBindings.Response.Hold,MidiBindings.Response.Absolute};
+  if(Feature==MidiFeature.Command||Feature==MidiFeature.Call||Feature==MidiFeature.Page||Feature==MidiFeature.Part||Feature==MidiFeature.Tool||Feature==MidiFeature.Scene)return new[]{MidiBindings.Response.Trigger};
+  return new[]{MidiBindings.Response.Absolute,MidiBindings.Response.Toggle,MidiBindings.Response.StepUp,MidiBindings.Response.StepDown};}}
+ public bool Supports(MidiBindings.Response mode){foreach(var m in Responses)if(m==mode)return true;return false;}
+}
+sealed class MidiCatalog {
+ public readonly List<MidiDestination> All=new List<MidiDestination>();readonly Dictionary<int,MidiDestination> byId=new Dictionary<int,MidiDestination>();readonly Dictionary<int,int> parameter=new Dictionary<int,int>();
+ static readonly string[] Parts={"Drone","Sequence","Lead","Sequence 2","Atmosphere","Skin drums","Creature calls"};
+ public MidiDestination Get(int id){MidiDestination d;return byId.TryGetValue(id,out d)?d:null;}
+ public int ParameterTarget(int p){return parameter[p];}
+ void Add(int id,string name,string category,MidiFeature feature,int index,int low,int high,string description){var d=new MidiDestination{Id=id,Name=name,Category=category,Feature=feature,Index=index,Low=low,High=high,Description=description};byId.Add(id,d);All.Add(d);}
+ public MidiCatalog(string[] legacy,Func<int,string> parameterHelp){
+  for(int i=0;i<43;i++){int low=i<4?-50:0,high=i==11?4096:100;MidiFeature f=i<4?MidiFeature.Macro:i==11?MidiFeature.Master:i>=12&&i<=14?MidiFeature.Conductor:i>=16&&i<=20?MidiFeature.Command:i==42?MidiFeature.Conductor:MidiFeature.Parameter;int index=i<4?i:i>=12&&i<=14?(i==14?4:i-11):i==42?5:1000+i-16;
+   string cat=i<4?"Performance/Macros":i==11?"System/Output":i>=12&&i<=14||i==20?"Composition/Conductor":i>=16&&i<=19?"Performance/Transport":i==42?"Parts/Lead/Phrases":"Parts";
+   Add(i,legacy[i],cat,f,index,low,high,i<4?"Temporary performance macro. Centre is off.":"Control "+legacy[i]+".");
+  }
+  var groups=new Dictionary<int,string>();for(int g=0;g<Engine.pc_tool_group_count();g++){string name=Marshal.PtrToStringAnsi(Engine.pc_tool_group_name(g));for(int j=0;j<12;j++){int p=Engine.pc_tool_group_param(g,j);if(p>=0&&!groups.ContainsKey(p))groups.Add(p,Category(name));}}
+  var aliases=new Dictionary<int,int>();for(int t=0;t<7;t++){aliases[Engine.pc_track_param(t,0)]=4+t;for(int c=1;c<=3;c++)aliases[Engine.pc_track_param(t,c)]=21+3*t+c-1;}aliases[Engine.pc_global_id(0)]=15;
+  for(int p=0;p<Engine.pc_param_count();p++){int id;bool existing=aliases.TryGetValue(p,out id);if(!existing)id=1000+p;parameter[p]=id;string group;groups.TryGetValue(p,out group);group=group??"Composition/Other controls";
+   for(int t=0;t<7;t++){for(int c=0;c<4;c++)if(Engine.pc_track_param(t,c)==p)group="Parts/"+Parts[t]+(c==0?"/Mix":c==2?"/Movement":"/Sound");if(Engine.pc_voice_param(t)==p)group="Parts/"+Parts[t]+"/Instrument";}
+   if(!existing)Add(id,Engine.ParamName(p),group,MidiFeature.Parameter,p,Engine.pc_min(p),Engine.pc_max(p),parameterHelp(p));var d=Get(id);d.Feature=MidiFeature.Parameter;d.Index=d.Param=p;d.Category=group;d.Low=Engine.pc_param_is_mask(p)!=0?0:Engine.pc_min(p);d.High=Engine.pc_param_is_mask(p)!=0?65535:Engine.pc_max(p);d.Description=parameterHelp(p);if(Engine.pc_param_is_midi(p)!=0)d.Unavailable="External MIDI output is not implemented in this build. The synth parameter is listed for completeness.";
+   if(Engine.pc_param_is_mask(p)!=0)for(int bit=0;bit<16;bit++){int key=6000+16*p+bit;Add(key,Engine.ParamName(p)+" / step "+(bit+1),"Composition/Pattern steps/"+Engine.ParamName(p),MidiFeature.PatternBit,bit,0,1,"Switch this individual pattern step on or off, preserving every other step.");Get(key).Param=p;}
+  }
+  for(int t=0;t<7;t++)if(t!=5)for(int e=0;e<4;e++){int id=2000+t*4+e;Add(id,new[]{"Attack","Decay","Sustain","Release"}[e],"Parts/"+Parts[t]+"/Envelope",MidiFeature.Envelope,e,-1,127,"Envelope override. The minimum keeps the instrument's own setting.");Get(id).Part=t;}
+  Add(2200,"Seed","Composition/Conductor",MidiFeature.Conductor,3,1,int.MaxValue,"A number guiding the Conductor's choices. Does not fix every detail of playback.");Add(2201,"Beat","Parts/Skin drums/Rhythm",MidiFeature.Beat,0,0,13,"Choose the hand-drum rhythm.");
+  string[] actions={"Next chord","Grow new patterns","Forget Lead theme","Rewalk chords","Reset scene to factory","Stop creature call","Release all performance","Save project","Save project as","Open project","Return to classic"};for(int i=0;i<actions.Length;i++)Add(3000+i,actions[i],i>=7?"System/Projects":"Composition/Actions",MidiFeature.Command,i,0,1,i==4?"Reset this scene. Asks for confirmation first.":i>=7&&i<=9?"Use the normal project file dialog and unsaved-change rules.":"Run "+actions[i]+" once per press.");
+  for(int i=0;i<16;i++)Add(3100+i,Marshal.PtrToStringAnsi(Engine.pc_fx_name(i)),"Space & effects/Held effects",MidiFeature.Effect,i,0,1,"Hold to apply this effect; release to restore. Toggle is also available.");
+  string[] moves={"Rise","Close","Transpose","Drop sequences","Echo move","Sweep move","Open move","Close move"};for(int i=0;i<8;i++)Add(3120+i,moves[i],"Performance/Moves",MidiFeature.Move,i,0,1,"Hold to make this performance move; release to restore.");
+  string[] mute={"Drone","Sequence","Lead","Sequence 2","Atmosphere","Drums / calls"};for(int i=0;i<6;i++){Add(3140+i,"Mute "+mute[i],"Performance/Mutes",MidiFeature.Flag,i,0,1,"Silence this part until switched back on.");Add(3150+i,"Solo "+mute[i],"Performance/Solos",MidiFeature.Solo,i,0,1,"Hold to hear this part alone, restoring the other parts on release.");}
+  string[] flags={"Hold / Freeze","Lock patterns","Automatic calls"};for(int i=0;i<3;i++)Add(3160+i,flags[i],"Composition/Switches",MidiFeature.Flag,10+i,0,1,"Switch "+flags[i]+" on or off.");
+  string[] calls={"Herd","Raptor","Hoot","Moan","Nest","Croak","Hadro","Snort"};for(int i=0;i<8;i++){Add(3180+i,"Lead pad "+(i+1),"Performance/Lead pads",MidiFeature.Lead,i,0,1,"Hold this Lead scale note; release to stop. Respects the scene's scale.");Add(3200+i,calls[i],"Parts/Creature calls/Trigger",MidiFeature.Call,i,0,1,"Trigger this creature call once.");}
+  string[] pages={"Instrument","Conductor","Scene & space","NightClaw tools","Perform","MIDI"};for(int i=0;i<6;i++)Add(4000+i,"Open "+pages[i],"Navigation/Pages",MidiFeature.Page,i,0,1,"Open this page without changing the music.");for(int i=0;i<7;i++)Add(4100+i,"Edit "+Parts[i],"Navigation/Parts",MidiFeature.Part,i,0,1,"Open the Instrument page and select this part.");
+  for(int i=0;i<Engine.pc_tool_group_count()+2;i++){string name=i<Engine.pc_tool_group_count()?Marshal.PtrToStringAnsi(Engine.pc_tool_group_name(i)):i==Engine.pc_tool_group_count()?"Other engine controls":"Custom scale";Add(4200+i,"Open "+name,"Navigation/Editors",MidiFeature.Tool,i,0,1,"Open this engine editor.");}
+  for(int i=0;i<Engine.pc_scene_count();i++)Add(4300+i,Engine.SceneName(i),"Composition/Scenes",MidiFeature.Scene,i,0,1,"Choose this factory scene, using the same behavior as the scene selector.");
+  for(int i=0;i<12;i++){Add(30000+i,i==0?"Root (fixed)":"Scale step "+i,"Composition/Custom scale",MidiFeature.ScaleBit,i,0,1,"Allow this relative note in the scale. The root and two other notes must remain.");if(i==0)Get(30000+i).Unavailable="The home note must stay in the scale.";}
+ }
+ static string Category(string n){if(n=="Drone"||n=="Drone sound"||n=="Drone move")return "Parts/Drone/"+n;if(n=="Sequence"||n=="Seq sound"||n=="Seq move")return "Parts/Sequence/"+n;if(n=="Sequence 2"||n=="Seq2 sound"||n=="Seq2 move")return "Parts/Sequence 2/"+n;if(n=="Lead"||n=="Lead sound"||n=="Lead move"||n=="Arc")return "Parts/Lead/"+n;if(n.StartsWith("Atmos"))return "Parts/Atmosphere/"+n;if(n=="Skin drums"||n=="Creature calls")return "Parts/"+n;if(n.StartsWith("Chord"))return "Composition/Harmony/"+n;if(n.StartsWith("Pattern"))return "Composition/Patterns";if(n=="Key")return "Composition/Key";if(n=="Space"||n=="Echo"||n=="Repeats")return "Space & effects/"+n;if(n=="Setup")return "System/Tuning & output";return "Composition/"+n;}
+ public void Validate(MidiBindings map){foreach(var b in map.Items){var d=Get(b.Target);if(d==null||!d.Enabled||!d.Supports(MidiBindings.Effective(b)))throw new System.IO.InvalidDataException("Unavailable or incompatible destination: "+(d==null?b.Target.ToString():d.Name));}}
+}
+
+// Bitfield leases are shared by mouse and MIDI. Overlapping solos/effects restore correctly,
+// and changing a mute while another gesture is held changes the underlying state.
+sealed class GestureLeases {
+ sealed class Lease {public string Source;public int Kind,Mask,Value;}
+ readonly List<Lease> leases=new List<Lease>();readonly Dictionary<int,int> basis=new Dictionary<int,int>();readonly Func<int,int> read;readonly Action<int,int> write;
+ public GestureLeases(Func<int,int> get,Action<int,int> set){read=get;write=set;}
+ public int Base(int kind){int v;return basis.TryGetValue(kind,out v)?v:read(kind);}
+ void Apply(int kind){int v=Base(kind);foreach(var l in leases)if(l.Kind==kind)v=(v&~l.Mask)|(l.Value&l.Mask);write(kind,v);if(!leases.Exists(l=>l.Kind==kind))basis.Remove(kind);}
+ public void SetBase(int kind,int value){if(leases.Exists(l=>l.Kind==kind)){basis[kind]=value;Apply(kind);}else write(kind,value);}
+ public void Acquire(string source,int kind,int mask,int value){Release(source);if(!basis.ContainsKey(kind))basis[kind]=read(kind);leases.Add(new Lease{Source=source,Kind=kind,Mask=mask,Value=value});Apply(kind);}
+ public void Release(string source){var kinds=new HashSet<int>();leases.RemoveAll(l=>{if(l.Source!=source)return false;kinds.Add(l.Kind);return true;});foreach(int k in kinds)Apply(k);}
+ public void ReleasePrefix(string prefix){var ids=leases.Where(l=>l.Source.StartsWith(prefix,StringComparison.Ordinal)).Select(l=>l.Source).Distinct().ToArray();foreach(string id in ids)Release(id);}
+ public void Clear(){foreach(var k in basis.Keys.ToArray())write(k,basis[k]);leases.Clear();basis.Clear();}
+}

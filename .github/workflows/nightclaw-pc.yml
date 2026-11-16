@@ -1,7 +1,7 @@
 name: NightClaw PC
 on:
   push:
-    branches: [nightclaw-pc]
+    branches: [nightclaw-pc, codex/nightclaw-midimix]
   workflow_dispatch:
     inputs:
       screenshots_in_log:
@@ -65,7 +65,7 @@ jobs:
       - name: Build Windows interface
         shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiCatalog.cs desktop\MidiDestinations.cs desktop\MidimixSurface.cs desktop\MidiMapper.cs desktop\MappingTests.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
           (Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash | Set-Content build/nightclaw-pc/ENGINE-SHA256.txt
@@ -117,3 +117,4 @@ jobs:
         with:
           name: NightClaw-PC-Windows-x64
           path: build/nightclaw-pc/
+
