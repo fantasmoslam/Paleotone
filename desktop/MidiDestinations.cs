@@ -31,7 +31,7 @@ partial class NightClaw {
    if(d.Param==Engine.pc_voice_param(selected)){RefreshEditor();return;}
    for(int c=0;c<4;c++){int p=Engine.pc_track_param(selected,c);if(p==d.Param)soundRows[c].Set(Engine.pc_min(p),Engine.pc_max(p),Engine.pc_get(p));}
    if(selected==5&&d.Param==Engine.pc_percussion_decay_id())soundRows[5].Set(Engine.pc_min(d.Param),Engine.pc_max(d.Param),Engine.pc_get(d.Param));
-   if(tabs.SelectedTab==toolsTab){if(d.Feature==MidiFeature.PatternBit)ShowToolNode(toolTree.SelectedNode);else foreach(Control control in toolEditor.Controls){var row=control.Tag as SliderRow;if(row!=null&&row.Bar.Tag is int&&(int)row.Bar.Tag==d.Param)row.Set(Engine.pc_min(d.Param),Engine.pc_max(d.Param),Engine.pc_get(d.Param));}}
+   if(tabs.SelectedTab==toolsTab){if(Engine.pc_param_is_mask(d.Param)!=0){if(toolLaneBits!=null&&toolLaneParam==d.Param)DrawLane(toolLaneBits,d.Param);}else foreach(Control control in toolEditor.Controls){var row=control.Tag as SliderRow;if(row!=null&&row.Bar.Tag is int&&(int)row.Bar.Tag==d.Param)row.Set(Engine.pc_min(d.Param),Engine.pc_max(d.Param),Engine.pc_get(d.Param));}}
   }else if(d.Feature==MidiFeature.Envelope&&d.Part==selected)soundRows[4+d.Index].Set(-1,127,Engine.pc_envelope_get(d.Part,d.Index));else if(d.Feature==MidiFeature.Beat&&selected==5)voice.SelectedIndex=Engine.pc_beat();else if(d.Feature==MidiFeature.ScaleBit&&tabs.SelectedTab==toolsTab)ShowToolNode(toolTree.SelectedNode);
  }finally{refreshing=was;}}
  string InputKey(int channel,int number,int kind){return "midi:"+kind+":"+channel+":"+number;}
