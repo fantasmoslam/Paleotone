@@ -8,7 +8,7 @@ sealed class MidiRouter {
  public Action<int,bool> Note;public Action<int,int,int> Control;public Action<int> Creature;
  // Bend: channel, -8192..8191. Button: channel, note, velocity; returns true when the note
  // is taken for MIDI Learn or a learned action, so it never plays Lead.
- public Action<int,int> Bend;public Func<int,int,int,bool> Button;
+ public Action<int,int> Bend;public Func<int,int,int,bool> Button;public Action<int,int> ButtonReleased;public Action SafetyReset;
  public int ActiveVelocity{get{return active<0?0:velocity[active];}}
  public bool CreaturePads;public int Channel{get{return channel;}set{if(value<-1||value>15)throw new ArgumentOutOfRangeException();Reset();channel=value;}}
  public int ActiveNote{get{return active<0?-1:active%128;}}
@@ -22,37 +22,50 @@ sealed class MidiRouter {
   if(status<128||status>=240)return;
   int key=ch*128+a;   /* (a learned pad or key comes first: ahead of the creature pads and the channel filter) */
   if(type==144&&b>0){taken[key]=Button!=null&&Button(ch,a,b);if(taken[key])return;}
-  else if((type==128||type==144)&&taken[key]){taken[key]=false;return;}
+  else if((type==128||type==144)&&taken[key]){taken[key]=false;if(ButtonReleased!=null)ButtonReleased(ch,a);return;}
   if(CreaturePads&&ch==9&&(type==128||type==144)){if(type==144&&b>0&&a>=48&&a<56&&Creature!=null)Creature(a-48);return;}
+  if(type==176&&a!=64&&a<120){if(Control!=null)Control(ch,a,b);return;}
+  if(type==176&&(a==120||a==121||a==123)&&SafetyReset!=null)SafetyReset();
   if(channel>=0&&channel!=ch)return;
   if(type==224){if(Bend!=null)Bend(ch,(b<<7|a)-8192);return;}
   if(type==144&&b>0){velocity[key]=b;bool retrigger=active==key;down[key]=true;latched[key]=false;order.Remove(key);order.Add(key);Reconcile(retrigger);}
   else if(type==128||type==144){if(!down[key]&&!latched[key])return;down[key]=false;if(pedal[ch])latched[key]=true;else{latched[key]=false;order.Remove(key);}Reconcile(false);}
   else if(type==176){if(a==64)Pedal(ch,b>=64);else if(a==120)ReleaseChannel(ch,true);else if(a==123)ReleaseChannel(ch,false);else if(a==121)Pedal(ch,false);else if(Control!=null)Control(ch,a,b);}
  }
- public void Reset(){int prior=active;active=-1;Array.Clear(down,0,down.Length);Array.Clear(latched,0,latched.Length);Array.Clear(pedal,0,pedal.Length);Array.Clear(taken,0,taken.Length);order.Clear();if(prior>=0&&Note!=null)Note(prior%128,false);}
+ public void Reset(){if(SafetyReset!=null)SafetyReset();int prior=active;active=-1;Array.Clear(down,0,down.Length);Array.Clear(latched,0,latched.Length);Array.Clear(pedal,0,pedal.Length);Array.Clear(taken,0,taken.Length);order.Clear();if(prior>=0&&Note!=null)Note(prior%128,false);}
 }
 sealed class MidiBindings {
  // Kind 0: a controller (CC); kind 1: a note, for the action targets. Target ids are stable:
  // 0-15 are the continuous targets of 0.5.0, 16-20 the actions, appended after them, then 21-41
  // each track's tone, movement and reverb (track t, column c 1-3: 21+3t+c-1), then 42 the Lead's phrase Bank.
- public sealed class Binding {public int Target,Channel,CC,Kind;}
+ public enum Response {Default=0,Absolute=1,Toggle=2,Hold=3,StepUp=4,StepDown=5,Trigger=6}
+ public sealed class Binding {public int Target,Channel,CC,Kind;public Response Mode;public string Surface="";}
  public const int TargetCount=43,FirstAction=16,ActionEnd=21,FirstTrackControl=21,TrackControlEnd=42,LeadBank=42;
- public static bool IsAction(int target){return target>=FirstAction&&target<ActionEnd;}
+ public static bool IsAction(int target){return target>=FirstAction&&target<ActionEnd||target>=3000&&target<3300||target>=4000&&target<4400||target>=6000&&target<22000||target>=30000&&target<30012;}
  public static int TrackControl(int track,int column){return FirstTrackControl+3*track+column-1;}
  readonly List<Binding> items=new List<Binding>();
  public IList<Binding> Items{get{return items.AsReadOnly();}}
  public static bool AllowedCC(int cc){return cc>=0&&cc<120&&cc!=64;}
+ public static bool ValidTarget(int t){return t>=0&&t<43||t>=1000&&t<2000||t>=2000&&t<2028||t==2200||t==2201||t>=3000&&t<=3018||t>=3100&&t<3116||t>=3120&&t<3128||t>=3140&&t<3146||t>=3150&&t<3156||t>=3160&&t<3163||t>=3180&&t<3188||t>=3200&&t<3208||t>=4000&&t<4006||t>=4100&&t<4107||t>=4200&&t<4240||t>=4300&&t<4320||t>=4400&&t<4406||t>=6000&&t<22000||t>=30000&&t<30012;}
+ public static Response DefaultResponse(int target){if(target>=3100&&target<3130||target>=3150&&target<3156||target>=3180&&target<3188)return Response.Hold;if(target>=3140&&target<3146||target>=3160&&target<3163||target>=6000)return Response.Toggle;return IsAction(target)?Response.Trigger:Response.Absolute;}
+ public static Response Effective(Binding b){return b.Mode==Response.Default?DefaultResponse(b.Target):b.Mode;}
  public void Assign(int target,int channel,int cc){Assign(target,channel,cc,0);}
- public void Assign(int target,int channel,int number,int kind){if(target<0||target>=TargetCount||channel<0||channel>15||kind<0||kind>1||(kind==0?!AllowedCC(number):number<0||number>127||!IsAction(target)))throw new InvalidDataException("Invalid controller mapping.");items.RemoveAll(b=>b.Target==target||b.Kind==kind&&b.Channel==channel&&b.CC==number);items.Add(new Binding{Target=target,Channel=channel,CC=number,Kind=kind});}
+ public void Assign(int target,int channel,int number,int kind){AssignChecked(target,channel,number,kind,Response.Default,"",true);}
+ // Explicit assignments are input-centric: two controls may intentionally address the same destination.
+ public void Assign(int target,int channel,int number,int kind,Response mode,string surface){AssignChecked(target,channel,number,kind,mode,surface,false);}
+ void AssignChecked(int target,int channel,int number,int kind,Response mode,string surface,bool legacy){if(!ValidTarget(target)||channel<0||channel>15||kind<0||kind>1||(kind==0?!AllowedCC(number):number<0||number>127)||mode<Response.Default||mode>Response.Trigger||kind==1&&(mode==Response.Absolute||mode==Response.Default&&!IsAction(target))||surface==null||surface.Length>64)throw new InvalidDataException("Invalid controller mapping.");items.RemoveAll(b=>legacy&&b.Target==target||b.Kind==kind&&b.Channel==channel&&b.CC==number||surface!=""&&b.Surface==surface);items.Add(new Binding{Target=target,Channel=channel,CC=number,Kind=kind,Mode=mode,Surface=surface});}
  public void Remove(int target){items.RemoveAll(b=>b.Target==target);}
- public int Find(int channel,int cc){foreach(var b in items)if(b.Kind==0&&b.Channel==channel&&b.CC==cc)return b.Target;return -1;}
- public int FindNote(int channel,int note){foreach(var b in items)if(b.Kind==1&&b.Channel==channel&&b.CC==note)return b.Target;return -1;}
+ public void RemoveInput(int channel,int number,int kind){items.RemoveAll(b=>b.Channel==channel&&b.CC==number&&b.Kind==kind);}
+ public void RemoveSurface(string surface){items.RemoveAll(b=>b.Surface==surface);}
+ public Binding Input(int channel,int number,int kind){foreach(var b in items)if(b.Kind==kind&&b.Channel==channel&&b.CC==number)return b;return null;}
+ public int Find(int channel,int cc){var b=Input(channel,cc,0);return b==null?-1:b.Target;}
+ public int FindNote(int channel,int note){var b=Input(channel,note,1);return b==null?-1:b.Target;}
  public Binding ForTarget(int target){foreach(var b in items)if(b.Target==target)return b;return null;}
- public string Export(){var d=new XmlDocument();var root=d.CreateElement("NightClawMidiMap");root.SetAttribute("version","1");d.AppendChild(root);foreach(var b in items){var e=d.CreateElement("Binding");e.SetAttribute("target",b.Target.ToString());e.SetAttribute("channel",b.Channel.ToString());if(b.Kind==1)e.SetAttribute("note",b.CC.ToString());else e.SetAttribute("cc",b.CC.ToString());root.AppendChild(e);}return d.OuterXml;}
+ public Binding ForSurface(string surface){foreach(var b in items)if(b.Surface==surface)return b;return null;}
+ public string Export(){var d=new XmlDocument();var root=d.CreateElement("NightClawMidiMap");root.SetAttribute("version","2");d.AppendChild(root);foreach(var b in items){var e=d.CreateElement("Binding");e.SetAttribute("target",b.Target.ToString());e.SetAttribute("channel",b.Channel.ToString());e.SetAttribute(b.Kind==1?"note":"cc",b.CC.ToString());e.SetAttribute("mode",((int)b.Mode).ToString());if(b.Surface!="")e.SetAttribute("surface",b.Surface);root.AppendChild(e);}return d.OuterXml;}
  public void Import(string text){if(text.Length>262144)throw new InvalidDataException("Controller map is too large.");var d=new XmlDocument();d.XmlResolver=null;using(var reader=XmlReader.Create(new StringReader(text),new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null}))d.Load(reader);
-  if(d.DocumentElement==null||d.DocumentElement.Name!="NightClawMidiMap"||d.DocumentElement.GetAttribute("version")!="1")throw new InvalidDataException("Unsupported controller map.");
-  var next=new MidiBindings();foreach(XmlNode node in d.DocumentElement.ChildNodes){var e=node as XmlElement;if(e==null)continue;if(e.Name!="Binding")throw new InvalidDataException("Unknown controller-map entry.");int t,ch,cc;bool note=e.HasAttribute("note");if(note==e.HasAttribute("cc")||!int.TryParse(e.GetAttribute("target"),out t)||!int.TryParse(e.GetAttribute("channel"),out ch)||!int.TryParse(e.GetAttribute(note?"note":"cc"),out cc)||next.ForTarget(t)!=null||(note?next.FindNote(ch,cc):next.Find(ch,cc))>=0)throw new InvalidDataException("Duplicate or invalid controller mapping.");next.Assign(t,ch,cc,note?1:0);}items.Clear();foreach(var b in next.items)items.Add(b);
+  if(d.DocumentElement==null||d.DocumentElement.Name!="NightClawMidiMap"||(d.DocumentElement.GetAttribute("version")!="1"&&d.DocumentElement.GetAttribute("version")!="2"))throw new InvalidDataException("Unsupported controller map.");bool old=d.DocumentElement.GetAttribute("version")=="1";
+  var next=new MidiBindings();foreach(XmlNode node in d.DocumentElement.ChildNodes){var e=node as XmlElement;if(e==null)continue;if(e.Name!="Binding")throw new InvalidDataException("Unknown controller-map entry.");int t,ch,cc,mode=0;bool note=e.HasAttribute("note");string surface=e.GetAttribute("surface");if(note==e.HasAttribute("cc")||!int.TryParse(e.GetAttribute("target"),out t)||!int.TryParse(e.GetAttribute("channel"),out ch)||!int.TryParse(e.GetAttribute(note?"note":"cc"),out cc)||!old&&!int.TryParse(e.GetAttribute("mode"),out mode)||old&&(t>=43||next.ForTarget(t)!=null)||next.Input(ch,cc,note?1:0)!=null||surface!=""&&next.ForSurface(surface)!=null)throw new InvalidDataException("Duplicate or invalid controller mapping.");if(old)next.Assign(t,ch,cc,note?1:0);else next.Assign(t,ch,cc,note?1:0,(Response)mode,surface);}CopyFrom(next);
  }
  // Recommended map for the Akai MPK mini Plus (and mk3) factory program: knobs K1-K8 send CC 70-77
  // on channel 1. K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead, K6 Drone, K7 Sequence, K8 Master.
@@ -60,7 +73,7 @@ sealed class MidiBindings {
  public static readonly int[] MpkKnobTargets={0,2,3,1,6,4,5,11};
  public static MidiBindings MpkRecommended(){var m=new MidiBindings();for(int k=0;k<8;k++)m.Assign(MpkKnobTargets[k],0,70+k);return m;}
  public static bool IsMpk(string portName){return portName!=null&&portName.IndexOf("MPK",StringComparison.OrdinalIgnoreCase)>=0;}
- public void CopyFrom(MidiBindings other){items.Clear();foreach(var b in other.items)items.Add(new Binding{Target=b.Target,Channel=b.Channel,CC=b.CC,Kind=b.Kind});}
+ public void CopyFrom(MidiBindings other){items.Clear();foreach(var b in other.items)items.Add(new Binding{Target=b.Target,Channel=b.Channel,CC=b.CC,Kind=b.Kind,Mode=b.Mode,Surface=b.Surface});}
  // Recommended map for the Akai MIDImix factory preset (channel 1). Strips 1-7 are the tracks
  // (Drone, Sequence, Lead, Sequence 2, Atmosphere, Skin drums, Creature calls): top knob tone,
  // middle movement, bottom reverb, fader level. Strip 8: knobs Focus, Closing space,
@@ -87,3 +100,4 @@ sealed class MidiLearnDetector {
   int key=channel*128+cc;int[] r;if(!seen.TryGetValue(key,out r)){seen[key]=new[]{value,value};return false;}
   if(value<r[0])r[0]=value;if(value>r[1])r[1]=value;if(r[1]-r[0]<Span)return false;Reset(-1);return true;}
 }
+

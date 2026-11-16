@@ -66,3 +66,9 @@ After Claude's review of PR 44 (Dylan: "Go on and fix em"):
 - New check in `--ui-test`: every visible caption, tab, selector, MIDI message and the longest status line is measured as drawn and must fit (no cut-off words or ellipses).
 - Workflow: LF line endings again; no branch-specific skips or source guard (every engine check runs on every build); the screenshots go in the log only on a manual run with `screenshots_in_log`; the step comparing the engine DLL with a hash taken in the same job was removed. The package keeps `ENGINE-SHA256.txt` as a record.
 - Conductor plan (Dylan spotted it in the screenshots): each stage card is sized to its two lines of text, so nothing sits on or past a card's edge; `--ui-test` checks every card is inside the plan and every stage name and part/bar line fits its card.
+
+## MIDImix page — 16 November 2026 (PR 45)
+
+- The MIDImix tab puts the controller on the left at the tab's full height and the selected control's details in a 306 px column beside it, so the drawing stays readable at 1024 × 768. The expanded window uses the same layout, and its button becomes "Close view".
+- The Assignments list shows function names, adding the part only where a name is shared ("Drone: Attack"). The three short columns have fixed widths, so the name gets the rest.
+- Selection and focus marks follow the rounded style: knobs are marked by their ring alone, and a switch's focus ring is a pill around the switch and caption.
