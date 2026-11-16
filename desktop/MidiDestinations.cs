@@ -5,7 +5,7 @@ partial class NightClaw {
  int MidiLastValue(int id){int v;return id<43?midiValues[id]:midiExtendedValues.TryGetValue(id,out v)?v:0;}
  void SetMidiLast(int id,int value){if(id<43)midiValues[id]=value;else midiExtendedValues[id]=value;}
  int SelectedMidiId{get{var d=midiTarget.SelectedItem as MidiDestination;return d==null?-1:d.Id;}}
- string MidiName(int id){var d=midiCatalog.Get(id);return d==null?"Unknown control":d.Name;}
+ string MidiName(int id){var d=midiCatalog.Get(id);return d==null?"Unknown control":d.Label;}
  void SelectMidiTarget(int id){for(int i=0;i<midiTarget.Items.Count;i++)if(((MidiDestination)midiTarget.Items[i]).Id==id){midiTarget.SelectedIndex=i;return;}}
  void EnsureMidiCatalog(){if(midiCatalog==null)midiCatalog=new MidiCatalog(MidiTargets,ParamHelp);if(gestures==null)gestures=new GestureLeases(Engine.pc_tool_state,Engine.pc_tool_set);}
  static readonly int[] MuteBits={1,2,4,24,32,64};static readonly int[] MoveKinds={4,4,4,5,5,5,5,5},MoveBits={1,2,4,8,16,1,2,4};

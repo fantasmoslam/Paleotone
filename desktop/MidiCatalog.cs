@@ -2,9 +2,9 @@
 using System;using System.Collections.Generic;using System.Linq;using System.Runtime.InteropServices;
 enum MidiFeature {Parameter,Macro,Master,Conductor,Envelope,Beat,Command,Flag,Effect,Solo,Move,Lead,Call,Page,Part,Tool,Scene,PatternBit,ScaleBit,Setting}
 sealed class MidiDestination {
- public int Id,Index,Part=-1,Param=-1,Low,High=100;public string Name,Category,Description,Unavailable="";public MidiFeature Feature;
+ public int Id,Index,Part=-1,Param=-1,Low,High=100;public string Name,Label,Category,Description,Unavailable="";public MidiFeature Feature;   // Label: the name, plus the part or group when the name alone is shared (six envelopes have an "Attack")
  public bool Enabled{get{return Unavailable=="";}}
- public override string ToString(){return Name;}
+ public override string ToString(){return Label??Name;}
  public MidiBindings.Response[] Responses {get{
   if(Feature==MidiFeature.Lead)return new[]{MidiBindings.Response.Hold};
   if(Feature==MidiFeature.Solo)return new[]{MidiBindings.Response.Hold};
@@ -45,7 +45,12 @@ sealed class MidiCatalog {
   for(int i=0;i<Engine.pc_scene_count();i++)Add(4300+i,Engine.SceneName(i),"Composition/Scenes",MidiFeature.Scene,i,0,1,"Choose this factory scene, using the same behavior as the scene selector.");
   string[] settings={"Lead input channel","Background MIDI","Creature pads enabled","Lead velocity enabled","Pitch bend range","Audio output"};int[] lows={-1,0,0,0,0,0},highs={15,1,1,1,4,Math.Max(0,Engine.pc_audio_devices())};for(int i=0;i<settings.Length;i++)Add(4400+i,settings[i],i==5?"System/Audio":"System/MIDI",MidiFeature.Setting,i,lows[i],highs[i],i==0?"All channels at the minimum, then channels 1 to 16. Changing channel releases held notes.":i==4?"Off, 2, 5, 7 or 12 semitones.":"Change this setting using the same behavior as its on-screen control.");
   for(int i=0;i<12;i++){Add(30000+i,i==0?"Root (fixed)":"Scale step "+i,"Composition/Custom scale",MidiFeature.ScaleBit,i,0,1,"Allow this relative note in the scale. The root and two other notes must remain.");if(i==0)Get(30000+i).Unavailable="The home note must stay in the scale.";}
+  NameShared();
  }
+ // A name that several destinations share is labelled with the category parts that tell them apart:
+ // "Drone: Attack", "Lead: Attack". Unique names stay as they are.
+ void NameShared(){foreach(var group in All.GroupBy(x=>x.Name)){var list=group.ToList();if(list.Count==1){list[0].Label=list[0].Name;continue;}var paths=list.Select(x=>x.Category.Split('/')).ToList();int depth=paths.Max(a=>a.Length);for(int k=0;k<list.Count;k++){var own=paths[k];var parts=new List<string>();for(int i=0;i<own.Length;i++){bool shared=paths.All(a=>a.Length==depth&&a.Length>i&&a[i]==own[i]);if(!shared)parts.Add(own[i]);}list[k].Label=(parts.Count==0?list[k].Category:string.Join(" ",parts))+": "+list[k].Name;}}
+  foreach(var group in All.GroupBy(x=>x.Label))if(group.Count()>1)foreach(var d in group)d.Label=d.Category+": "+d.Name;}
  static string Category(string n){if(n=="Drone"||n=="Drone sound"||n=="Drone move")return "Parts/Drone/"+n;if(n=="Sequence"||n=="Seq sound"||n=="Seq move")return "Parts/Sequence/"+n;if(n=="Sequence 2"||n=="Seq2 sound"||n=="Seq2 move")return "Parts/Sequence 2/"+n;if(n=="Lead"||n=="Lead sound"||n=="Lead move"||n=="Arc")return "Parts/Lead/"+n;if(n.StartsWith("Atmos"))return "Parts/Atmosphere/"+n;if(n=="Skin drums"||n=="Creature calls")return "Parts/"+n;if(n.StartsWith("Chord"))return "Composition/Harmony/"+n;if(n.StartsWith("Pattern"))return "Composition/Patterns";if(n=="Key")return "Composition/Key";if(n=="Space"||n=="Echo"||n=="Repeats")return "Space & effects/"+n;if(n=="Setup")return "System/Tuning & output";return "Composition/"+n;}
  public void Validate(MidiBindings map){foreach(var b in map.Items){var d=Get(b.Target);if(d==null||!d.Enabled||!d.Supports(MidiBindings.Effective(b)))throw new System.IO.InvalidDataException("Unavailable or incompatible destination: "+(d==null?b.Target.ToString():d.Name));}}
 }

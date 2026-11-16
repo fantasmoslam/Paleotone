@@ -1,7 +1,7 @@
 name: NightClaw PC
 on:
   push:
-    branches: [nightclaw-pc, codex/nightclaw-midimix]
+    branches: [nightclaw-pc]
   workflow_dispatch:
     inputs:
       screenshots_in_log:
@@ -117,4 +117,3 @@ jobs:
         with:
           name: NightClaw-PC-Windows-x64
           path: build/nightclaw-pc/
-

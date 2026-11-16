@@ -123,8 +123,17 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
 - [ ] Dylan: try the build. Merge only when Dylan asks.
 
-
-
 ## Visual MIDImix mapping (2026-11-15)
 
 Implemented on `codex/nightclaw-midimix`, based on the reviewed PC interface: compact MIDI sub-tab, expandable controller window, categorized/searchable full control catalog, per-input response modes, both upper-button layers, source learning, version-2 map files and shared mouse/MIDI gesture ownership. See [MIDI-MAPPING.md](MIDI-MAPPING.md). Physical MIDImix verification and simultaneous multi-port MIDI input remain follow-up work.
+
+### MIDImix page review fixes — 16 November 2026 (PR 45)
+
+- [x] Compact MIDImix tab: the controller fills the tab's height on the left (knobs about 16 px at the smallest window, was a thin strip of dots); the selected control's name and assignment sit in a column beside it; the three actions stay along the bottom.
+- [x] Assignment summary on separate lines: function, its group in the function list, then response and input. No gap above it.
+- [x] Assignments list shows each function's name (with the part added when names are shared, e.g. "Drone: Attack"); the group is in the row tooltip. Channel, CC / note and Last value are fixed narrow columns. The Learn selector and learn messages use the same names.
+- [x] Expanded window: the button reads "Close view" and works, instead of a greyed-out "Expand view"; the controller has focus when the window opens.
+- [x] Softer edges: no square box around a selected knob (its ring is already heavier), rounded outline on selected buttons and faders, the switch focus ring is a pill around the switch and its caption (all switches), the Map picker's search box is a rounded field.
+- [x] Workflow: removed the `codex/nightclaw-midimix` push trigger.
+- [x] Tests: knob size on the MIDI page, every control name and every possible assignment summary fit, every function name and the column headings fit the Assignments list, labels are unique, the expanded window's Close view and focus, the controller returns to the tab.
+- [ ] At the smallest window the Assignments list shows three rows (more at the default size). Dylan: try the build. Merge only when Dylan asks.

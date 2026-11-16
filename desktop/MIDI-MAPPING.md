@@ -1,6 +1,6 @@
 # MIDImix and universal MIDI mapping
 
-Open **MIDI → MIDImix**. The controller is a tab inside the MIDI page. **Expand view** opens a larger, resizable controller window; closing it returns the same selection to the tab.
+Open **MIDI → MIDImix**. The controller is a tab inside the MIDI page. The selected control's function and input are listed beside the drawing. **Expand view** opens a larger, resizable controller window; **Close view** (or closing the window) returns the same selection to the tab.
 
 1. Connect your MIDI input using the connection card.
 2. Click a knob, button or fader on the controller drawing.
