@@ -121,7 +121,7 @@ Legend: [x] done, [~] in progress, [ ] not started. "Paused" items wait for Dyla
 - [x] Conductor plan cards sized to their text (the second line sat on the card's edge, overlapping the row below); checked by the layout test.
 - [x] Workflow cleaned: LF line endings, no branch-specific skips (all engine checks run), no screenshot in every log, no self-comparing DLL hash step.
 - [x] Engine and firmware sources unchanged from `nightclaw-research`; full CI passed: all engine and phrase-bank checks, Windows self-tests, UI and MIDI checks, the two-hour render.
-- [ ] Dylan: try the build. Merge only when Dylan asks.
+- [x] Merged into `nightclaw-research` on 16 November 2026, together with PR 45, at Dylan's request.
 
 ## Visual MIDImix mapping (2026-11-15)
 
@@ -136,4 +136,4 @@ Implemented on `codex/nightclaw-midimix`, based on the reviewed PC interface: co
 - [x] Softer edges: no square box around a selected knob (its ring is already heavier), rounded outline on selected buttons and faders, the switch focus ring is a pill around the switch and its caption (all switches), the Map picker's search box is a rounded field.
 - [x] Workflow: removed the `codex/nightclaw-midimix` push trigger.
 - [x] Tests: knob size on the MIDI page, every control name and every possible assignment summary fit, every function name and the column headings fit the Assignments list, labels are unique, the expanded window's Close view and focus, the controller returns to the tab.
-- [ ] At the smallest window the Assignments list shows three rows (more at the default size). Dylan: try the build. Merge only when Dylan asks.
+- [x] Merged with PR 44 into `nightclaw-research` on 16 November 2026 (combined CI run 43965971070 passed). At the smallest window the Assignments list shows three rows (more at the default size).
