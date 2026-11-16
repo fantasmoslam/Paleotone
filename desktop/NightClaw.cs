@@ -46,7 +46,7 @@ partial class NightClaw : Form {
  TableLayoutPanel Sliders(){var t=Table(3);t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,140));t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));return t;}
  public NightClaw(){
   DoubleBuffered=true;Engine.pc_init();Text="NightClaw PC 0.5.0 — Untitled";Font=Ui.Font(10);ForeColor=Bone;BackColor=Dark;
-  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(1280,820);MinimumSize=new Size(1000,700);StartPosition=FormStartPosition.CenterScreen;
+  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(1280,820);MinimumSize=new Size(1024,768);StartPosition=FormStartPosition.CenterScreen;
   var root=Table(1);root.Padding=new Padding(14,5,14,5);root.RowCount=6;
   root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));root.RowStyles.Add(new RowStyle(SizeType.Absolute,54));root.RowStyles.Add(new RowStyle(SizeType.Absolute,40));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,146));root.RowStyles.Add(new RowStyle(SizeType.Absolute,26));Controls.Add(root);
   var title=Table(3);title.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,250));title.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));title.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,210));title.Controls.Add(TextLabel("NIGHTCLAW",25,Bone),0,0);title.Controls.Add(TextLabel("A DINOSAUR WESTERN  /  SYNTH PLAYGROUND",10,Ui.Muted),1,0);title.Controls.Add(new DesertMark{Dock=DockStyle.Fill},2,0);PercentRows(title,1);root.Controls.Add(title,0,0);

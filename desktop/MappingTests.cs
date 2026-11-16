@@ -20,7 +20,7 @@ partial class NightClaw {
   }finally{ResetMidiNotes();midiRouter.Channel=oldChannel;midiBindings.CopyFrom(saved);midiAppActive=oldActive;Engine.pc_scene(0);RefreshAll();dirty=oldDirty;UpdateMidiMap();}
   ClientSize=new Size(1008,729);tabs.SelectedIndex=5;midiViews.SelectedIndex=1;Application.DoEvents();CheckBounds(this);CheckTypography(midiViews);CheckText(midiViews);CheckHelp(midiViews);midimixSurface.SetLayer(true);UiCheck(midimixSurface.Selected.Id=="knob:2:1","Solo view changed selected knob");midimixSurface.SetLayer(false);
   using(var picker=new MidiDestinationPicker(midiCatalog,midimixSurface.Selected,null)){picker.Show(this);Application.DoEvents();CheckBounds(picker);CheckTypography(picker);CheckText(picker);picker.Close();}
-  WithExpandedSurface(window=>{window.Show(this);Application.DoEvents();CheckBounds(window);CheckTypography(window);CheckText(window);CheckHelp(window);UiCheck(midimixSurface.Height>300,"Expanded controller too small");window.Close();});
+  WithExpandedSurface(window=>{window.Show(this);Application.DoEvents();CheckBounds(window);CheckTypography(window);CheckText(window);CheckHelp(window);typeof(Form).GetMethod("OnActivated",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(window,new object[]{EventArgs.Empty});UiCheck(midiAppActive,"Expanded controller does not accept MIDI while focused");UiCheck(midimixSurface.Height>300,"Expanded controller too small");window.Close();});
   midiViews.SelectedIndex=0;
  }
 }
