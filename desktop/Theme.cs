@@ -98,7 +98,7 @@ sealed class SoftTabs:TabControl {
  // The main pages' headers are drawn by a PageStrip instead (Windows measures tab captions without Clayborn,
  // so its own tabs cannot be sized to them): the control keeps a one-pixel header and only holds the pages.
  public void HideHeaders(){ItemSize=new Size(1,1);headersHidden=true;}
- bool headersHidden;
+ bool headersHidden;public bool HeadersHidden{get{return headersHidden;}}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount&&!headersHidden;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
  protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();base.OnSelectedIndexChanged(e);}
 }

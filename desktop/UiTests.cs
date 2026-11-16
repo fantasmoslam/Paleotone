@@ -13,7 +13,7 @@ partial class NightClaw {
   Size need=wrap?TextRenderer.MeasureText(text,font,new Size(Math.Max(1,box.Width),int.MaxValue),Measure|TextFormatFlags.WordBreak):TextRenderer.MeasureText(text,font,Size.Empty,Measure);
   UiCheck(need.Width<=box.Width+2&&need.Height<=box.Height+2,"Text does not fit: "+what+" \""+text+"\" needs "+need+" in "+box.Size);}
  void CheckText(Control parent){foreach(Control c in parent.Controls){if(!c.Visible||c is TreeView||c is DataGridView||c is NumericUpDown)continue;
-  var tabsControl=c as SoftTabs;if(tabsControl!=null){for(int i=0;i<tabsControl.TabCount;i++){Rectangle r=tabsControl.GetTabRect(i);r.Inflate(-3,-4);FitsText(tabsControl.TabPages[i].Text,tabsControl.Font,r,false,"tab");UiCheck(tabsControl.GetTabRect(i).Right<=tabsControl.ClientSize.Width,"Tab strip overflows: "+tabsControl.TabPages[i].Text);}}
+  var tabsControl=c as SoftTabs;if(tabsControl!=null&&!tabsControl.HeadersHidden){for(int i=0;i<tabsControl.TabCount;i++){Rectangle r=tabsControl.GetTabRect(i);r.Inflate(-3,-4);FitsText(tabsControl.TabPages[i].Text,tabsControl.Font,r,false,"tab");UiCheck(tabsControl.GetTabRect(i).Right<=tabsControl.ClientSize.Width,"Tab strip overflows: "+tabsControl.TabPages[i].Text);}}
   var strip=c as PageStrip;if(strip!=null){for(int i=0;i<strip.TabCount;i++){Rectangle r=strip.TabRect(i);FitsText(strip.Caption(i),strip.Font,r,false,"page tab");UiCheck(r.Right<=strip.ClientSize.Width,"Page tabs overflow: "+strip.Caption(i));}}
   var button=c as SoftButton;if(button!=null)FitsText(button.Text,button.Font,button.TextBox,(button.TextFlags&TextFormatFlags.WordBreak)!=0,"button");
   else if(c is SoftToggle)FitsText(c.Text,c.Font,new Rectangle(0,0,c.Width-42,c.Height),false,"switch");
