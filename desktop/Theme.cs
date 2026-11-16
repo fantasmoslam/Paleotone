@@ -79,9 +79,27 @@ sealed class ScrollRail:Control {
  void MoveTo(int y){Value=(int)Math.Round(Math.Max(0,Math.Min(1,(y-22)/(double)Math.Max(1,Height-44)))*max);}
  protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button==MouseButtons.Left){dragging=true;Capture=true;MoveTo(e.Y);}}protected override void OnMouseMove(MouseEventArgs e){base.OnMouseMove(e);if(dragging)MoveTo(e.Y);}protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);dragging=false;Capture=false;}protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)dragging=false;base.OnMouseCaptureChanged(e);}
 }
+// The main page tabs: each as wide as its Clayborn caption, drawn like the performance banks' tabs.
+sealed class PageStrip:Control {
+ readonly TabControl pages;const int Gap=4,Side=18;
+ public PageStrip(TabControl target){pages=target;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);TabStop=true;Font=Ui.Font(11);BackColor=Ui.Bg;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.PageTabList;AccessibleName="Pages";pages.SelectedIndexChanged+=(o,e)=>Invalidate();pages.ControlAdded+=(o,e)=>Invalidate();}
+ public int TabCount{get{return pages.TabCount;}}
+ public string Caption(int i){return pages.TabPages[i].Text;}
+ // where tab i is drawn; its caption is centred inside, Side pixels clear of each edge
+ public Rectangle TabRect(int i){int x=0;for(int k=0;k<pages.TabCount;k++){int w=TextRenderer.MeasureText(pages.TabPages[k].Text,Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width+2*Side;if(k==i)return new Rectangle(x,2,w,Height-4);x+=w+Gap;}return Rectangle.Empty;}
+ protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.Clear(Ui.Bg);g.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<pages.TabCount;i++){Rectangle r=TabRect(i);bool sel=i==pages.SelectedIndex;Ui.Fill(g,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,12);Ui.Text(g,Caption(i),Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(g,new RectangleF(r.X+r.Width/2-12,r.Bottom-6,24,2),Ui.Active,1);}}
+ protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;for(int i=0;i<pages.TabCount;i++)if(TabRect(i).Contains(e.Location)){pages.SelectedIndex=i;break;}}
+ protected override bool IsInputKey(Keys k){return k==Keys.Left||k==Keys.Right||base.IsInputKey(k);}
+ protected override void OnKeyDown(KeyEventArgs e){int n=pages.TabCount;if(n>0&&(e.KeyCode==Keys.Left||e.KeyCode==Keys.Right)){pages.SelectedIndex=(pages.SelectedIndex+(e.KeyCode==Keys.Right?1:n-1))%n;e.Handled=true;return;}base.OnKeyDown(e);}
+ protected override void OnGotFocus(EventArgs e){Invalidate();base.OnGotFocus(e);}protected override void OnLostFocus(EventArgs e){Invalidate();base.OnLostFocus(e);}
+}
 sealed class SoftTabs:TabControl {
- public SoftTabs(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);SizeMode=TabSizeMode.Normal;ItemSize=new Size(0,40);Padding=new Point(18,8);   /* each tab as wide as its own caption (a fixed width wide enough for the longest one does not fit six at 1024 x 768) */Font=Ui.Font(11);}
- protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
+ public SoftTabs(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);SizeMode=TabSizeMode.Fixed;ItemSize=new Size(145,40);Padding=new Point(12,8);Font=Ui.Font(11);}
+ // The main pages' headers are drawn by a PageStrip instead (Windows measures tab captions without Clayborn,
+ // so its own tabs cannot be sized to them): the control keeps a one-pixel header and only holds the pages.
+ public void HideHeaders(){ItemSize=new Size(1,1);headersHidden=true;}
+ bool headersHidden;
+ protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount&&!headersHidden;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
  protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();base.OnSelectedIndexChanged(e);}
 }
 sealed class DesertMark:Control {
