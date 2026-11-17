@@ -42,6 +42,8 @@ jobs:
           build/host/test_profiles
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_bank desktop/phrases/tests/test_bank.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_bank   # (the bank wired into the Lead: its share, its families, its forms as taken)
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_parts desktop/phrases/tests/test_parts.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_parts   # (the bass's, accompaniment's and drums' banks, and the answers between parts)
           sh desktop/phrases/profiles.sh --out build/profiles
           cmp build/profiles/phrase_profiles.h firmware/src/dsp/phrase_profiles.h   # (measured again: a voice changed means profiles.sh again)
           cmp build/profiles/profiles.md desktop/phrases/profiles.md

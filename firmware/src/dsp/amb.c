@@ -2064,6 +2064,10 @@ static void desktop_develop_sequences(void){
  }
 }
 #endif
+#ifdef EN_DESKTOP
+static int xp_holds(int l);
+static int xp_seq_note(int l, int *vel);
+#endif
 static void seq_tick(void)                       /* a sixteenth: the sequences' steps, the repeats */
 {
     static const uint8_t DT[6] = {2, 3, 4, 6, 8, 16};   /* the repeats' times (the echo's), in sixteenths */
@@ -2128,7 +2132,13 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
                 vel = q.acc >> st & 1u ? 120 : 120 - 86 * par[P_SACCENT] / 100;   /* the root accented (Accent 50: 77,
                                                                                * as Synth Seeker's 121 and 77); nothing
                                                                                * more (no hidden level: spec 3) */
-                pluck_voice(l, played, vel, 0);
+#ifdef EN_DESKTOP
+                if (xp_holds(l))
+                    played = -1;                 /* (a bank phrase plays instead: the loop's step unheard, its dice
+                                                  * as ever) */
+                else
+#endif
+                    pluck_voice(l, played, vel, 0);
             }
             sq_pos[l] = seq_next(&q, st);
             if (fxm >> EN_FX_RETURN & 1u && sq_pos[l] >= 4)   /* (the grid's Return: round its first four steps) */
@@ -2136,6 +2146,17 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
             sq_wrap[l] = (uint8_t)(sq_pos[l] <= st);
             en_loop_pos[l] = (uint8_t)st;
         }
+#ifdef EN_DESKTOP
+        {
+            int xv = 0;
+            const int xn = xp_seq_note(l, &xv);  /* (the bank phrase's note, if one is due: xp_*) */
+            if (xn >= 0) {
+                pluck_voice(l, xn, xv, 0);
+                played = xn;
+                vel = xv;
+            }
+        }
+#endif
         if (!l && admitted) {                    /* the repeats: A always, B only into a rest */
             if (pe(P_TAPA) && (n = seq_tap(&sq_hist[0], DT[par[P_TAPAT] % 6], &v)) >= 0)
                 pluck_voice(0, n, v * pe(P_TAPA) / 100, 1);   /* (pe: PERFORM's Energy moves them too) */
@@ -2830,17 +2851,32 @@ static void ld_idea_new(ld_motif_t *m, float in)   /* a fresh idea for the line 
  * taken from its note (if there's room). Then it is a motif like any other: remembered, varied, answered and brought
  * back by the Lead's own rules, its marks played (ld_pb_note), its answers and restraint by desktop/phrases/RULES.md */
 static uint8_t ld_pb_share;
+static uint8_t xp_share[4];                      /* (the other parts' Banks: desktop's xp_*, below) */
+static void xp_call(int from, int job, int gap);
+static uint32_t xp_rng;
 static uint32_t ld_pb_rng = 0x51ED270Bu;
 static int16_t ld_pb_recent[8], ld_pb_last = -1;
 static uint8_t ld_pb_ri;
 static unsigned ld_pb_count;                     /* (ideas taken from the bank since the piece began: a readout) */
 void en_desktop_bank(int part, int share)
 {
+    const uint8_t v = (uint8_t)(share < 0 ? 0 : share > 100 ? 100 : share);
     if (part == PB_LEAD)
-        ld_pb_share = (uint8_t)(share < 0 ? 0 : share > 100 ? 100 : share);
+        ld_pb_share = v;
+    else if (part > PB_LEAD && part <= PB_DRUMS)
+        xp_share[part] = v;                      /* (the bass's, the accompaniment's, the drums': xp_*) */
 }
-int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: ideas taken; 2: the last family (-1 none) */
+static unsigned xp_count_of(int p, int answers);
+int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: ideas taken; 2: the last family (-1 none);
+                                                  * 10 + part: a part's share; 20 + part: its phrases taken (the Lead's:
+                                                  * its answers to the others); 30 + part: its answers to another's call */
 {
+    if (field >= 10 && field < 14)
+        return field == 10 ? ld_pb_share : xp_share[field - 10];
+    if (field >= 20 && field < 24)
+        return (int)xp_count_of(field - 20, 0);
+    if (field >= 30 && field < 34)
+        return (int)xp_count_of(field - 30, 1);
     return field == 0 ? ld_pb_share : field == 1 ? (int)ld_pb_count : field == 2 ? ld_pb_last : -1;
 }
 #ifdef EN_HOST
@@ -2930,22 +2966,24 @@ static int ld_pb_pick(int job)                   /* a family for the job (-1: an
     }
     return -1;
 }
-static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's form as a motif over the chord now,
-                                                  * its marks with it; moved bk0 octaves (-99: to the octave nearest the
-                                                  * register's centre); 0 if it can't be (none of its notes kept) */
+/* family f's form over the chord now, any part's: its degrees over the chord root (in a seven-note scale as written,
+ * in any other the checker's reading; a drum's its hit kinds), LD_REST a rest (rests running together one), a
+ * breath a sixteenth's rest taken from its note, marks with them; cap entries at most. Its entries, -1 if it has no
+ * notes */
+static int pb_render(int f, int form, int8_t *off, uint8_t *dur, uint8_t *mk, int cap)
 {
     const pb_family_t *F = &PB_FAM[f];
     const pb_note_t *q = &PB_NOTE[F->first[form]];
-    const int nq = F->n[form], ns = nsteps ? nsteps : 7, r = ld_cdeg(0), c0 = ns + ns / 2 - r + ld_reg;
-    int8_t dg[LD_MOTN];
-    int16_t mp[LD_MOTN];
-    int i, k = 0, nd = 0, e = 0, sum = 0, bk = 0, bd = 1 << 30;
+    const int nq = F->n[form], ns = nsteps ? nsteps : 7, r = ld_cdeg(0), drum = F->part == PB_DRUMS;
+    int8_t dg[32];
+    int16_t mp[32];
+    int i, k = 0, nd = 0, e = 0;
     for (i = 0; i < nq; i++)
-        if (q[i].deg != PB_REST && nd < LD_MOTN)
+        if (q[i].deg != PB_REST && nd < cap && nd < 32)
             dg[nd++] = q[i].deg;
     if (!nd)
-        return 0;
-    if (ns != 7) {                               /* (another scale: the checker's reading) */
+        return -1;
+    if (ns != 7 && !drum) {                      /* (another scale: the checker's reading) */
         static const int8_t ION[7] = {0, 2, 4, 5, 7, 9, 11}, AEO[7] = {0, 2, 3, 5, 7, 8, 10};
         int8_t sc[12];
         int minor = 0;
@@ -2953,37 +2991,47 @@ static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's f
             sc[i] = (int8_t)steps[i], minor |= steps[i] == 3;
         pb_pent_map(dg, nd, sc, ns, minor ? AEO : ION, ((r % ns) + ns) % ns, mp);
     }
-    for (i = 0; i < nq && e < LD_MOTN; i++) {
+    for (i = 0; i < nq && e < cap; i++) {
         if (q[i].deg == PB_REST) {
-            if (e && m->off[e - 1] == LD_REST && m->dur[e - 1] + q[i].len <= 255)
-                m->dur[e - 1] = (uint8_t)(m->dur[e - 1] + q[i].len);
+            if (e && off[e - 1] == LD_REST && dur[e - 1] + q[i].len <= 255)
+                dur[e - 1] = (uint8_t)(dur[e - 1] + q[i].len);
             else
-                m->off[e] = (int8_t)LD_REST, m->mk[e] = 0, m->dur[e++] = q[i].len;
+                off[e] = (int8_t)LD_REST, mk[e] = 0, dur[e++] = q[i].len;
             continue;
         }
-        if (ns != 7 && mp[k] == PB_GONE) {       /* (let go: the note before held through its time) */
+        if (ns != 7 && !drum && mp[k] == PB_GONE) {   /* (let go: the note before held through its time) */
             k++;
             if (e)
-                m->dur[e - 1] = (uint8_t)(m->dur[e - 1] + q[i].len);
+                dur[e - 1] = (uint8_t)(dur[e - 1] + q[i].len);
             continue;
         }
-        if (ns == 7)
-            m->off[e] = q[i].deg;
+        if (ns == 7 || drum)
+            off[e] = q[i].deg;
         else {
             const int s = mp[k], o = s >= 0 ? s / 12 : -((-s + 11) / 12), c = s - 12 * o;
             int j = 0;
             while (j < ns - 1 && steps[j] != c)
                 j++;
-            m->off[e] = (int8_t)(j + ns * o - r);
+            off[e] = (int8_t)(j + ns * o - r);
         }
         k++;
-        m->mk[e] = (uint8_t)(q[i].mark & ~PB_BREATH);
-        if ((q[i].mark & PB_BREATH) && q[i].len > 1 && e + 2 <= LD_MOTN) {   /* (the breath: a sixteenth's rest) */
-            m->dur[e++] = (uint8_t)(q[i].len - 1);
-            m->off[e] = (int8_t)LD_REST, m->mk[e] = 0, m->dur[e++] = 1;
+        mk[e] = (uint8_t)(q[i].mark & ~PB_BREATH);
+        if ((q[i].mark & PB_BREATH) && q[i].len > 1 && e + 2 <= cap) {   /* (the breath: a sixteenth's rest) */
+            dur[e++] = (uint8_t)(q[i].len - 1);
+            off[e] = (int8_t)LD_REST, mk[e] = 0, dur[e++] = 1;
         } else
-            m->dur[e++] = q[i].len;
+            dur[e++] = q[i].len;
     }
+    return e;
+}
+static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's form as a motif over the chord now,
+                                                  * its marks with it; moved bk0 octaves (-99: to the octave nearest the
+                                                  * register's centre); 0 if it can't be (none of its notes kept) */
+{
+    const int ns = nsteps ? nsteps : 7, c0 = ns + ns / 2 - ld_cdeg(0) + ld_reg;
+    int i, k = 0, e = pb_render(f, form, m->off, m->dur, m->mk, LD_MOTN), sum = 0, bk = 0, bd = 1 << 30;
+    if (e < 0)
+        return 0;
     for (i = 0, k = 0; i < e; i++)               /* (the octave nearest the register's centre) */
         if (m->off[i] != LD_REST)
             sum += m->off[i], k++;
@@ -3955,12 +4003,17 @@ static int ld_pb_drop(void)
     ld_pb_unans = 1;
     return 1;
 }
-static void ld_unanswered(void)                  /* the answer not played: its time a silence (the call's length) */
+static void ld_unanswered(int gap)               /* the answer not played: its time a silence (the call's length);
+                                                  * half the time, if another part's Bank is on, another part answers in
+                                                  * it (xp_*; gap: sixteenths before it may) */
 {
+    const int f = ld_bank[ld_slot].fam;
     ld_pb_wait = 0;
 #ifdef EN_HOST
     en_lead_unanswered++;
 #endif
+    if (f >= 0 && (xp_share[PB_BASS] || xp_share[PB_ACCOMP] || xp_share[PB_DRUMS]) && (seq_rand(&xp_rng) & 1u))
+        xp_call(PB_LEAD, PB_FAM[f].job, gap);
     ld_pair_end((ld_pb_clen + 15) / 16);
 }
 /* (RULES.md) the answer window: a bank call's answer waits while another part has the Conductor's foreground (the
@@ -3977,7 +4030,7 @@ static int ld_pb_hold(void)
     }
     if (ld_slot && !ld_pb_unans && (desktop_role == 4 || ++ld_pb_wait > 8)) {
         ld_pb_unans = 1;
-        ld_unanswered();
+        ld_unanswered(0);
         return 1;
     }
     if ((!ld_slot || ld_pb_unans) && ++ld_pb_wait > 8) {   /* (the theme, or the call after one left unanswered:
@@ -3991,6 +4044,442 @@ static int ld_pb_hold(void)
 #ifdef EN_DESKTOP
 static int desktop_auto=1;
 void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
+#endif
+#ifdef EN_DESKTOP
+/* ------------------------------------------- the other parts' banks (desktop; desktop/phrases/RULES.md) --- */
+/* The bass (Sequence 2), the accompaniment (Sequence) and the drums (the Skin drums) each have a Bank: the chance, at
+ * a 4-bar window's first bar, that the part plays one of its bank's phrases in place of its own loop or beat, then its
+ * loop again (the loop going on unheard beneath it, its dice as ever). A sequence's phrase starts only in a window the
+ * Conductor gives that part, or the whole ensemble (any window with the Conductor off), never in closing space, and
+ * only one sequence's at a time; never in Pattern mode, a written pattern, Lock, or STAMPEDE's held Sequence 2. The
+ * drums' phrase may start in any window but closing space, and a transition family is a fill ending the window (in
+ * place of the beat's own). The family: for the arc's moment, the tempo, the scale and the mode's mood (the Lead's
+ * rules), none of the part's last 8; its form by intensity, a step at a time (restrained, the idea, intense). Notes:
+ * degrees over the chord root as it is at each note (the loop's own way: the Transpose setting's, the scale's), in the
+ * part's register, the root and '>' notes at the accent's velocity, the rest at the loop's; the drums' hit kinds as
+ * the beat's own (an accent a little harder). A sequence's notes ring by its Decay: short, slur, scoop and breath are
+ * not played there. Answers between parts: a call (a sequence's opening, statement, suspension, continuation or
+ * transition) is answered by another part (the Lead, at twice the others' chance, the other sequence, or the drums)
+ * with its bank's answer family, a beat after the call, unless the call's job leaves it unanswered (the Lead's table);
+ * a bank call the Lead leaves unanswered is answered half the time by the bass, the accompaniment or the drums
+ * (Conductor's foreground part first). An answer is never answered. 0 everywhere: nothing of this, no dice drawn */
+#define XP_MAX 32
+#define XP_NONE (-127)
+typedef struct {
+    int16_t fam, recent[8];
+    uint8_t form, ri, lvl, ans, e, n, left, on;
+    int8_t off[XP_MAX], now, oct;                /* (oct: the octaves a sequence's phrase is moved, to stay
+                                                  * in the notes the part can play, 24 .. 108) */
+    uint8_t dur[XP_MAX], mk[XP_MAX], nmk;
+    unsigned count, answers;
+} xp_t;
+static xp_t xp[4];                               /* (by PB_ part; [PB_LEAD] only counts the Lead's answers to them) */
+static uint32_t xp_rng = 0x2545F491u;
+static struct { int8_t from; uint8_t job; uint32_t at; } xc = {-1, 0, 0};   /* (a call waiting for its answer) */
+#ifdef EN_HOST
+volatile unsigned en_xp_phr[4], en_xp_ans[4], en_xp_calls, en_xp_unans;   /* (phrases taken, answers played; calls
+                                                  * offered to another part, and those left unanswered) */
+volatile int16_t en_xp_fam[4];                   /* (the family a part plays now, -1 none) */
+volatile uint8_t en_xp_form[4], en_xp_lvl[4], en_xp_isans[4];
+volatile int16_t en_xp_note[4];                  /* (the note or hit sounded this sixteenth, -1 none) */
+volatile uint8_t en_xp_dir[4];                   /* (the Conductor's role when the phrase began) */
+volatile uint32_t en_xp_start[4];
+#endif
+static int xp_layer(int p) { return p == PB_ACCOMP ? 0 : 1; }   /* (a sequence part's layer) */
+static void xp_stop(int p)
+{
+    xp[p].fam = -1;
+    xp[p].on = 0;
+    xp[p].now = XP_NONE;
+#ifdef EN_HOST
+    en_xp_fam[p] = -1;
+#endif
+}
+static void xp_reset(void)
+{
+    int p, k;
+    for (p = 0; p < 4; p++) {
+        xp_stop(p);
+        for (k = 0; k < 8; k++)
+            xp[p].recent[k] = -1;
+        xp[p].ri = xp[p].lvl = 0;
+        xp[p].count = xp[p].answers = 0;
+    }
+    xc.from = -1;
+    xp_rng = 0x2545F491u ^ rng ^ (uint32_t)par[P_TEMPO] * 0x9E3779B1u ^ (uint32_t)par[P_MODE] * 0x85EBCA77u ^
+             (uint32_t)par[P_ROOT] * 0xC2B2AE3Du;   /* (the seed's and the piece's own, read, not drawn from) */
+}
+static int xp_can(int p)                         /* the part may play its bank now */
+{
+    if (!xp_share[p])
+        return 0;
+    if (p == PB_DRUMS) {
+#ifdef EN_LEGACY_TEST_BANK
+        return 0;
+#else
+        return par[P_SKLEVEL] > 0;
+#endif
+    }
+    {
+        const int l = xp_layer(p);
+        return !par[P_SMODE] && !sq_written[l] && !lock && par[l ? P_SEQ2 : P_SEQ] > 0 && !(l && heavy_profile());
+    }
+}
+static int xp_band(void) { const int t = par[P_TEMPO]; return t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST; }
+static int xp_len(int f) { const pb_family_t *F = &PB_FAM[f]; int i, t = 0; for (i = 0; i < F->n[PB_F_IDEA]; i++) t += PB_NOTE[F->first[PB_F_IDEA] + i].len; return t; }
+/* a family of part p for the job (-1: any but the answer's; an answer: weighted to one that answers job `cj`), its
+ * idea len sixteenths long (0 any); -1 none */
+static int xp_pick(int p, int job, int cj, int len)
+{
+    const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7;
+    uint32_t tot = 0, x = 0;
+    int f, k, pass;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass)
+            x = seq_rand(&xp_rng) % tot;
+        for (f = 0; f < PB_NFAM; f++) {
+            const pb_family_t *F = &PB_FAM[f];
+            int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+                    (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) ? (F->moods & moods ? 4 : 1) : 0;
+            if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
+                w *= 4;
+            for (k = 0; k < 8 && w; k++)
+                if (xp[p].recent[k] == f)
+                    w = 0;
+            if (!pass)
+                tot += (uint32_t)w;
+            else if (x < (uint32_t)w)
+                return f;
+            else
+                x -= (uint32_t)w;
+        }
+        if (!tot)
+            return -1;
+    }
+    return -1;
+}
+static int xp_job(void)                          /* the job the arc's moment wants (the Lead's, ld_pb_job, its own dice) */
+{
+    const uint32_t x = seq_rand(&xp_rng) % 3u;
+    static const uint8_t FLOW[3] = {PB_J_STATEMENT, PB_J_CONTINUATION, PB_J_SUSPENSION},
+                         SOLO[3] = {PB_J_STATEMENT, PB_J_CONTINUATION, PB_J_TRANSITION},
+                         BRIDGE[3] = {PB_J_SUSPENSION, PB_J_TRANSITION, PB_J_WITHDRAWAL};
+    return ar_sec == EN_SEC_EMERGE ? PB_J_OPENING : ar_sec == EN_SEC_BRIDGE ? BRIDGE[x]
+         : ar_sec == EN_SEC_SOLO   ? (ar_rise > 0.8f ? PB_J_ARRIVAL : SOLO[x])
+                                   : FLOW[x];
+}
+static int xp_form(int lvl, float in)            /* (restrained escalation, as the Lead's) */
+{
+    const int want = in < 0.1f ? 0 : in >= 0.7f ? 2 : 1, cap = lvl >= 2 ? 1 : lvl + 1, lv = want < cap ? want : cap;
+    return lv == 0 ? PB_F_RESTRAINED : lv == 2 ? PB_F_INTENSE : PB_F_IDEA;
+}
+static int xp_semis(int p, int d)                /* (degree d over the scale's root in sequence part p's register,
+                                                  * as a note: its octave knob's, Sequence 2's shift) */
+{
+    const int l = xp_layer(p), ns = nsteps ? nsteps : 7, o = (d + 64 * ns) / ns - 64, k = (d + 64 * ns) % ns;
+    return 48 + par[P_ROOT] % 12 + 12 * (l ? par[P_SEQ2OCT] + en_s2oct_shift : par[P_SEQOCT]) + 12 * o +
+           (nsteps ? steps[k] : 2 * k);
+}
+static int xp_start(int p, int f, int ans)       /* part p plays family f now (ans: as an answer); 1 if it can */
+{
+    xp_t *X = &xp[p];
+    int form = xp_form(X->lvl, ld_level()), e;
+    if (!PB_FAM[f].n[form])
+        form = PB_F_IDEA;
+    e = pb_render(f, form, X->off, X->dur, X->mk, XP_MAX);
+    if (e <= 0)
+        return 0;
+    X->fam = (int16_t)f;
+    X->form = (uint8_t)form;
+    X->n = (uint8_t)e;
+    X->oct = 0;
+    if (p != PB_DRUMS) {                         /* (the whole phrase an octave up or down if the part's register
+                                                  * would clip it, on any chord root: its shape kept) */
+        int i, lo = 999, hi = -999;
+        for (i = 0; i < e; i++)
+            if (X->off[i] != LD_REST) {
+                const int a = xp_semis(p, X->off[i]), b = xp_semis(p, X->off[i] + (nsteps ? nsteps : 7) - 1);
+                lo = a < lo ? a : lo;
+                hi = b > hi ? b : hi;
+            }
+        while (lo + 12 * X->oct < 24 && hi + 12 * (X->oct + 1) <= 108)
+            X->oct++;
+        while (hi + 12 * X->oct > 108 && lo + 12 * (X->oct - 1) >= 24)
+            X->oct--;
+    }
+    X->e = X->left = 0;
+    X->ans = (uint8_t)ans;
+    X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
+    X->recent[X->ri] = (int16_t)f;
+    X->ri = (uint8_t)((X->ri + 1) & 7);
+    X->count++;
+    if (ans)
+        X->answers++;
+#ifdef EN_HOST
+    en_xp_phr[p]++;
+    if (ans)
+        en_xp_ans[p]++;
+    en_xp_fam[p] = (int16_t)f;
+    en_xp_form[p] = (uint8_t)form;
+    en_xp_lvl[p] = X->lvl;
+    en_xp_isans[p] = (uint8_t)ans;
+    en_xp_dir[p] = (uint8_t)desktop_role;
+    en_xp_start[p] = sixteenth;
+#endif
+    return 1;
+}
+static int xp_lead_free(void)                    /* the Lead free to answer: its bank on, nothing of its own playing or
+                                                  * due, no key held, not in Emerge, past Lead in */
+{
+    return ld_pb_share && desktop_auto && ld_key < 0 && !ld_n && ld_due != 1 && ld_audible() &&
+           !(ld_cap & CP_ANS) && ar_sec != EN_SEC_EMERGE && ar_bar >= par[P_LDIN];
+}
+static int xp_lead_answer(int f)                 /* the Lead's answer to another part's call: family f's form as
+                                                  * a phrase of its own, its marks played, then its own pairs as they
+                                                  * were (nothing of its memory, its dice or its blocks touched) */
+{
+    ld_motif_t m;
+    xp_t *X = &xp[PB_LEAD];
+    const int r = ld_cdeg(0), ns = nsteps ? nsteps : 7, want = xp_form(X->lvl, ld_level());
+    const int form = PB_FAM[f].n[want] ? want : PB_F_IDEA;
+    int i, lo = 999, hi = -999, sh = 0, last = -1;
+    if (!ld_pb_fill(&m, f, form, -99))
+        return 0;
+    ld_n = m.n;
+    for (i = 0; i < ld_n; i++) {
+        ld_dur[i] = m.dur[i];
+        ld_mk[i] = m.mk[i];
+        ld_dg[i] = m.off[i] == LD_REST ? (int8_t)LD_REST : (int8_t)(r + m.off[i]);
+        if (ld_dg[i] != LD_REST) {
+            const int x = ld_deg_raw(ld_dg[i]);
+            lo = x < lo ? x : lo;
+            hi = x > hi ? x : hi;
+            last = i;
+        }
+    }
+    while (hi + sh > 100 && lo + sh - 12 >= 36)  /* (the register, as lead_plan's) */
+        sh -= 12;
+    while (lo + sh < 36 && hi + sh + 12 <= 100)
+        sh += 12;
+    for (i = 0; i < ld_n; i++) {
+        if (ld_dg[i] != LD_REST)
+            ld_dg[i] = (int8_t)ld_fold(ld_dg[i] + sh / 12 * ns);
+        ld_note[i] = (uint8_t)(ld_dg[i] == LD_REST ? 0 : ld_deg_raw(ld_dg[i]));
+    }
+    if (last >= 0)
+        ld_end = ld_dg[last];
+    ld_role = LR_GUEST;
+    ld_pbphr = 2;
+    ld_i = ld_left = 0;
+    X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
+    X->recent[X->ri] = (int16_t)f;
+    X->ri = (uint8_t)((X->ri + 1) & 7);
+    X->count++;
+    X->answers++;
+    en_lead_role = LR_GUEST;
+#ifdef EN_HOST
+    en_xp_phr[PB_LEAD]++;
+    en_xp_ans[PB_LEAD]++;
+    en_xp_fam[PB_LEAD] = (int16_t)f;
+    en_xp_form[PB_LEAD] = (uint8_t)form;
+    en_xp_lvl[PB_LEAD] = X->lvl;
+    en_xp_dir[PB_LEAD] = (uint8_t)desktop_role;
+    en_xp_start[PB_LEAD] = sixteenth;
+    en_lead_plan_n = ld_n;
+    en_lead_plan_pb = 3;
+    en_lead_plan_fam = (int16_t)f;
+    en_lead_plan_dir = (uint8_t)desktop_role;
+    en_lead_plan_tick = sixteenth;
+    for (i = 0; i < ld_n; i++)
+        en_lead_plan_dg[i] = ld_dg[i], en_lead_plan_dur[i] = ld_dur[i];
+#endif
+    en_lead_phr++;
+    return 1;
+}
+static void xp_call(int from, int job, int gap)  /* a call (from: PB_LEAD or a sequence part) offered for an answer */
+{
+    xc.from = (int8_t)from;
+    xc.job = (uint8_t)job;
+    xc.at = sixteenth + (uint32_t)gap;
+#ifdef EN_HOST
+    en_xp_calls++;
+#endif
+}
+static void xp_answer_due(void)                  /* the waiting call answered now, by whichever part can (once) */
+{
+    int cand[4], w[4], nc = 0, tot = 0, i, x, p, f;
+    if (xc.from < 0 || (int32_t)(sixteenth - xc.at) < 0 || (sixteenth & 3u))
+        return;
+    if (desktop_direction.enabled && desktop_role == 4) {   /* (closing space: no answer) */
+        xc.from = -1;
+        return;
+    }
+    for (p = PB_LEAD; p <= PB_DRUMS; p++) {
+        if (p == xc.from)
+            continue;
+        if (p == PB_LEAD ? !xp_lead_free() : !xp_can(p) || xp[p].fam >= 0 || (p != PB_DRUMS && !sq_audible(xp_layer(p))))
+            continue;
+        cand[nc] = p;
+        w[nc] = p == PB_LEAD ? 2 : 1;
+        if (desktop_direction.enabled && p != PB_LEAD && p != PB_DRUMS && desktop_role == xp_layer(p) + 1 &&
+            xc.from == PB_LEAD)
+            w[nc] = 4;                           /* (the Lead's call: the part in front first) */
+        tot += w[nc++];
+    }
+    if (!nc) {
+        xc.from = -1;
+        return;
+    }
+    x = (int)(seq_rand(&xp_rng) % (uint32_t)tot);
+    for (i = 0; i < nc - 1 && x >= w[i]; i++)
+        x -= w[i];
+    p = cand[i];
+    f = xp_pick(p, PB_J_ANSWER, xc.job, 0);
+    xc.from = -1;
+    if (f < 0)
+        return;
+    if (p == PB_LEAD)
+        xp_lead_answer(f);
+    else
+        xp_start(p, f, 1);
+}
+static void xp_end(int p)                        /* part p's phrase done: a call offered to another part */
+{
+    static const uint8_t CH[8] = {25, 15, 0, 40, 15, 50, 35, 50};   /* (the Lead's: left unanswered, by job) */
+    const int job = PB_FAM[xp[p].fam].job, ans = xp[p].ans;
+    xp_stop(p);
+    if (ans || p == PB_DRUMS || job == PB_J_ANSWER || job == PB_J_ARRIVAL || job == PB_J_WITHDRAWAL)
+        return;
+    if (seq_rand(&xp_rng) % 100u < CH[job]) {
+#ifdef EN_HOST
+        en_xp_unans++;
+#endif
+        return;
+    }
+    xp_call(p, job, ld_level() < 0.3f ? 4 : 3);
+}
+static void xp_window(void)                      /* a bar line: the parts' phrases begun */
+{
+    const unsigned at = sixteenth & 63u;
+    const int space = desktop_direction.enabled && desktop_role == 4;
+    int p, f, c[2], nc = 0;
+    if (space)
+        return;
+    if (!at) {                                   /* (a window's first bar: one sequence's, the drums') */
+        for (p = PB_BASS; p <= PB_ACCOMP; p++)
+            if (xp_can(p) && xp[p].fam < 0 && xp[PB_BASS + PB_ACCOMP - p].fam < 0 && sq_audible(xp_layer(p)) &&
+                (!desktop_direction.enabled || desktop_role == 3 || desktop_role == xp_layer(p) + 1) &&
+                seq_rand(&xp_rng) % 100u < xp_share[p])
+                c[nc++] = p;
+        if (nc) {
+            p = c[nc > 1 ? seq_rand(&xp_rng) & 1u : 0];
+            f = xp_pick(p, xp_job(), -1, 0);
+            if (f < 0)
+                f = xp_pick(p, -1, -1, 0);
+            if (f >= 0)
+                xp_start(p, f, 0);
+        }
+        if (xp_can(PB_DRUMS) && xp[PB_DRUMS].fam < 0 && seq_rand(&xp_rng) % 100u < xp_share[PB_DRUMS]) {
+            int j = xp_job();
+            if (j == PB_J_TRANSITION)
+                j = PB_J_CONTINUATION;           /* (a transition: the fill at the window's end) */
+            f = xp_pick(PB_DRUMS, j, -1, 0);
+            if (f < 0)
+                f = xp_pick(PB_DRUMS, -1, -1, 0);
+            if (f >= 0 && PB_FAM[f].job != PB_J_TRANSITION)
+                xp_start(PB_DRUMS, f, 0);
+        }
+    } else if ((at == 32 || at == 48) && xp_can(PB_DRUMS) && xp[PB_DRUMS].fam < 0 &&
+               seq_rand(&xp_rng) % 100u < xp_share[PB_DRUMS]) {   /* (the fill: ending the window) */
+        f = xp_pick(PB_DRUMS, PB_J_TRANSITION, -1, (int)(64u - at));
+        if (f >= 0)
+            xp_start(PB_DRUMS, f, 0);
+    }
+}
+static void xp_tick(void)                        /* a sixteenth: the parts' phrases go on, begin, answer */
+{
+    int p;
+#ifdef EN_HOST
+    for (p = 0; p < 4; p++)
+        en_xp_note[p] = -1;
+#endif
+    if (!xp_share[PB_BASS] && !xp_share[PB_ACCOMP] && !xp_share[PB_DRUMS] && xc.from < 0) {
+        for (p = PB_BASS; p <= PB_DRUMS; p++)
+            if (xp[p].fam >= 0)
+                xp_stop(p);
+        return;
+    }
+    for (p = PB_BASS; p <= PB_DRUMS; p++)        /* (a part that can't any more: its phrase let go) */
+        if (xp[p].fam >= 0 && !xp_can(p))
+            xp_stop(p);
+    for (p = PB_BASS; p <= PB_DRUMS; p++)        /* (a phrase's last note over: done, before anything begins) */
+        if (xp[p].fam >= 0 && !xp[p].left && xp[p].e >= xp[p].n)
+            xp_end(p);
+    if (!(sixteenth & 15u))
+        xp_window();
+    xp_answer_due();
+    for (p = PB_BASS; p <= PB_DRUMS; p++) {
+        xp_t *X = &xp[p];
+        X->now = XP_NONE;
+        X->on = X->fam >= 0;
+        if (!X->on)
+            continue;
+        if (!X->left) {
+            X->now = X->off[X->e];
+            X->nmk = X->mk[X->e];
+            X->left = X->dur[X->e++];
+        }
+        X->left--;
+    }
+}
+#ifdef EN_HOST
+int en_desktop_part_motif(int f, int form, int8_t *off, uint8_t *dur)   /* (a test's: family f's form as its part
+                                                  * plays it now, up to 32 entries; 0 if none) */
+{
+    uint8_t mk[XP_MAX];
+    const int e = f >= 0 && f < PB_NFAM && form >= 0 && form < PB_NFORMS && PB_FAM[f].n[form]
+                      ? pb_render(f, form, off, dur, mk, XP_MAX) : 0;
+    return e < 0 ? 0 : e;
+}
+#endif
+static unsigned xp_count_of(int p, int answers) { return p >= 0 && p < 4 ? (answers ? xp[p].answers : xp[p].count) : 0; }
+static int xp_holds(int l) { return xp[l ? PB_BASS : PB_ACCOMP].on; }   /* (a sequence's phrase in flight) */
+static int xp_seq_note(int l, int *vel)          /* the note a sequence's phrase sounds this sixteenth, -1 none */
+{
+    const xp_t *X = &xp[l ? PB_BASS : PB_ACCOMP];
+    const int tr = par[P_TRANS];
+    int d, n;
+    if (!X->on || X->now == XP_NONE || X->now == LD_REST)
+        return -1;
+    d = X->now + (tr == 2 ? 0 : ld_cdeg(0)) + (mvm & EN_MV_TRANSPOSE ? 3 : 0);   /* (over the chord root, as the
+                                                  * loop is: Transpose's setting; BERLIN's Transpose held) */
+    n = xp_semis(l ? PB_BASS : PB_ACCOMP, d) + 12 * X->oct + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);
+    n = n < 24 ? 24 : n > 108 ? 108 : n;
+    *vel = (X->nmk & PB_ACCENT) || ((X->now % (nsteps ? nsteps : 7)) + (nsteps ? nsteps : 7)) % (nsteps ? nsteps : 7) == 0 ? 120 : 120 - 86 * par[P_SACCENT] / 100;
+#ifdef EN_HOST
+    en_xp_note[l ? PB_BASS : PB_ACCOMP] = (int16_t)n;
+#endif
+    return n;
+}
+#ifndef EN_LEGACY_TEST_BANK
+static int xp_drum_hit(int *vel)                 /* the drums' phrase's hit this sixteenth: its kind (0 none, -1 no
+                                                  * phrase: the beat's own) */
+{
+    const xp_t *X = &xp[PB_DRUMS];
+    if (!X->on)
+        return -1;
+    if (X->now == XP_NONE || X->now == LD_REST)
+        return 0;
+    {
+        const int k = X->now, v = k == 2 ? 113 : k == 3 ? 97 : k == 4 ? 88 : 76;
+        *vel = X->nmk & PB_ACCENT ? (v + 14 > 127 ? 127 : v + 14) : v;
+#ifdef EN_HOST
+        en_xp_note[PB_DRUMS] = (int16_t)k;
+#endif
+        return k;
+    }
+}
+#endif
 #endif
 static void lead_tick(void)                      /* a sixteenth: the phrase goes on, or the breath */
 {
@@ -4092,10 +4581,14 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
                                                   * block's next pair (or the theme due); after a block's last, 1 or 2
                                                   * bars more, then the roll */
     ld_n = 0;
+#ifdef EN_DESKTOP
+    if (ld_role == LR_GUEST)                     /* (its answer to another part's call: its own pairs as they were) */
+        return;
+#endif
     if (ld_role == LR_CALL || ld_role == LR_SEQ || ld_role == LR_FRAG) {
 #ifdef EN_DESKTOP
         if (ld_role == LR_CALL && ld_pb_drop()) {   /* (a bank call left unanswered: RULES.md) */
-            ld_unanswered();
+            ld_unanswered(ld_int < 0.3f ? 4 : 3);
             return;
         }
 #endif
@@ -4164,6 +4657,18 @@ static void wild_tick(int st)
     if (st == 0 && call_wait) call_wait--;
     if (en_frozen || (mutes & EN_M_WILD)) return;
 #ifndef EN_LEGACY_TEST_BANK
+#ifdef EN_DESKTOP
+    int xv = 0;
+    const int xk = par[P_SKLEVEL] ? xp_drum_hit(&xv) : -1;   /* (the drums' bank phrase, in place of the beat: xp_*) */
+    if (xk >= 0) {
+        if (xk && (en_load <= 75u || xk == 2)) {
+            taiko_hit((unsigned)xk, xv, par[P_SKDECAY]);
+#ifdef EN_HOST
+            en_skin_hits++;
+#endif
+        }
+    } else
+#endif
     if (par[P_SKLEVEL]) {
         int density=par[P_SKDENS];
 #ifdef EN_DESKTOP
@@ -4226,6 +4731,7 @@ static void tick(void)
         en_drum_pos[d] = (uint8_t)st;
 #ifdef EN_DESKTOP
     desktop_update();
+    xp_tick();                                   /* (the other parts' Banks: their phrases, their answers) */
 #endif
     seq_tick();
     lead_tick();
@@ -5043,6 +5549,9 @@ void en_init(void)
     ld_key = -1;
     theme_pc = -1;                               /* (no piece's written theme till en_piece_theme) */
     ld_reseed();
+#ifdef EN_DESKTOP
+    xp_reset();
+#endif
     dr_on[0] = dr_on[1] = dr_midi[0] = dr_midi[1] = 0;
     dr_lvl[0] = dr_lvl[1] = 0.0f;
     ch_live = 0;                                 /* (Choir from rest) */
@@ -5293,6 +5802,9 @@ static void drain(void)
             ar_start();                          /* (BERLIN) a piece (changed, or back to its recipe) from its arc's
                                                   * start: its intros (Emerge), or Flow at once */
             ld_reseed();                         /* (the Lead's ideas new: a new piece; its phrase let go) */
+#ifdef EN_DESKTOP
+            xp_reset();                          /* (the other parts' Banks: their dice, their phrases let go) */
+#endif
             ld_seed();                           /* (a written theme, if the piece has one) */
             lead_off();
             break;

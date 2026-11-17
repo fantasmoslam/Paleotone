@@ -214,7 +214,8 @@ void en_lead_forget(void);                      /* (PERFORM's top key) the Lead 
 /* (BERLIN, the Lead's memory) its phrases' roles: a pair's call (an open ending) and answer (closed), a sentence's
  * sequence and fragment, its cadence (the run); the role of the phrase playing, and a count of its phrases so far (for
  * tests: a phrase begins where the count moves) */
-enum { LR_CALL, LR_ANSWER, LR_SEQ, LR_FRAG, LR_CADENCE };
+enum { LR_CALL, LR_ANSWER, LR_SEQ, LR_FRAG, LR_CADENCE, LR_GUEST };   /* (LR_GUEST, desktop: its answer to
+                                                  * another part's bank call) */
 extern volatile uint8_t en_lead_role, en_lead_phr;
 #define FM_NREC_HOST 16                         /* (the voices batch, item 5) fm1_open's FM recipes (fm.c's FM_NREC) */
 #ifdef EN_HOST

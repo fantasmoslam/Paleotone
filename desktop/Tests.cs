@@ -52,12 +52,19 @@ static class Tests {
   data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save conductor");
   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0,"load conductor");
   Check(Engine.pc_direction_get(0)==1&&Engine.pc_direction_get(1)==93&&Engine.pc_direction_get(2)==77&&Engine.pc_direction_get(3)==123456,"direction persisted");
-  Engine.pc_bank_set(0,75);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save bank");
-  Engine.pc_init();Check(Engine.pc_bank_get(0)==0,"a new project's Lead bank is off");Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_bank_get(0)==75,"Lead bank persisted");
+  Engine.pc_bank_set(0,75);Engine.pc_bank_set(1,40);Engine.pc_bank_set(2,60);Engine.pc_bank_set(3,25);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save bank");
+  Engine.pc_init();for(int p=0;p<4;p++)Check(Engine.pc_bank_get(p)==0,"a new project's phrase bank "+p+" is off");Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_bank_get(0)==75&&Engine.pc_bank_get(1)==40&&Engine.pc_bank_get(2)==60&&Engine.pc_bank_get(3)==25,"every part's phrase bank persisted");
+  for(int p=1;p<4;p++)Engine.pc_bank_set(p,0);
   Engine.pc_bank_set(0,100);int banked=0;
   for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);banked+=Engine.pc_bank_stat(1);Engine.pc_play(0);}
   Check(banked>0,"the Lead takes ideas from the phrase bank");Engine.pc_bank_set(0,0);
   log.AppendLine("PASS: conductor and Lead bank persisted; all twenty directed scenes finite, bounded and audible with the bank on ("+banked+" bank ideas).");
+  // Every part's bank on: each scene twenty seconds (a window the Conductor gives a sequence comes by then).
+  int[] taken=new int[4];for(int p=0;p<4;p++)Engine.pc_bank_set(p,100);
+  for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*20)>.0001,"every bank on: scene audible "+i);for(int p=1;p<4;p++)taken[p]+=Engine.pc_bank_stat(20+p);taken[0]+=Engine.pc_bank_stat(20);Engine.pc_play(0);}
+  Check(taken[1]+taken[2]>0,"the sequences play phrases from their banks");Check(taken[3]>0,"the Skin drums play phrases from their bank");
+  for(int p=0;p<4;p++)Engine.pc_bank_set(p,0);
+  log.AppendLine("PASS: every part's phrase bank persisted; all twenty scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists): each
   // track on three of them plays audibly, finite and bounded, and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);

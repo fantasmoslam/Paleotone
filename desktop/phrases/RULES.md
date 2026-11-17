@@ -1,4 +1,4 @@
-# The Lead's answer and restraint rules
+# The answer and restraint rules
 
 These rules act only while the **Lead bank** is above Off. At Off the Lead plays exactly as in 0.4. The engine code
 is in `firmware/src/dsp/amb.c` (`ld_pb_hold`, `ld_pb_drop`, `ld_pair_end`, and the form choice in `ld_pb_take`).
@@ -28,5 +28,39 @@ long the Lead may keep talking, and how fast it may get louder in shape.
 6. **Harmony and register.** Also already in place: a bank answer is played in its call's octave, its held notes are
    fitted to the chord sounding, and a bank idea is placed in the octave nearest the Lead's register.
 
-What these rules don't do yet: other parts answering the Lead, and the Lead answering them. That is the next item,
-with the bass, accompaniment and drum banks.
+# The other parts' banks, and the answers between parts
+
+The bass is **Sequence 2**, the accompaniment is the **Sequence**, and the drums are the **Skin drums**. Each has its
+own bank on the Conductor page (Sequence bank, Sequence 2 bank, Skin drums bank), Off by default. At Off the part
+plays exactly as in 0.4, and with every bank at Off nothing below happens and no dice are drawn. The engine code is
+`xp_*` in `firmware/src/dsp/amb.c`; the tests are in `tests/test_parts.c`.
+
+7. **A phrase in place of the loop.** At the first bar of each four-bar window, a part whose bank is up may play one
+   of its bank's phrases (one or two bars) instead of its own loop or beat, then its loop or beat comes back. The
+   loop keeps running unheard underneath, with its own dice, so the part picks up exactly where it would have been,
+   and with only that part's bank up nothing else in the music changes (the tests compare every other note against
+   Bank 0).
+8. **Its turn.** With the Conductor on, a sequence starts a phrase only in a window where the Conductor gives it the
+   front, or gives it to everyone; never in closing space, and only one sequence's own phrase at a time. The drums
+   may start one in any window but closing space, and a drum fill (a transition family) is placed so that it ends
+   the window, in place of the beat's own fill.
+9. **The family.** As the Lead's: the job the arc's moment wants (an opening in Emerge, then statements,
+   continuations and suspensions, an arrival at the top of a rise, transitions and withdrawals in the Bridge), the
+   tempo, the scale and the mode's mood, none of the part's last eight. Its form climbs a step at a time (rule 4).
+10. **The notes.** A sequence plays the phrase's degrees over the chord root as it is at each note, as its loop does
+    (and through the same Transpose setting), in its own register; a phrase that would go below the part's lowest
+    note moves up an octave whole. The chord root and accented notes take the loop's accent velocity, the others its
+    normal one. The sequences' notes ring by their Decay, so the short, slur, scoop and breath marks aren't played
+    there. The drums play the written hits with the beat's own strengths, an accent a little harder. Pattern mode, a
+    written pattern, Lock and STAMPEDE's held Sequence 2 keep their own notes: no phrases there.
+11. **Answers between parts.** When a sequence's phrase that is a call (an opening, statement, suspension,
+    continuation or transition) ends, another part may answer it a beat later with its bank's answer family: the
+    Lead (twice as likely as the others, when its bank is up and it is free), the other sequence, or the drums. The
+    call's job sets how often it is left unanswered instead, with the Lead's table (rule 2). When the Lead leaves a
+    bank call unanswered (rule 2, or its window didn't open), the bass, the accompaniment or the drums answer it half
+    the time, the part in front first. An answer is never answered, there are none in closing space, and the Lead
+    never answers in Emerge or while the keys are playing. The Lead's answer is a phrase of its own between its
+    pairs: it doesn't change the Lead's memory or ideas, and its own pairs carry on after it.
+
+What isn't covered: the drums never call, only answer; the Lead's own (non-bank) phrases aren't answered by other
+parts; and how often each part plays a phrase is set only by its bank control.

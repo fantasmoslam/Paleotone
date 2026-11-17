@@ -21,8 +21,8 @@ sealed class MidiCatalog {
  public int ParameterTarget(int p){return parameter[p];}
  void Add(int id,string name,string category,MidiFeature feature,int index,int low,int high,string description){var d=new MidiDestination{Id=id,Name=name,Category=category,Feature=feature,Index=index,Low=low,High=high,Description=description};byId.Add(id,d);All.Add(d);}
  public MidiCatalog(string[] legacy,Func<int,string> parameterHelp){
-  for(int i=0;i<43;i++){int low=i<4?-50:0,high=i==11?4096:100;MidiFeature f=i<4?MidiFeature.Macro:i==11?MidiFeature.Master:i>=12&&i<=14?MidiFeature.Conductor:i>=16&&i<=20?MidiFeature.Command:i==42?MidiFeature.Conductor:MidiFeature.Parameter;int index=i<4?i:i>=12&&i<=14?(i==14?4:i-11):i==42?5:1000+i-16;
-   string cat=i<4?"Performance/Macros":i==11?"System/Output":i>=12&&i<=14||i==20?"Composition/Conductor":i>=16&&i<=19?"Performance/Transport":i==42?"Parts/Lead/Phrases":"Parts";
+  for(int i=0;i<MidiBindings.TargetCount;i++){int low=i<4?-50:0,high=i==11?4096:100;MidiFeature f=i<4?MidiFeature.Macro:i==11?MidiFeature.Master:i>=12&&i<=14?MidiFeature.Conductor:i>=16&&i<=20?MidiFeature.Command:i>=42?MidiFeature.Conductor:MidiFeature.Parameter;int index=i<4?i:i>=12&&i<=14?(i==14?4:i-11):i>=42?5+i-42:1000+i-16;
+   string cat=i<4?"Performance/Macros":i==11?"System/Output":i>=12&&i<=14||i==20?"Composition/Conductor":i>=16&&i<=19?"Performance/Transport":i==42?"Parts/Lead/Phrases":i==43?"Parts/Sequence/Phrases":i==44?"Parts/Sequence 2/Phrases":i==45?"Parts/Skin drums/Phrases":"Parts";
    Add(i,legacy[i],cat,f,index,low,high,i<4?"Temporary performance macro. Centre is off.":"Control "+legacy[i]+".");
   }
   var groups=new Dictionary<int,string>();for(int g=0;g<Engine.pc_tool_group_count();g++){string name=Marshal.PtrToStringAnsi(Engine.pc_tool_group_name(g));for(int j=0;j<12;j++){int p=Engine.pc_tool_group_param(g,j);if(p>=0&&!groups.ContainsKey(p))groups.Add(p,Category(name));}}

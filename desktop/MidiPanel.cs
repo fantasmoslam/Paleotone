@@ -12,7 +12,7 @@ partial class NightClaw {
   "Drone - Tone","Drone - Movement","Drone - Reverb","Sequence - Tone","Sequence - Movement","Sequence - Reverb","Lead - Tone","Lead - Movement","Lead - Reverb",
   "Sequence 2 - Tone","Sequence 2 - Movement","Sequence 2 - Reverb","Atmosphere - Tone","Atmosphere - Movement","Atmosphere - Reverb",
   "Skin drums - Tone","Skin drums - Ghosts","Skin drums - Reverb","Creature calls - Tone","Creature calls - Auto chance","Creature calls - Reverb",
-  "Lead - Phrase bank"};
+  "Lead - Phrase bank","Sequence - Phrase bank","Sequence 2 - Phrase bank","Skin drums - Phrase bank"};
  sealed class MidiGrid : DataGridView {public MidiGrid(){DoubleBuffered=true;}}
  void BuildMidi(){EnsureMidiCatalog();
   var tab=new TabPage("MIDI"){BackColor=Dark};tabs.TabPages.Add(tab);var root=Table(2);root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));tab.Controls.Add(root);
