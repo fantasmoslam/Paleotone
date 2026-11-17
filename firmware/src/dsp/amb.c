@@ -2278,6 +2278,12 @@ static uint8_t ld_draws;
 #include "phrase_pent.h"
 #include "phrase_profiles.h"
 static void ld_pb_reset(void);
+/* (the answer and restraint rules, desktop/phrases/RULES.md: while the Lead bank is on, ld_pb_share above 0) the
+ * level of the bank's last idea drawn (0 restrained, 1 the idea, 2 intense: the next at most a step up, never intense
+ * twice running); the last bank call left unanswered (never two running); pairs in a row with under two bars' rest;
+ * beats an answer has waited for its window; the call's length in sixteenths */
+static uint8_t ld_pb_lvl, ld_pb_unans, ld_pb_run, ld_pb_wait;
+static uint16_t ld_pb_clen;
 static uint8_t ld_pbphr;                         /* (the phrase planned: 1 a bank motif's, 2 its family's answer form) */
 static uint8_t ld_mk[LD_MOTN], ld_offat, ld_detach, ld_slur, ld_mvel = 90;   /* (its marks; the tick left at which the note
                                                   * playing is let go, 0 none; the next note its own attack; the MIDI
@@ -2288,6 +2294,11 @@ int8_t en_lead_plan_dg[LD_MOTN];
 uint8_t en_lead_plan_dur[LD_MOTN], en_lead_plan_n, en_lead_plan_pb;
 int16_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
                                                   * slurred, scooped; breaths; notes cut to the voice's longest) */
+uint8_t en_lead_plan_dir;                        /* (the Conductor's foreground when the phrase was planned) */
+uint32_t en_lead_plan_tick;                      /* (the sixteenth it was planned on) */
+volatile unsigned en_lead_unanswered, en_lead_pb_draws, en_lead_capped;   /* (bank calls left unanswered; bank ideas
+                                                  * drawn; rests lengthened by the cap) */
+volatile uint8_t en_lead_pb_lvl;                 /* (the last bank idea's level: 0 restrained, 1 the idea, 2 intense) */
 #endif
 #define LD_PBANS (ld_pbphr == 2)
 #define LD_MVEL ld_mvel
@@ -2812,11 +2823,12 @@ static void ld_idea_new(ld_motif_t *m, float in)   /* a fresh idea for the line 
  * not one of the last 8 drawn, its mood the mode's 4 times as likely (Phrygian dark and tense, Aeolian dark and
  * searching, Dorian searching and still, the minor pentatonic still and searching, the major still and grand, the
  * major modes grand and searching; a fast Solo wild and grand too, the Bridge still); none for the job, any job's.
- * Its form by intensity: restrained under 0.1 (Emerge), intense from 0.7 (the rise's top), else the idea. Its degrees
+ * Its form by intensity: restrained under 0.1 (Emerge), intense from 0.7 (the rise's top), else the idea, climbing
+ * one step at a time (restrained, then the idea, then intense; RULES.md, rule 4). Its degrees
  * are over the chord root in a seven-note scale: in any other scale read through phrase_pent.h (the checker's
  * reading, note for note; a note let go, the note before it held through its time); a breath mark a sixteenth's rest
  * taken from its note (if there's room). Then it is a motif like any other: remembered, varied, answered and brought
- * back by the Lead's own rules. Its marks other than the breath are not yet played */
+ * back by the Lead's own rules, its marks played (ld_pb_note), its answers and restraint by desktop/phrases/RULES.md */
 static uint8_t ld_pb_share;
 static uint32_t ld_pb_rng = 0x51ED270Bu;
 static int16_t ld_pb_recent[8], ld_pb_last = -1;
@@ -2856,6 +2868,8 @@ static void ld_pb_reset(void)
     ld_pb_ri = 0;
     ld_pb_last = -1;
     ld_pb_count = 0;
+    ld_pb_lvl = ld_pb_unans = ld_pb_run = ld_pb_wait = 0;
+    ld_pb_clen = 0;
     ld_pb_rng = 0x51ED270Bu ^ ld_rng ^ rng ^ (uint32_t)par[P_TEMPO] * 0x9E3779B1u ^ (uint32_t)par[P_MODE] * 0x85EBCA77u ^
                 (uint32_t)par[P_ROOT] * 0xC2B2AE3Du;   /* (the seed's and the piece's own, read, not drawn from: the
                                                   * Lead's dice start the same in every piece and every seed) */
@@ -3001,7 +3015,12 @@ static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's
         f = ld_pb_pick(-1);
     if (f < 0)
         return 0;
-    form = th ? PB_F_IDEA : in < 0.1f ? PB_F_RESTRAINED : in >= 0.7f ? PB_F_INTENSE : PB_F_IDEA;
+    {                                            /* (restrained escalation: by intensity, at most a step above the
+                                                  * last bank idea's level, never intense twice running) */
+        const int want = th ? 1 : in < 0.1f ? 0 : in >= 0.7f ? 2 : 1, cap = ld_pb_lvl >= 2 ? 1 : ld_pb_lvl + 1,
+                  lv = want < cap ? want : cap;
+        form = lv == 0 ? PB_F_RESTRAINED : lv == 2 ? PB_F_INTENSE : PB_F_IDEA;
+    }
     if (!PB_FAM[f].n[form])
         form = PB_F_IDEA;
     if (!ld_pb_fill(m, f, form, -99))
@@ -3010,6 +3029,11 @@ static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's
     ld_pb_ri = (uint8_t)((ld_pb_ri + 1) & 7);
     ld_pb_last = (int16_t)f;
     ld_pb_count++;
+    ld_pb_lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
+#ifdef EN_HOST
+    en_lead_pb_lvl = ld_pb_lvl;
+    en_lead_pb_draws++;
+#endif
     LD_DK(LK_BANK);
     return 1;
 }
@@ -3444,6 +3468,8 @@ static void lead_plan(void)                      /* the next phrase: the group's
     keys = ld_role == LR_ANSWER && !ld_slot && (ld_cap & CP_ANS);
     ld_cap &= (uint8_t)~CP_ANS;
 #ifdef EN_DESKTOP
+    if (ld_role == LR_ANSWER)
+        ld_pb_unans = 0;                         /* (a call answered: the next bank call may be left unanswered) */
     ld_pbphr = 0;                                /* (a bank motif's phrase: its marks played; a call's answer its
                                                   * family's answer form, as written, in the call's octave, its ending
                                                   * its own) */
@@ -3597,11 +3623,17 @@ static void lead_plan(void)                      /* the next phrase: the group's
         ld_end = ld_dg[last];
     ld_i = 0;
     ld_left = 0;
+#ifdef EN_DESKTOP
+    for (i = 0, ld_pb_clen = 0; i < ld_n; i++)
+        ld_pb_clen = (uint16_t)(ld_pb_clen + ld_dur[i]);
+#endif
     en_lead_role = ld_role;
 #if defined EN_HOST && defined EN_DESKTOP
     en_lead_plan_n = ld_n;                       /* (the phrase as planned: a test's) */
     en_lead_plan_pb = ld_pbphr;
     en_lead_plan_fam = t.fam;
+    en_lead_plan_dir = (uint8_t)desktop_role;
+    en_lead_plan_tick = sixteenth;
     for (i = 0; i < ld_n; i++)
         en_lead_plan_dg[i] = ld_dg[i], en_lead_plan_dur[i] = ld_dur[i];
 #endif
@@ -3872,9 +3904,90 @@ static void lead_release(int id)
         ld_key = -1;
         lead_off();
         ld_rest = 2;                             /* (its own phrases back after two bars) */
+#ifdef EN_DESKTOP
+        ld_pb_run = 0;
+#endif
         cp_off();
     }
 }
+/* a pair done (after an answer or the cadence; extra: bars of silence more, a call left unanswered keeping its
+ * answer's time): a breath of (1 + 4 (1 - intensity)) (1.5 - Phrases) bars, then the block's next pair (or the theme
+ * due); after a block's last, 1 or 2 bars more, then the roll. While the Lead bank is on, never more than three pairs
+ * running with under two bars' rest between them: the third's rest two bars (RULES.md) */
+static void ld_pair_end(int extra)
+{
+    const int g = (int)((1.0f + 4.0f * (1.0f - ld_int)) * (1.5f - (float)pe(P_LDENS) * 0.01f) + 0.5f) + extra;
+    if (ld_cap & CP_NEXT) {                      /* (after the keys' answer: the next block, its first offspring, at the
+                                                  * bar line after a breath, not on the roll) */
+        ld_cap &= (uint8_t)~CP_NEXT;
+        ld_due = 2;
+        ld_rest = (uint8_t)g;
+    } else {
+        ld_due = (uint8_t)(ld_pair < ld_blen || ld_cb ? 2 : 0);
+        ld_rest = (uint8_t)(ld_due ? g : g + 1 + (int)(seq_rand(&ld_rng) & 1u));
+    }
+#ifdef EN_DESKTOP
+    if (ld_pb_share) {
+        if (ld_rest >= 2)
+            ld_pb_run = 0;
+        else if (++ld_pb_run >= 3) {
+            ld_rest = 2;
+            ld_pb_run = 0;
+#ifdef EN_HOST
+            en_lead_capped++;
+#endif
+        }
+    }
+#endif
+}
+#ifdef EN_DESKTOP
+/* (RULES.md) a bank call left unanswered, its job's chance: an arrival or a withdrawal already closes, a suspension or
+ * a transition hangs; never two running, never the theme (slot 0), never the keys' call, never inside a sentence */
+static int ld_pb_drop(void)
+{
+    static const uint8_t CH[8] = {25, 15, 0, 40, 15, 50, 35, 50};   /* (PB_J_ order: opening, statement, answer,
+                                                  * suspension, continuation, arrival, transition, withdrawal) */
+    const int f = ld_bank[ld_slot].fam;
+    if (!ld_pb_share || !ld_slot || f < 0 || (ld_cap & CP_ANS) || ld_sent)
+        return 0;
+    if (ld_pb_unans || seq_rand(&ld_pb_rng) % 100u >= CH[PB_FAM[f].job])
+        return 0;                                /* (answered: lead_plan clears the mark when it plans the answer) */
+    ld_pb_unans = 1;
+    return 1;
+}
+static void ld_unanswered(void)                  /* the answer not played: its time a silence (the call's length) */
+{
+    ld_pb_wait = 0;
+#ifdef EN_HOST
+    en_lead_unanswered++;
+#endif
+    ld_pair_end((ld_pb_clen + 15) / 16);
+}
+/* (RULES.md) the answer window: a bank call's answer waits while another part has the Conductor's foreground (the
+ * Sequence's or Sequence 2's) or its closing space, a beat at a time, two bars at most; then it is let go unanswered
+ * (in the closing space at once), but the theme's, and the answer to a call after one left unanswered, are played
+ * after all. 1: wait */
+static int ld_pb_hold(void)
+{
+    const int other = desktop_role == 1 || desktop_role == 2 || desktop_role == 4;
+    if (!ld_pb_share || !desktop_direction.enabled || ld_role != LR_CALL || ld_sent || (ld_cap & CP_ANS) ||
+        ld_bank[ld_slot].fam < 0 || !other) {
+        ld_pb_wait = 0;
+        return 0;
+    }
+    if (ld_slot && !ld_pb_unans && (desktop_role == 4 || ++ld_pb_wait > 8)) {
+        ld_pb_unans = 1;
+        ld_unanswered();
+        return 1;
+    }
+    if ((!ld_slot || ld_pb_unans) && ++ld_pb_wait > 8) {   /* (the theme, or the call after one left unanswered:
+                                                  * answered after all) */
+        ld_pb_wait = 0;
+        return 0;
+    }
+    return 1;
+}
+#endif
 #ifdef EN_DESKTOP
 static int desktop_auto=1;
 void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
@@ -3911,10 +4024,15 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
     if(desktop_direction.enabled&&desktop_theme_due&&!ld_n&&ld_due!=1){ld_cb=1;desktop_theme_due=0;}
 #endif
     if (!ld_n && ld_due == 1) {                  /* inside a pair (or a sentence): the next phrase on the first beat
-                                                  * after its breath */
+                                                  * after its breath (with the Lead bank on and the Conductor, a bank
+                                                  * call's answer in its window: ld_pb_hold) */
         if (ld_gap)
             ld_gap--;
-        else if (!(sixteenth & 3u))
+        else if (!(sixteenth & 3u)
+#ifdef EN_DESKTOP
+                 && !ld_pb_hold()
+#endif
+        )
             lead_plan(), planned = 1;
     } else if (!(sixteenth & 15u) && !ld_n) {    /* a bar line, between pairs */
         if (ld_rest)
@@ -3975,20 +4093,16 @@ static void lead_tick(void)                      /* a sixteenth: the phrase goes
                                                   * bars more, then the roll */
     ld_n = 0;
     if (ld_role == LR_CALL || ld_role == LR_SEQ || ld_role == LR_FRAG) {
+#ifdef EN_DESKTOP
+        if (ld_role == LR_CALL && ld_pb_drop()) {   /* (a bank call left unanswered: RULES.md) */
+            ld_unanswered();
+            return;
+        }
+#endif
         ld_due = 1;
         ld_gap = (uint8_t)(ld_int < 0.3f ? 4 : 3);
-    } else {
-        const int g = (int)((1.0f + 4.0f * (1.0f - ld_int)) * (1.5f - (float)pe(P_LDENS) * 0.01f) + 0.5f);
-        if (ld_cap & CP_NEXT) {                  /* (after the keys' answer: the next block, its first offspring, at the
-                                                  * bar line after a breath, not on the roll) */
-            ld_cap &= (uint8_t)~CP_NEXT;
-            ld_due = 2;
-            ld_rest = (uint8_t)g;
-        } else {
-            ld_due = (uint8_t)(ld_pair < ld_blen || ld_cb ? 2 : 0);
-            ld_rest = (uint8_t)(ld_due ? g : g + 1 + (int)(seq_rand(&ld_rng) & 1u));
-        }
-    }
+    } else
+        ld_pair_end(0);
 }
 /* the phrase in flight ended now (the scale or the key turned: its notes were rendered in the old one): the note let
  * go (not a key's), the rest not played; on the next tick the phrase is done as usual (after a call, its answer, in

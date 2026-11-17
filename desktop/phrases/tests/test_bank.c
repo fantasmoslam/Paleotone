@@ -8,7 +8,8 @@
  *   a form taken as a motif keeps its rhythm whole (its total length; a breath a sixteenth's rest from its note),
  *   in a seven-note scene its degrees as written (an octave apart at most), in any other its line's shape (the
  *   checker's five-note reading) with a note let go held by the one before; the same seed plays the same;
- *   a bank call answered by its family's answer form as written; its marks played as the voice can sound them.
+ *   a bank call answered by its family's answer form as written; its marks played as the voice can sound them;
+ *   the answer and restraint rules (RULES.md) kept, and the keys first.
  *   gcc -std=c99 -Wall -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o test_bank desktop/phrases/tests/test_bank.c \
  *       firmware/src/dsp/amb.c pt.o -lm */
 #define _POSIX_C_SOURCE 200809L
@@ -329,6 +330,125 @@ static void answers_and_marks(int piece, int voice, unsigned *marks, int *answer
           "scene %d, Bank 0: bank answers or marks played", piece);
 }
 
+
+/* the answer and restraint rules (desktop/phrases/RULES.md), at the Bank given, the Conductor on: a bank call's answer
+ * never planned while another part has the foreground or the closing space (the theme's, after its two bars' wait,
+ * excepted); some bank calls left unanswered, never two running, their answer's time a silence at least the call's
+ * length; never more than three exchanges without two bars' silence between them; a bank idea's form at most a step above the last
+ * one's, never intense twice running */
+extern uint8_t en_lead_plan_dir;
+extern uint32_t en_lead_plan_tick;
+extern volatile unsigned en_lead_unanswered, en_lead_pb_draws, en_lead_capped;
+extern volatile uint8_t en_lead_pb_lvl;
+int en_desktop_direction_stat(int);
+typedef struct { int calls, unans, twice, short_sil, early, wins, esc, draws, runmax, capped, counted; } rules_t;
+static void rules(int piece, int bank, rules_t *r, int busy)
+{
+    uint8_t phr, prole = 255;
+    long b, blocks = (long)SECS * 44100 / 256;
+    int pbank = 0, pslot = 0, plen = 0, punans = 0, lvl = 0, run = 0, i;
+    unsigned draws, un0, cap0;
+    (void)un0;
+    uint32_t ptick = 0;
+    start(piece, 7391, bank, -1);
+    if (busy)                                    /* (the Lead's Phrases all the way up: its rests their shortest) */
+        en_set(P_LDENS, en_param_info(P_LDENS)->hi);
+    phr = en_lead_phr;
+    draws = en_lead_pb_draws;
+    un0 = en_lead_unanswered;
+    cap0 = en_lead_capped;
+    for (b = 0; b < blocks; b++) {
+        en_render(buf, 256, 2048);
+        if (en_lead_pb_draws != draws) {         /* (a bank idea drawn: its level against the last's) */
+            const int l = en_lead_pb_lvl;
+            if (en_lead_pb_draws == draws + 1) {
+                r->esc += l > lvl + 1 || (lvl == 2 && l == 2);
+                if (getenv("BANK_DEBUG") && (l > lvl + 1 || (lvl == 2 && l == 2)))
+                    printf("escalation %d: %d after %d\n", piece, l, lvl);
+                r->draws++;
+            }
+            lvl = l;
+            draws = en_lead_pb_draws;
+        }
+        if (en_lead_phr != phr) {
+            const int role = en_lead_role, pb = en_lead_plan_pb, slot = en_lead_slot;
+            int len = 0;
+            phr = en_lead_phr;
+            for (i = 0; i < en_lead_plan_n; i++)
+                len += en_lead_plan_dur[i];
+            const int prev_un = punans;
+            if (prole != 255 && (long)(en_lead_plan_tick - (ptick + (uint32_t)plen)) >= 32)
+                run = 0;                         /* (two bars' silence or more before it: a new exchange) */
+            if (pbank) {                         /* (the bank call before: answered, or not) */
+                r->calls++;
+                if (role != LR_ANSWER) {
+                    r->unans++;
+                    r->twice += punans;
+                    r->short_sil += (long)(en_lead_plan_tick - ptick) < 2L * plen;
+                    punans = 1;
+                } else
+                    punans = 0;
+            }
+            if (role == LR_ANSWER)               /* (any call answered between: not two running) */
+                punans = 0;
+            if (role == LR_ANSWER && pb == 2) {
+                r->wins++;
+                if (slot && !prev_un && (en_lead_plan_dir == 1 || en_lead_plan_dir == 2 || en_lead_plan_dir == 4)) {
+                    r->early++;
+                    if (getenv("BANK_DEBUG"))
+                        printf("answer outside its window: scene %d, foreground %d\n", piece, en_lead_plan_dir);
+                }
+            }
+            if (role == LR_CALL || (role == LR_SEQ && prole != LR_SEQ)) {
+                if (++run > r->runmax)
+                    r->runmax = run;
+                r->counted++;
+            }
+            pbank = role == LR_CALL && pb == 1 && slot != 0;
+            pslot = slot;
+            plen = len;
+            ptick = en_lead_plan_tick;
+            prole = (uint8_t)role;
+        }
+    }
+    (void)pslot;
+    r->capped += (int)(en_lead_capped - cap0);
+    if (!bank)
+        CHECK(en_lead_unanswered == un0 && en_lead_capped == cap0, "scene %d, Bank 0: the rules act (%u unanswered, %u capped)",
+              piece, en_lead_unanswered - un0, en_lead_capped - cap0);
+}
+/* the keys in front, with the bank on: a key cuts the Lead's own phrase at once, and its own phrases wait two bars
+ * after the key is let go */
+extern void en_lead_key(int, int);
+static void keys_first(int piece)
+{
+    long b, n = 0, blocks = (long)SECS * 44100 / 256;
+    int bar0, cut = 0, waited = 1;
+    uint8_t phr;
+    start(piece, 7391, 100, -1);
+    for (b = 0; b < blocks && !(en_lead_plan_pb && en_lead_deg >= 0 && b > 2000); b++)
+        en_render(buf, 256, 2048);
+    CHECK(b < blocks, "scene %d: a bank phrase to cut", piece);
+    en_lead_key(0, 1);
+    for (n = 0; n < 400; n++) {                  /* (about two seconds held) */
+        en_render(buf, 256, 2048);
+        cut |= en_lead_deg == 0;
+    }
+    phr = en_lead_phr;
+    for (n = 0; n < 400 && phr == en_lead_phr; n++)
+        en_render(buf, 256, 2048);
+    CHECK(cut && phr == en_lead_phr, "scene %d: the key cut the Lead's phrase and held it (%d)", piece, cut);
+    en_lead_key(0, 0);
+    en_render(buf, 256, 2048);
+    bar0 = en_desktop_direction_stat(1);
+    phr = en_lead_phr;
+    for (n = 0; n < 20000 && en_desktop_direction_stat(1) < bar0 + 2; n++) {
+        en_render(buf, 256, 2048);
+        waited &= phr == en_lead_phr;
+    }
+    CHECK(waited, "scene %d: the Lead's own phrases waited two bars after the key", piece);
+}
+
 int main(void)
 {
     int s, tot[3][4] = {{0}};
@@ -408,6 +528,39 @@ int main(void)
         answers_and_marks(4, -1, m0, &d0, &d0, &d0, 0);
         printf("Bank answers: %d (%d as written); marks: short %u, accent %u, slur %u, scoop %u, breath %u; "
                "the harmonica's notes cut at its longest: %u\n", an, ex, mk[0], mk[1], mk[2], mk[3], mk[4], mh[5]);
+    }
+    {
+        rules_t r1 = {0}, r0 = {0};
+        for (s = 0; s < EN_NPIECES; s++) {
+            rules(s, 100, &r1, 0);
+            rules(s, 0, &r0, 0);
+        }
+        {
+            rules_t rb = {0}, rb0 = {0};
+            for (s = 0; s < EN_NPIECES; s++) {
+                rules(s, 100, &rb, 1);
+                rules(s, 0, &rb0, 1);
+            }
+            CHECK(rb.runmax <= 3, "Bank 100, Phrases up: %d exchanges without two bars' silence (at most 3; %d rests "
+                  "lengthened)", rb.runmax, rb.capped);
+            CHECK(!rb.early && !rb.twice && !rb.short_sil && !rb.esc, "Bank 100, Phrases up: the rules kept (%d %d %d %d)",
+                  rb.early, rb.twice, rb.short_sil, rb.esc);
+            printf("Phrases up: at most %d exchanges running at Bank 100 (%d at Bank 0), %d rests lengthened\n",
+                   rb.runmax, rb0.runmax, rb.capped);
+        }
+        CHECK(r1.wins > 0 && !r1.early, "Bank 100: %d of %d bank answers planned while another part had the foreground",
+              r1.early, r1.wins);
+        CHECK(r1.calls > 0 && 100 * r1.unans >= 10 * r1.calls && 100 * r1.unans <= 50 * r1.calls,
+              "Bank 100: %d of %d bank calls left unanswered", r1.unans, r1.calls);
+        CHECK(!r1.twice, "Bank 100: %d times two bank calls running left unanswered", r1.twice);
+        CHECK(!r1.short_sil, "Bank 100: %d unanswered calls without their answer's silence", r1.short_sil);
+        CHECK(r1.runmax <= 3, "Bank 100: %d exchanges without two bars' silence (at most 3)", r1.runmax);
+        CHECK(r1.draws > 0 && !r1.esc, "Bank 100: %d of %d bank ideas more than a step above the last", r1.esc, r1.draws);
+        printf("Rules at Bank 100: %d of %d bank calls unanswered, %d answers in their window, at most %d exchanges "
+               "running (Bank 0: %d), %d rests lengthened, %d bank ideas stepped\n", r1.unans, r1.calls, r1.wins,
+               r1.runmax, r0.runmax, r1.capped, r1.draws);
+        keys_first(4);
+        keys_first(17);
     }
     printf("Bank 100: %d fresh ideas, %d families drawn; Bank 50: %d of %d the bank's\n", tot[1][0], tot[1][2], tot[2][1],
            tot[2][0]);
