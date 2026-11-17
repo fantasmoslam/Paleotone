@@ -13,8 +13,9 @@ Standing preferences from Dylan, the owner. Follow them in every session.
   When choosing a register, tone, filter or level, start lower, darker and quieter than seems right,
   and let Dylan bring it up.
 - Leads and recorded instruments usually fit the music an octave lower than first tried.
-- Keep the 0.4 sound as the reference and keep the internal synth. Check musical changes with
-  `desktop/compare/compare.sh` (fixed seeds against 0.4) so only the intended scenes change.
+- Keep the internal synth. 0.4 is no longer a constraint (Dylan, 17 November 2026: "we need to move forward
+  without creative constraints"): changes may alter the default sound. `desktop/compare/compare.sh --ref <commit>`
+  stays as a tool to see which scenes a change touched, not as a rule that renders must match.
 - Don't send test renders to prove a sound change unless Dylan asks; he can hear it from a description.
 
 ## Working style
