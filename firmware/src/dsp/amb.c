@@ -173,7 +173,7 @@ typedef struct {
     uint8_t tempo, root, mode, drone, seq, lead, bass;
     uint8_t level[6], density, phrases, length, call;
 } dino_recipe_t;
-static const dino_recipe_t DINO[20] = {
+static const dino_recipe_t DINO[EN_NPIECES] = {
     {"EXTINCTION", 60,2,MODE_PHRYGIAN,0,4,0,0,{45,22,18,0,0,26},18,12,13,0},
     {"STAMPEDE",84,0,MODE_AEOLIAN,1,1,2,1,{32,30,0,28,70,28},28,0,11,7},
     {"RAPTOR NIGHT",68,2,MODE_PHRYGIAN,2,0,4,0,{36,20,24,0,22,34},20,18,15,1},
@@ -194,6 +194,27 @@ static const dino_recipe_t DINO[20] = {
     {"NIGHT RIDER",136,2,MODE_PHRYGIAN,29,8,18,2,{26,0,40,0,70,20},10,0,16,1},
     {"LAST SUNRISE",62,10,MODE_DORIAN,23,8,3,0,{38,20,20,0,0,16},16,12,15,0},
     {"DEEP TIME",60,0,MODE_PENT_MIN,0,4,9,0,{42,14,0,0,0,22},10,0,13,3},
+#ifdef EN_DESKTOP
+#define BALANCE_NEW 179,146,141,130,160,130,169,169,179,151
+    /* NightClaw PC (item 3, 17 November 2026): ten scenes with palettes of their own, desktop only (the modelled
+     * instruments are the desktop's). Voices are list places past the engine's own, as above: the Drone's Sky Str,
+     * Soft Pad, Epic Str, Tremolo, Cellos, Swell, Aah Choir, Star Sky, Strings, Glacier; the Sequence's Harp, Nylon
+     * Gtr, Spiccato, Cello Stc, Pizz, Tpt Stac, Vale Harp, Crystal, VI Mute; the Lead's Tpt Mute, Harmonica, Trumpet,
+     * SoloCello, Tpt Vib, Cellos, Special20, Harmon, Spec Vib (STARFALL's the Theremin, en_piece); Sequence 2's VI
+     * Finger, VI Flat, Timpani, Cello Low, Bass VI, Cello Plk. The modes no other scene uses (Lydian, Mixolydian,
+     * major pentatonic, Ionian) and one dark Aeolian; the fast four (116 BPM and up) the cinematic pieces of grandeur
+     * and discovery Dylan asked for. Their moods for the phrase banks: SCENE_MOODS; their beats: en_piece_beat */
+    {"FIRST LIGHT",66,4,MODE_LYDIAN,21,7,24,0,{36,20,22,0,0,14},16,14,13,2},
+    {"OPEN PLAINS",100,7,MODE_PENT_MAJ,14,30,27,46,{28,22,30,24,30,12},16,12,16,0},
+    {"GREAT MIGRATION",120,2,MODE_MIXOLYDIAN,16,27,22,44,{28,20,30,26,42,16},20,14,16,6},
+    {"THUNDER VALLEY",132,9,MODE_AEOLIAN,31,28,34,48,{26,20,30,24,44,14},22,14,16,1},
+    {"NEW WORLD",116,5,MODE_LYDIAN,30,26,23,35,{30,22,30,24,36,12},18,14,16,2},
+    {"SUMMIT",124,3,MODE_IONIAN,17,35,32,43,{28,18,30,26,40,0},20,14,16,0},
+    {"RIVER CROSSING",96,2,MODE_PENT_MAJ,9,8,28,41,{30,22,28,22,26,14},16,12,16,5},
+    {"STARFALL",60,11,MODE_LYDIAN,18,17,0,0,{38,18,20,0,0,10},12,12,13,3},
+    {"HOMEWARD",70,0,MODE_IONIAN,15,30,25,0,{36,22,22,0,0,0},14,12,15,0},
+    {"LONG HORIZON",108,10,MODE_MIXOLYDIAN,24,33,29,46,{28,22,30,24,30,14},16,14,16,4},
+#endif
 };
 #endif
 int en_piece_replaced(int i)
@@ -206,8 +227,15 @@ int en_piece_replaced(int i)
 }
 int en_piece_beat(int i)
 {
-    static const uint8_t beats[20]={0,0,0,11,0,1,0,0,12,0,0,0,5,0,0,0,0,13,0,0};
-    return en_piece_replaced(i) ? beats[i] : 0;
+    static const uint8_t beats[EN_NPIECES]={0,0,0,11,0,1,0,0,12,0,0,0,5,0,0,0,0,13,0,0
+#ifdef EN_DESKTOP
+        ,0,11,2,4,1,12,6,0,0,9                   /* (the ten: TRAIL, WAR, QUAKE, TRES, OUTRIDER, TALK, SPIRAL; none
+                                                  * where the skin drums are at 0) */
+#endif
+    };
+    if ((unsigned)i >= EN_NPIECES)
+        return 0;
+    return en_piece_replaced(i) || i >= 20 ? beats[i] : 0;
 }
 const char *en_piece_name(int i)
 {
@@ -230,7 +258,11 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         const dino_recipe_t *d=&DINO[i];
         /* Equalize complete arrangements from measured 30-second renders,
          * scaling their relative layer balance together (not the master). */
-        static const uint8_t balance[20]={155,120,165,160,160,185,200,160,190,160,170,180,180,130,160,190,180,190,175,120};
+        static const uint8_t balance[EN_NPIECES]={155,120,165,160,160,185,200,160,190,160,170,180,180,130,160,190,180,190,175,120
+#ifdef EN_DESKTOP
+            ,BALANCE_NEW                         /* (the ten: measured as the twenty were, then a little under them) */
+#endif
+        };
         par[P_TEMPO]=d->tempo; par[P_ROOT]=d->root; par[P_MODE]=d->mode;
         par[P_CVOICE]=EN_NCV+d->drone; par[P_SVOICE]=EN_NSV+d->seq;
         par[P_LVOICE]=EN_NBV+d->lead; par[P_S2VOICE]=EN_NS2V+d->bass;
@@ -257,7 +289,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
           int n;for(n=0;n<6;n++){int v=par[levelpar[n]]*(int)balance[i]/100;par[levelpar[n]]=(int16_t)(v>100?100:v);} }
         par[P_CLVOICE]=d->call; par[P_CLCHANCE]=i==2 ? 45 : 25; par[P_CLTONE]=40;
         par[P_LOCT]=-1;   /* every scene's Lead an octave down (Dylan, 15 November 2026: they fit the music there) */
-        if(i==2)par[P_LVOICE]=3;
+        if(i==2||i==27)par[P_LVOICE]=3;      /* (Raptor Night's and STARFALL's the Theremin) */
         if(i==1) {
             par[P_TEMPO]=54;par[P_MODE]=MODE_PHRYGIAN;par[P_CVOICE]=EN_NCV+25;par[P_S2VOICE]=EN_NS2V+2;par[P_LVOICE]=EN_NBV+10;
             par[P_CHORD]=42;par[P_SEQ]=0;par[P_SEQ2]=84;par[P_SEQ2OCT]=-2;par[P_SEQ2LEN]=16;par[P_LEAD]=35;par[P_LDENS]=0;par[P_SCH1]=100;
@@ -2841,7 +2873,8 @@ static void ld_idea_new(ld_motif_t *m, float in)   /* a fresh idea for the line 
  * or a suspension; Solo a statement, a continuation or a transition, an arrival at the rise's top; the Bridge a
  * suspension, a transition or a withdrawal; the bank's answer family, a cross-part answer, not yet), at the tempo
  * (slow under 80 BPM, mid to 112, fast over), in the scale (a family marked seven notes only kept out of any other),
- * not one of the last 8 drawn, its mood the mode's 4 times as likely (Phrygian dark and tense, Aeolian dark and
+ * not one of the last 8 drawn, its mood the mode's 4 times as likely (the ten desktop scenes: their palette's,
+ * SCENE_MOODS; else Phrygian dark and tense, Aeolian dark and
  * searching, Dorian searching and still, the minor pentatonic still and searching, the major still and grand, the
  * major modes grand and searching; a fast Solo wild and grand too, the Bridge still); none for the job, any job's.
  * Its form by intensity: restrained under 0.1 (Emerge), intense from 0.7 (the rise's top), else the idea, climbing
@@ -2927,8 +2960,22 @@ static int ld_pb_moods(void)
     static const uint8_t M[EN_NMODES] = {
         PB_M_GRAND | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_DARK | PB_M_TENSE, PB_M_GRAND | PB_M_SEARCHING,
         PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING};
+    /* the ten desktop scenes' palettes (DINO): their own moods in place of the mode's, whatever the mode is turned to */
+    static const uint8_t SCENE_MOODS[EN_NPIECES > 20 ? EN_NPIECES - 20 : 1] = {
+        PB_M_STILL | PB_M_SEARCHING,             /* FIRST LIGHT */
+        PB_M_SEARCHING | PB_M_STILL,             /* OPEN PLAINS */
+        PB_M_GRAND | PB_M_WILD,                  /* GREAT MIGRATION */
+        PB_M_TENSE | PB_M_WILD | PB_M_DARK,      /* THUNDER VALLEY */
+        PB_M_GRAND | PB_M_SEARCHING,             /* NEW WORLD */
+        PB_M_GRAND,                              /* SUMMIT */
+        PB_M_SEARCHING | PB_M_GRAND,             /* RIVER CROSSING */
+        PB_M_STILL | PB_M_SEARCHING,             /* STARFALL */
+        PB_M_STILL | PB_M_GRAND,                 /* HOMEWARD */
+        PB_M_SEARCHING | PB_M_GRAND};            /* LONG HORIZON */
     const int md = par[P_MODE];
     int m = md >= 0 && md < EN_NMODES ? M[md] : PB_M_SEARCHING;
+    if (theme_pc >= 20 && theme_pc < EN_NPIECES)
+        m = SCENE_MOODS[theme_pc - 20];
     if (ar_sec == EN_SEC_SOLO && par[P_TEMPO] > 112)
         m |= PB_M_WILD | PB_M_GRAND;
     if (ar_sec == EN_SEC_BRIDGE)

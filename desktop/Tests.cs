@@ -13,16 +13,16 @@ static class Tests {
   Engine.pc_init();Engine.pc_master(2048);int frames=44100*60;var b=new float[256];double slowest=1e9;
   for(int m=0;m<minutes;m++){
    if(m%10==0){Engine.pc_direction_set(0,(m/10)%2);var data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"soak save");Check(Engine.pc_load(data,data.Length)==0,"soak load");}
-   Engine.pc_scene(m%20);Engine.pc_play(1);float peak=0;long t0=clock.ElapsedMilliseconds;
+   Engine.pc_scene(m%Engine.pc_scene_count());Engine.pc_play(1);float peak=0;long t0=clock.ElapsedMilliseconds;
    for(int f=0,k=0;f<frames;f+=128,k++){
     if(k%2000==700)Engine.pc_note_velocity(60+(k/2000)%12,40+(k*7)%88);
     if(k%2000==900)Engine.pc_bend(((k/2000)%5-2)*100);
     if(k%2000==1400){Engine.pc_note_velocity(60+(k/2000)%12,0);Engine.pc_bend(0);}
     Engine.pc_render(b,128);for(int i=0;i<256;i++){if(float.IsNaN(b[i])||float.IsInfinity(b[i])||Math.Abs(b[i])>1.05f)Check(false,"finite bounded audio at minute "+m);peak=Math.Max(peak,Math.Abs(b[i]));}}
-   Check(peak>.0001,"scene "+m%20+" audible at minute "+m);
+   Check(peak>.0001,"scene "+m%Engine.pc_scene_count()+" audible at minute "+m);
    double rt=60000.0/Math.Max(1,clock.ElapsedMilliseconds-t0);slowest=Math.Min(slowest,rt);
    proc.Refresh();GC.Collect();if(m==2){mem0=proc.PrivateMemorySize64;handles0=proc.HandleCount;}
-   if(m%10==9||m==minutes-1)log.AppendLine("minute "+(m+1)+" scene "+m%20+" peak "+peak.ToString("0.000")+" realtime x"+rt.ToString("0")+" private "+(proc.PrivateMemorySize64>>10)+" KB handles "+proc.HandleCount);
+   if(m%10==9||m==minutes-1)log.AppendLine("minute "+(m+1)+" scene "+m%Engine.pc_scene_count()+" peak "+peak.ToString("0.000")+" realtime x"+rt.ToString("0")+" private "+(proc.PrivateMemorySize64>>10)+" KB handles "+proc.HandleCount);
   }
   Engine.pc_panic();proc.Refresh();
   if(minutes>3){Check(proc.PrivateMemorySize64-mem0<16L<<20,"memory grew "+((proc.PrivateMemorySize64-mem0)>>10)+" KB");Check(proc.HandleCount-handles0<32,"handles grew "+(proc.HandleCount-handles0));}
@@ -30,8 +30,8 @@ static class Tests {
   log.AppendLine("PASS: "+minutes+" minutes rendered; slowest minute x"+slowest.ToString("0")+" real time.");File.WriteAllText(Path.Combine(dir,"soak.log"),log.ToString());return 0;
  }catch(Exception e){log.AppendLine("FAIL "+e);File.WriteAllText(Path.Combine(dir,"soak.log"),log.ToString());return 1;}}
  public static int Run(string dir){Directory.CreateDirectory(dir);var log=new StringBuilder();try{
-  Engine.pc_init();Check(Engine.pc_scene_count()==20,"20 scenes");Check(Engine.pc_playing()==0,"silent transport on startup");
-  for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);float p=Render(44100*3);Check(p>.0001,"scene audible "+i);Engine.pc_play(0);log.AppendLine("scene "+i+" "+Engine.SceneName(i)+" peak "+p);}
+  Engine.pc_init();Check(Engine.pc_scene_count()==30,"30 scenes (the 20 factory scenes and the ten with palettes)");Check(Engine.pc_playing()==0,"silent transport on startup");
+  for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);float p=Render(44100*3);Check(p>.0001,"scene audible "+i);Engine.pc_play(0);log.AppendLine("scene "+i+" "+Engine.SceneName(i)+" peak "+p);}
   Engine.pc_scene(2);Engine.pc_planner_set(0,1);Engine.pc_planner_set(5,12345);string a=Plan();Engine.pc_planner_set(5,12345);Check(a==Plan(),"reproducible lookahead");
   Check(Engine.pc_plan_count()>30,"nonempty developed plan");int prior=-1;
   for(int i=0;i<Engine.pc_plan_count();i++){int tick=Engine.pc_plan_event(i,0);Check(tick>prior&&tick<512,"ordered plan");prior=tick;Check(Engine.pc_plan_event(i,2)>=0&&Engine.pc_plan_event(i,2)<=6,"diatonic notes");}
@@ -56,15 +56,15 @@ static class Tests {
   Engine.pc_init();for(int p=0;p<4;p++)Check(Engine.pc_bank_get(p)==0,"a new project's phrase bank "+p+" is off");Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_bank_get(0)==75&&Engine.pc_bank_get(1)==40&&Engine.pc_bank_get(2)==60&&Engine.pc_bank_get(3)==25,"every part's phrase bank persisted");
   for(int p=1;p<4;p++)Engine.pc_bank_set(p,0);
   Engine.pc_bank_set(0,100);int banked=0;
-  for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);banked+=Engine.pc_bank_stat(1);Engine.pc_play(0);}
+  for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);banked+=Engine.pc_bank_stat(1);Engine.pc_play(0);}
   Check(banked>0,"the Lead takes ideas from the phrase bank");Engine.pc_bank_set(0,0);
-  log.AppendLine("PASS: conductor and Lead bank persisted; all twenty directed scenes finite, bounded and audible with the bank on ("+banked+" bank ideas).");
+  log.AppendLine("PASS: conductor and Lead bank persisted; all thirty directed scenes finite, bounded and audible with the bank on ("+banked+" bank ideas).");
   // Every part's bank on: each scene twenty seconds (a window the Conductor gives a sequence comes by then).
   int[] taken=new int[4];for(int p=0;p<4;p++)Engine.pc_bank_set(p,100);
-  for(int i=0;i<20;i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*20)>.0001,"every bank on: scene audible "+i);for(int p=1;p<4;p++)taken[p]+=Engine.pc_bank_stat(20+p);taken[0]+=Engine.pc_bank_stat(20);Engine.pc_play(0);}
+  for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*20)>.0001,"every bank on: scene audible "+i);for(int p=1;p<4;p++)taken[p]+=Engine.pc_bank_stat(20+p);taken[0]+=Engine.pc_bank_stat(20);Engine.pc_play(0);}
   Check(taken[1]+taken[2]>0,"the sequences play phrases from their banks");Check(taken[3]>0,"the Skin drums play phrases from their bank");
   for(int p=0;p<4;p++)Engine.pc_bank_set(p,0);
-  log.AppendLine("PASS: every part's phrase bank persisted; all twenty scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
+  log.AppendLine("PASS: every part's phrase bank persisted; all thirty scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists): each
   // track on three of them plays audibly, finite and bounded, and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);

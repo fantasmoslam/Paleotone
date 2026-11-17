@@ -19,7 +19,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
       - name: Build native engine
         run: sh desktop/build-engine.sh
-      - name: Host checks (expression at rest matches the approved Lead; firmware golden renders)
+      - name: Host checks (expression at rest matches the approved Lead; firmware and desktop golden renders)
         run: |
           mkdir -p build/host
           gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o build/host/ptd.o
@@ -28,6 +28,8 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -c firmware/src/pt/pt.c -o build/host/pt.o
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
           build/host/golden tests/host/golden.txt
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/golden_desktop tests/host/golden_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's thirty scenes, the ten with palettes too)
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
         run: |
           gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm

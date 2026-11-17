@@ -386,6 +386,10 @@ const char *en_chord_label(int root, int kind, int type, char *buf);   /* "Fm7",
 #error "Legacy fixtures are host-test only"
 #endif
 #define EN_NPIECES 10
+#elif defined(EN_DESKTOP)
+#define EN_NPIECES 30                            /* NightClaw PC: the 20 factory scenes, then ten more with palettes of
+                                                  * their own (the modelled instruments, the modes no other scene uses);
+                                                  * the hardware keeps its 20 */
 #else
 #define EN_NPIECES 20
 #endif

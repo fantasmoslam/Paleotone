@@ -18,10 +18,11 @@
 #include <time.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
+#include "project20.h"
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
-void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int);
+void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int); int pc_scene_current(void);
 void en_desktop_lead_note(int note, int velocity);
 
 static int fails;
@@ -281,16 +282,36 @@ static void whole(void)
                LNAME[l], nm, l & 1 ? " Drop," : "", t0.cen, t1.cen);
     }
 }
-/* ---- projects: a modelled voice is kept; the recorded-instrument test builds' projects (v4, v5) open; v6 keeps each
- * part's Bank, a v3 project opens with the Bank at 0, a Bank out of range is refused */
+/* ---- projects: a modelled voice is kept; v7 keeps every scene (the ten desktop scenes too) and each part's Bank; the
+ * 20-scene versions open with the ten at their recipes: v6 with its Banks, v3 with the Bank at 0, the recorded-
+ * instrument test builds' v4 and v5; a Bank out of range, a short file and a 20-scene file on a 21st scene are refused */
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
+static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
+/* a v7 file as the 20-scene v6 (project20.h): the ten scenes' slots and envelopes left out */
+static int as_v6(const uint8_t *v7, int n7, uint8_t *out)
+{
+    const int P = 16, S = (int)offsetof(project_t, slot), E = (int)offsetof(project_t, envelope),
+              R = (int)offsetof(project_t, rsv), SL = (int)sizeof(slot_t), EN = EN_ENV_LAYERS * 4;
+    int o = 0;
+    memcpy(out, v7, (size_t)(P + S)), o = P + S;
+    memcpy(out + o, v7 + P + S, (size_t)(20 * SL)), o += 20 * SL;
+    memcpy(out + o, v7 + P + E, (size_t)(20 * EN)), o += 20 * EN;
+    memcpy(out + o, v7 + P + R, (size_t)(n7 - (P + R))), o += n7 - (P + R);
+    seal(out, 6u, o);
+    return o;
+}
 static void files(void)
 {
-    static uint8_t data[1 << 20], old[1 << 20];
+    static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20];
+    static int16_t rp[P_NPARAMS];
     const int p = pc_voice_param(2), v = EN_NBV + PT_N[2] - 1;
-    int n, ver;
+    int n, n6, ver, i;
+    uint16_t pool;
+    CHECK(sizeof(project_t) - sizeof(project20_t) == 10 * (sizeof(slot_t) + EN_ENV_LAYERS * 4), "the ten scenes' room");
     pc_init();
+    pc_scene(25);                                /* (a desktop scene, as left: its tempo moved) */
+    pc_set(P_TEMPO, 77);
     pc_scene(2);
     pc_set(p, v);
     pc_bank_set(0, 60);
@@ -301,35 +322,54 @@ static void files(void)
     CHECK(pc_load(data, n) == 0 && pc_get(p) == v, "a modelled Lead voice not kept (%d)", pc_get(p));
     CHECK(pc_bank_get(0) == 60 && pc_bank_get(1) == 0 && pc_bank_get(3) == 100, "the Bank not kept (%d %d %d)",
           pc_bank_get(0), pc_bank_get(1), pc_bank_get(3));
-    {                                    /* (v6: the v3 data, then the four Banks) */
-        const int n3 = n - 16;
-        memcpy(old, data, (size_t)n);
-        put32(old + n3, 101u);
-        put32(old + 12, fnv(old + 16, n - 16));
-        pc_init();
-        CHECK(pc_load(old, n) != 0 && pc_bank_get(0) == 0, "a Bank of 101 opens");
-        memcpy(old, data, (size_t)n3);
-        put32(old + 4, 3u);
-        put32(old + 8, (uint32_t)n3);
-        put32(old + 12, fnv(old + 16, n3 - 16));
+    pc_scene(25);
+    CHECK(pc_get(P_TEMPO) == 77, "v7: a desktop scene's change not kept (%d)", pc_get(P_TEMPO));
+    memcpy(old, data, (size_t)n);                /* (v7: a Bank of 101 refused) */
+    put32(old + n - 16, 101u);
+    seal(old, 7u, n);
+    pc_init();
+    CHECK(pc_load(old, n) != 0 && pc_bank_get(0) == 0, "a Bank of 101 opens");
+    CHECK(pc_load(data, n - 1) != 0, "a short v7 project opens");
+    n6 = as_v6(data, n, v6);                     /* (v6: the 20 scenes as saved, the ten at their recipes) */
+    pc_init();
+    pc_scene(25);
+    pc_set(P_TEMPO, 90);
+    CHECK(pc_load(v6, n6) == 0 && pc_get(p) == v && pc_bank_get(0) == 60 && pc_bank_get(3) == 100,
+          "a v6 project does not open with its voice and Banks");
+    CHECK(pc_scene_current() == 2, "v6: its scene (%d)", pc_scene_current());
+    for (i = 20; i < EN_NPIECES; i++) {
+        en_piece(i, rp, &pool);
+        pc_scene(i);
+        CHECK(pc_get(P_TEMPO) == rp[P_TEMPO] && pc_get(P_LVOICE) == rp[P_LVOICE] && pc_get(P_MODE) == rp[P_MODE],
+              "v6: %s not at its recipe (tempo %d)", en_piece_name(i), pc_get(P_TEMPO));
+        CHECK(project_drum_pattern() == en_piece_beat(i), "v6: %s's beat %d, not %d", en_piece_name(i),
+              project_drum_pattern(), en_piece_beat(i));
+    }
+    memcpy(old, v6, (size_t)n6);                 /* (a 20-scene file on scene 21: refused) */
+    old[16 + offsetof(project20_t, piece)] = 20;
+    seal(old, 6u, n6);
+    CHECK(pc_load(old, n6) != 0, "a v6 project on a 21st scene opens");
+    {                                            /* (v3: v6's without the Banks) */
+        const int n3 = n6 - 16;
+        memcpy(old, v6, (size_t)n3);
+        seal(old, 3u, n3);
         pc_bank_set(0, 40);
         CHECK(pc_load(old, n3) == 0 && pc_get(p) == v && pc_bank_get(0) == 0, "a v3 project does not open with the Bank at 0");
-        n = n3;                          /* (the older versions below: the v3 data) */
+        n = n3;                                  /* (the older versions below: the v3 data) */
     }
-    for (ver = 4; ver <= 5; ver++) {   /* the v3 data, then the recorded-instrument choices (ignored) */
-        const int extra = ver == 4 ? 4 * 32 + 4 * 4 : EN_NPIECES * 4 * 32 + EN_NPIECES * 4 * 4, len = n + extra;
-        memcpy(old, data, (size_t)n);
+    for (ver = 4; ver <= 5; ver++) {             /* the v3 data, then the recorded-instrument choices (ignored) */
+        const int extra = ver == 4 ? 4 * 32 + 4 * 4 : 20 * 4 * 32 + 20 * 4 * 4, len = n + extra;
+        memcpy(old, v6, (size_t)n);
         memset(old + n, 0, (size_t)extra);
         strcpy((char *)old + n, "Harmonica");
-        put32(old + 4, (uint32_t)ver);
-        put32(old + 8, (uint32_t)len);
-        put32(old + 12, fnv(old + 16, len - 16));
+        seal(old, (uint32_t)ver, len);
         pc_init();
         CHECK(pc_load(old, len) == 0 && pc_get(p) == v, "a v%d project (recorded instruments) does not open", ver);
         put32(old + 8, (uint32_t)(len - 1));
         CHECK(pc_load(old, len - 1) != 0, "a short v%d project opens", ver);
     }
-    printf("ok: projects keep a modelled voice and the Bank; v3, v4 and v5 projects open (the Bank 0, recorded instruments ignored)\n");
+    printf("ok: projects keep a modelled voice, every scene and the Bank (v7); v6, v3, v4 and v5 projects open with the "
+           "ten desktop scenes at their recipes\n");
 }
 
 int main(int argc, char **argv)

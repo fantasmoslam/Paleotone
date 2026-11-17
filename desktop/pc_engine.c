@@ -153,37 +153,66 @@ API void pc_render(float *out,int frames){
  }
  pc_unlock();
 }
-/* Versioned desktop project: all scenes plus motif bank and planner settings. */
-typedef struct {uint32_t magic,version,size,hash;project_t project;pc_planner plan;int32_t gain;} pc_saved;
+/* Versioned desktop project: all scenes plus motif bank and planner settings. v1 to v6 hold 20 scenes (project20.h);
+ * v7, the ten desktop scenes too */
+#include "project20.h"
+typedef struct {uint32_t magic,version,size,hash;} pc_head;
+typedef struct {pc_head head;project_t project;pc_planner plan;int32_t gain;} pc_saved;
+typedef struct {pc_head head;project20_t project;pc_planner plan;int32_t gain;} pc_saved20;
 static uint32_t checksum(const uint8_t *p,int n){uint32_t h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;}
 typedef struct {int enabled,strength,space,seed;} pc_direction_v2;
-typedef struct {pc_saved legacy;pc_direction_v2 direction;} pc_saved_v2;
-typedef struct {pc_saved legacy;pc_direction direction;} pc_saved_v3;
+typedef struct {pc_saved20 legacy;pc_direction_v2 direction;} pc_saved_v2;
+typedef struct {pc_saved20 legacy;pc_direction direction;} pc_saved_v3;
 /* v4 and v5: the test builds of 15 November 2026, which added recorded instruments (since removed); they open with
- * everything else as saved, the recorded-instrument choices after the v3 data ignored. New saves are v6 */
+ * everything else as saved, the recorded-instrument choices after the v3 data ignored */
 typedef struct {pc_saved_v3 v3;char sample[4][32];int32_t sample_level[4];} pc_saved_v4;
-typedef struct {pc_saved_v3 v3;char sample[NPIECES][4][32];int32_t sample_level[NPIECES][4];} pc_saved_v5;
+typedef struct {pc_saved_v3 v3;char sample[PROJECT20_N][4][32];int32_t sample_level[PROJECT20_N][4];} pc_saved_v5;
 /* v6: v3 and each part's Bank (bank_share) */
 typedef struct {pc_saved_v3 v3;int32_t bank[4];} pc_saved_v6;
-API int pc_save_size(void){return sizeof(pc_saved_v6);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v6 v;pc_saved *s=&v.v3.legacy;int i;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->magic=0x3150434e;s->version=6;s->size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.v3.direction=direction;for(i=0;i<4;i++)v.bank[i]=bank_share[i];s->hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+/* v7 (17 November 2026): v6's with every scene, the ten desktop scenes too. New saves are v7 */
+typedef struct {pc_saved legacy;pc_direction direction;int32_t bank[4];} pc_saved_v7;
+API int pc_save_size(void){return sizeof(pc_saved_v7);}
+API int pc_save(uint8_t *out,int cap){pc_saved_v7 v;pc_saved *s=&v.legacy;int i;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->head.magic=0x3150434e;s->head.version=7;s->head.size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.direction=direction;for(i=0;i<4;i++)v.bank[i]=bank_share[i];s->head.hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+/* a 20-scene project as today's: the ten desktop scenes at their recipes and their beats (proj: the defaults, already) */
+static void project_from20(const project20_t *o){
+ int i,piece;
+ proj.magic=o->magic;proj.format=o->format;memcpy(proj.par,o->par,sizeof proj.par);proj.pool=o->pool;
+ proj.leds=o->leds;proj.piece=o->piece;proj.screen=o->screen;proj.rsv0=o->rsv0;
+ for(i=0;i<PROJECT20_N;i++){proj.slot[i]=o->slot[i];memcpy(proj.envelope[i],o->envelope[i],sizeof proj.envelope[i]);}
+ memcpy(proj.rsv,o->rsv,11);                      /* (the 20 scenes' beats and the bank flag; the ten's from their recipes) */
+ piece=proj.piece;for(i=PROJECT20_N;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(en_piece_beat(i));}proj.piece=(uint8_t)piece;
+}
 API int pc_load(const uint8_t *data,int len){
- pc_saved s;pc_direction d={0,70,85,7391,70};project_t prior;int i,l,k;int32_t bank[4]={0,0,0,0};
- if(len!=(int)sizeof s&&len!=(int)sizeof(pc_saved_v2)&&len!=(int)sizeof(pc_saved_v3)&&len!=(int)sizeof(pc_saved_v4)&&len!=(int)sizeof(pc_saved_v5)&&len!=(int)sizeof(pc_saved_v6))return -1;
- memcpy(&s,data,sizeof s);
- if(s.magic!=0x3150434e||s.size!=(uint32_t)len||s.hash!=checksum(data+16,len-16))return -1;
- if(s.version==1){if(len!=(int)sizeof s)return -1;}
- else if(s.version==2){if(len!=(int)sizeof(pc_saved_v2))return -1;memcpy(&d,data+sizeof s,sizeof(pc_direction_v2));}
- else if(s.version==3){if(len!=(int)sizeof(pc_saved_v3))return -1;memcpy(&d,data+sizeof s,sizeof d);}
- else if(s.version==4||s.version==5){if(len!=(int)(s.version==4?sizeof(pc_saved_v4):sizeof(pc_saved_v5)))return -1;memcpy(&d,data+sizeof s,sizeof d);}
- else if(s.version==6){if(len!=(int)sizeof(pc_saved_v6))return -1;memcpy(&d,data+sizeof s,sizeof d);memcpy(bank,data+offsetof(pc_saved_v6,bank),sizeof bank);for(i=0;i<4;i++)if(bank[i]<0||bank[i]>100)return -1;}
+ static pc_saved20 s20;static pc_saved_v7 s7;static project_t prior;
+ pc_head h;pc_direction d={0,70,85,7391,70};const pc_planner *plan;int32_t gain;int i,l,k,n;int32_t bank[4]={0,0,0,0};
+ if(len<(int)sizeof h)return -1;
+ memcpy(&h,data,sizeof h);
+ if(h.magic!=0x3150434e||h.size!=(uint32_t)len||h.hash!=checksum(data+16,len-16))return -1;
+ if(h.version>=1&&h.version<=6){
+  static const int size[7]={0,sizeof(pc_saved20),sizeof(pc_saved_v2),sizeof(pc_saved_v3),sizeof(pc_saved_v4),sizeof(pc_saved_v5),sizeof(pc_saved_v6)};
+  if(len!=size[h.version])return -1;
+  memcpy(&s20,data,sizeof s20);
+  if(h.version==2)memcpy(&d,data+sizeof s20,sizeof(pc_direction_v2));
+  else if(h.version>=3)memcpy(&d,data+sizeof s20,sizeof d);
+  if(h.version==6){memcpy(bank,data+offsetof(pc_saved_v6,bank),sizeof bank);}
+  plan=&s20.plan;gain=s20.gain;n=PROJECT20_N;
+  for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s20.project.envelope[i][l][k]>128)return -1;
+ }
+ else if(h.version==7){
+  if(len!=(int)sizeof s7)return -1;
+  memcpy(&s7,data,sizeof s7);d=s7.direction;memcpy(bank,s7.bank,sizeof bank);plan=&s7.legacy.plan;gain=s7.legacy.gain;n=NPIECES;
+  for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s7.legacy.project.envelope[i][l][k]>128)return -1;
+ }
  else return -1;
- if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&s.plan.enabled))return -1;
- if(s.plan.count<0||s.plan.count>PC_PLAN_EVENTS||s.plan.theme_count>8||s.plan.theme_next>=8||s.plan.enabled<0||s.plan.enabled>1||s.plan.variation<0||s.plan.variation>100||s.plan.space<0||s.plan.space>100||s.plan.memory<0||s.plan.memory>100||s.plan.register_oct<-2||s.plan.register_oct>2||s.gain<0||s.gain>4096)return -1;
- for(i=0;i<NPIECES;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s.project.envelope[i][l][k]>128)return -1;
- for(i=0;i<s.plan.count;i++)if(s.plan.events[i].tick>=PC_PLAN_TICKS||s.plan.events[i].degree>6||!s.plan.events[i].duration||s.plan.events[i].section>3)return -1;
- pc_lock();prior=proj;proj=s.project;if(!project_valid()){proj=prior;pc_unlock();return -1;}
- tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();en_desktop_direction_reset();planner=s.plan;master_gain=s.gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
+ for(i=0;i<4;i++)if(bank[i]<0||bank[i]>100)return -1;
+ if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&plan->enabled))return -1;
+ if(plan->count<0||plan->count>PC_PLAN_EVENTS||plan->theme_count>8||plan->theme_next>=8||plan->enabled<0||plan->enabled>1||plan->variation<0||plan->variation>100||plan->space<0||plan->space>100||plan->memory<0||plan->memory>100||plan->register_oct<-2||plan->register_oct>2||gain<0||gain>4096)return -1;
+ for(i=0;i<plan->count;i++)if(plan->events[i].tick>=PC_PLAN_TICKS||plan->events[i].degree>6||!plan->events[i].duration||plan->events[i].section>3)return -1;
+ pc_lock();prior=proj;
+ if(h.version==7)proj=s7.legacy.project;
+ else{if(s20.project.piece>=PROJECT20_N){pc_unlock();return -1;}project_defaults();project_from20(&s20.project);}
+ if(!project_valid()){proj=prior;pc_unlock();return -1;}
+ tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }
 
 #include "tool_groups.h"

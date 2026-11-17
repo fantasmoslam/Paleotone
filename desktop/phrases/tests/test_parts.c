@@ -440,9 +440,9 @@ int main(void)
     CHECK(T2.ans[3] > 0, "the drums never answered");
     CHECK(same, "the same seed played differently");
     CHECK(T1.fills > 0, "no drum fills");
-    printf("Each part alone (20 scenes, %d s each): own phrases bass %d, accompaniment %d, drums %d (%d, %d, %d for the "
+    printf("Each part alone (%d scenes, %d s each): own phrases bass %d, accompaniment %d, drums %d (%d, %d, %d for the "
            "arc's moment); notes %d, %d, %d as written; other notes the same as Bank 0: %d, %d, %d compared (%d sixteenths not compared, from where the "
-           "Conductor's foreground first moved); drum fills %d\n", SECS,
+           "Conductor's foreground first moved); drum fills %d\n", EN_NPIECES, SECS,
            T1.own[1], T1.own[2], T1.own[3], T1.fit[1], T1.fit[2], T1.fit[3], T1.notes[1], T1.notes[2], T1.notes[3],
            cmp[1], cmp[2], cmp[3], conducted, T1.fills);
     printf("Every bank on: phrases bass %d, accompaniment %d, drums %d; answers: the Lead %d, bass %d, accompaniment "

@@ -77,6 +77,14 @@ static int job_fits(int job, int sec)            /* (the jobs the arc's moment d
          : sec == EN_SEC_BRIDGE ? job == PB_J_SUSPENSION || job == PB_J_TRANSITION || job == PB_J_WITHDRAWAL : 0;
 }
 
+/* the ten desktop scenes' palettes (amb.c SCENE_MOODS, as written there): the moods their Lead families favour, four
+ * times as likely as the rest, in place of the mode's; mood_hit/mood_n: the families drawn in each, and how many of
+ * them are of its palette's moods */
+static const int PALETTE[10] = {
+    PB_M_STILL | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_GRAND | PB_M_WILD, PB_M_TENSE | PB_M_WILD | PB_M_DARK,
+    PB_M_GRAND | PB_M_SEARCHING, PB_M_GRAND, PB_M_SEARCHING | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING,
+    PB_M_STILL | PB_M_GRAND, PB_M_SEARCHING | PB_M_GRAND};
+static int mood_hit[EN_NPIECES], mood_n[EN_NPIECES];
 /* one run: its fresh ideas heard and how many were the bank's; its families drawn checked; returns a hash */
 static uint32_t run(int piece, uint32_t seed, int bank, int mem, int *ideas, int *banked, int *drawn, int *fit)
 {
@@ -113,6 +121,12 @@ static uint32_t run(int piece, uint32_t seed, int bank, int mem, int *ideas, int
             recent[ri] = (int16_t)f;
             ri = (ri + 1) & 7;
             *fit += job_fits(F->job, en_section);
+            if (piece >= 20) {                   /* (a fast Solo and the Bridge add their moods: amb.c ld_pb_moods) */
+                const int m = PALETTE[piece - 20] | (en_section == EN_SEC_SOLO && tempo > 112 ? PB_M_WILD | PB_M_GRAND : 0) |
+                              (en_section == EN_SEC_BRIDGE ? PB_M_STILL : 0);
+                mood_n[piece]++;
+                mood_hit[piece] += (F->moods & m) != 0;
+            }
         }
     }
     return h;
@@ -464,6 +478,19 @@ int main(void)
                 CHECK(ideas > 0 && banked == ideas, "scene %d, Bank 100: %d of %d fresh ideas the bank's", s, banked, ideas);
             tot[k][0] += ideas, tot[k][1] += banked, tot[k][2] += drawn, tot[k][3] += fit;
         }
+    }
+    {                                            /* (each new scene's draws are few: at least half each, 70% in all) */
+        int hit = 0, n = 0;
+        for (s = 20; s < EN_NPIECES; s++) {
+            CHECK(mood_n[s] >= 5 && 100 * mood_hit[s] >= 50 * mood_n[s], "%s: %d of %d families of its palette's moods",
+                  en_piece_name(s), mood_hit[s], mood_n[s]);
+            hit += mood_hit[s], n += mood_n[s];
+        }
+        CHECK(n && 100 * hit >= 70 * n, "the ten scenes: %d of %d families of their palettes' moods", hit, n);
+        printf("Palettes: %d of %d families drawn in the ten desktop scenes of their palette's moods (", hit, n);
+        for (s = 20; s < EN_NPIECES; s++)
+            printf("%s%d/%d", s > 20 ? " " : "", mood_hit[s], mood_n[s]);
+        printf(")\n");
     }
     CHECK(tot[2][0] && 100 * tot[2][1] >= 30 * tot[2][0] && 100 * tot[2][1] <= 70 * tot[2][0],
           "Bank 50: %d of %d fresh ideas the bank's", tot[2][1], tot[2][0]);
