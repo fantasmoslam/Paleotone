@@ -372,6 +372,225 @@ static void files(void)
            "ten desktop scenes at their recipes\n");
 }
 
+/* ---- legato on a modelled Lead (voice.c's mono_play: a new note on the held one, no note-on): the new note's own
+ * sound (its centroid as a fresh note's), not the first note's played higher (md_legato_off: the old way) */
+extern volatile unsigned md_legatos;
+extern volatile int md_legato_off;
+static int legato_run(int k, int slur)            /* note 67 from silence, or slurred to from 55; samples rendered */
+{
+    const int n = (int)(1.8 * SR);
+    int i;
+    pt_quiet(PT_LEAD);
+    pt_sound(PT_LEAD, k);
+    memset(buf, 0, sizeof(float) * (size_t)n);
+    pt_note_on(PT_LEAD, slur ? 55 : 67, 100, 0);
+    for (i = 0; i < n; i += 32) {
+        if (slur && i <= (int)(0.6 * SR) && i + 32 > (int)(0.6 * SR)) {
+            pt_note_on(PT_LEAD, 67, 100, 0);
+            pt_note_off(PT_LEAD, 55);
+        }
+        pt_render(PT_LEAD, buf + i, (uint32_t)(n - i < 32 ? n - i : 32));
+    }
+    pt_notes_off(PT_LEAD);
+    return n;
+}
+static void legato(void)
+{
+    static const char *const NAMES[] = {"Trumpet", "Harmonica", "Cellos", "SoloCello", "Super 64"};
+    double sum_new = 0.0, sum_old = 0.0;
+    int t, k, done = 0;
+    for (t = 0; t < 5; t++) {
+        for (k = BASE[PT_LEAD]; k < PT_N[PT_LEAD]; k++)
+            if (!strcmp(pt_name(PT_LEAD, k), NAMES[t]))
+                break;
+        CHECK(k < PT_N[PT_LEAD], "legato: no %s on the Lead", NAMES[t]);
+        if (k >= PT_N[PT_LEAD])
+            continue;
+        {
+            const int a = (int)(1.2 * SR), N = 16384;
+            unsigned before = md_legatos;
+            double fresh, slurred, old;
+            legato_run(k, 0);
+            fresh = centroid(buf, a, N);
+            legato_run(k, 1);
+            slurred = centroid(buf, a, N);
+            CHECK(md_legatos > before, "legato: %s's slur not retuned", NAMES[t]);
+            md_legato_off = 1;
+            legato_run(k, 1);
+            old = centroid(buf, a, N);
+            md_legato_off = 0;
+            CHECK(fabs(log2(slurred / fresh)) < 0.15, "legato: %s slurred to G4 %.0f Hz centroid, fresh %.0f", NAMES[t],
+                  slurred, fresh);
+            sum_new += fabs(log2(slurred / fresh));
+            sum_old += fabs(log2(old / fresh));
+            printf("legato: %-9s G4 fresh %5.0f Hz, slurred from G3 %5.0f (the old way %5.0f)\n", NAMES[t], fresh, slurred, old);
+            done++;
+        }
+    }
+    CHECK(done == 5 && sum_new < sum_old, "legato: slurred notes no nearer a fresh note's sound (%.3f, the old way %.3f)",
+          sum_new / 5, sum_old / 5);
+    printf("ok: legato on the modelled Lead: a slurred note sounds as the new note (centroid %.3f octaves from a fresh "
+           "one's on average; the old way %.3f)\n", sum_new / 5, sum_old / 5);
+}
+
+/* ---- breath and bow (eng_model.c's md_art): a blown model held past its longest breathes (a short silence, then
+ * tongued again), a bowed one changes bow (a dip, not a silence); a note let go first, and a model with neither, as
+ * ever; a slur goes on with the breath it is on; let go in a breath, the note does not come back */
+extern volatile unsigned md_breaths, md_bows;
+static int lead_of(const char *name)
+{
+    int k;
+    for (k = BASE[PT_LEAD]; k < PT_N[PT_LEAD]; k++)
+        if (!strcmp(pt_name(PT_LEAD, k), name))
+            return k;
+    CHECK(0, "breath and bow: no %s on the Lead", name);
+    return -1;
+}
+/* hold note 55 for secs (let go at off_at s); 20 ms into the first breath, act 1 lets go, act 2 slurs to 62. The 10 ms
+ * RMS of each window from 1 s into rms[] (nw of them); returns the sample the act came at (-1: none) */
+static int art_run(int k, double secs, double off_at, int act, double *rms, int *nw)
+{
+    const int n = (int)(secs * SR), W = SR / 100;
+    unsigned b0 = md_breaths;
+    int i, held = 1, done = 0, off_in = -1, w = 0;
+    if (n > MAXN)
+        return 0;
+    pt_quiet(PT_LEAD);
+    pt_sound(PT_LEAD, k);
+    pt_note_on(PT_LEAD, 55, 100, 0);
+    for (i = 0; i < n; i += 32) {
+        if (held && i >= (int)(off_at * SR)) {
+            pt_note_off(PT_LEAD, done && act == 2 ? 62 : 55);
+            held = 0;
+        }
+        if (act && off_in < 0 && md_breaths != b0)
+            off_in = i + SR / 50;
+        if (held && !done && off_in >= 0 && i >= off_in) {
+            if (act == 2)
+                pt_note_on(PT_LEAD, 62, 100, 0);
+            pt_note_off(PT_LEAD, 55);
+            held = act == 2;
+            done = 1;
+        }
+        pt_render(PT_LEAD, buf + i, (uint32_t)(n - i < 32 ? n - i : 32));
+    }
+    pt_notes_off(PT_LEAD);
+    for (i = SR; i + W <= n; i += W) {
+        double e = 0.0;
+        int j;
+        for (j = 0; j < W; j++)
+            e += (double)buf[i + j] * buf[i + j];
+        rms[w++] = sqrt(e / W);
+    }
+    *nw = w;
+    return off_in;
+}
+static double median_of(const double *x, int n)
+{
+    static double t[4096];
+    int i, j;
+    if (n > 4096)
+        n = 4096;
+    memcpy(t, x, sizeof(double) * (size_t)n);
+    for (i = 1; i < n; i++)
+        for (j = i; j > 0 && t[j] < t[j - 1]; j--) {
+            const double y = t[j];
+            t[j] = t[j - 1], t[j - 1] = y;
+        }
+    return t[n / 2];
+}
+static double min_of(const double *x, int a, int b)
+{
+    double m = 1e9;
+    int i;
+    for (i = a; i < b; i++)
+        if (x[i] < m)
+            m = x[i];
+    return m;
+}
+static void breath_bow(void)
+{
+    static double rms[16 * 100];
+    static const char *const BLOWN[] = {"Harmonica", "Super 64", "Trumpet"};
+    static const double HOLD[] = {12.0, 12.0, 15.0};
+    static const char *const BOWED[] = {"Cellos", "SoloCello"};
+    int t, k, nw;
+    for (t = 0; t < 3; t++) {                    /* blown: breaths, each a silence */
+        unsigned b0 = md_breaths, w0 = md_bows;
+        double med, lo;
+        if ((k = lead_of(BLOWN[t])) < 0)
+            continue;
+        art_run(k, HOLD[t], 99.0, 0, rms, &nw);
+        med = median_of(rms, nw);
+        lo = min_of(rms, 0, nw);
+        CHECK(md_breaths - b0 >= (t < 2 ? 2u : 1u) && md_bows == w0, "breath: %s held %.0f s took %u breaths, %u bows",
+              BLOWN[t], HOLD[t], md_breaths - b0, md_bows - w0);
+        CHECK(med > 1e-4 && lo < med * 0.01, "breath: %s's breath no silence (quietest 10 ms %.2g of the median %.2g)",
+              BLOWN[t], lo, med);
+        printf("breath: %-9s held %2.0f s: %u breaths, the quietest 10 ms %.1f dB under the median\n", BLOWN[t], HOLD[t],
+               md_breaths - b0, 20.0 * log10(med / (lo + 1e-12)));
+    }
+    for (t = 0; t < 2; t++) {                    /* bowed: bow changes, each a dip, never a silence */
+        unsigned b0 = md_breaths, w0 = md_bows;
+        double med, lo;
+        if ((k = lead_of(BOWED[t])) < 0)
+            continue;
+        art_run(k, 16.0, 99.0, 0, rms, &nw);
+        med = median_of(rms, nw);
+        lo = min_of(rms, 0, nw);
+        CHECK(md_bows - w0 >= 1 && md_breaths == b0, "bow: %s held 16 s changed bow %u times, breathed %u", BOWED[t],
+              md_bows - w0, md_breaths - b0);
+        CHECK(med > 1e-4 && lo > med * 0.2, "bow: %s's bow change a silence (quietest 10 ms %.2g of the median %.2g)",
+              BOWED[t], lo, med);
+        printf("bow:    %-9s held 16 s: %u bow changes, the quietest 10 ms %.1f dB under the median\n", BOWED[t],
+               md_bows - w0, 20.0 * log10(med / (lo + 1e-12)));
+    }
+    {                                            /* let go before the longest; a model with neither: none */
+        unsigned b0 = md_breaths, w0 = md_bows;
+        if ((k = lead_of("Harmonica")) >= 0)
+            art_run(k, 4.0, 3.0, 0, rms, &nw);
+        if ((k = lead_of("Cellos")) >= 0)
+            art_run(k, 8.0, 7.0, 0, rms, &nw);
+        if ((k = lead_of("Tpt Stac")) >= 0)
+            art_run(k, 12.0, 99.0, 0, rms, &nw);
+        CHECK(md_breaths == b0 && md_bows == w0, "breath and bow: a short note or a plain model breathed %u, bowed %u",
+              md_breaths - b0, md_bows - w0);
+    }
+    if ((k = lead_of("Harmonica")) >= 0) {       /* a slur in a breath goes on with it (not tongued at once) */
+        unsigned b0 = md_breaths;
+        int at, from;
+        double med, hi;
+        art_run(k, 8.0, 99.0, 0, rms, &nw);
+        med = median_of(rms, nw);
+        at = art_run(k, 8.0, 99.0, 2, rms, &nw);
+        from = (at - SR) / (SR / 100) + 1;       /* (the first whole window after the slur: 20 ms into the breath) */
+        hi = at >= 0 && from + 13 < nw ? rms[from + 3] : 1.0;
+        for (t = from + 3; at >= 0 && t < from + 13 && t < nw; t++)
+            hi = rms[t] > hi ? rms[t] : hi;
+        CHECK(at >= 0 && md_breaths - b0 >= 2 && hi < med * 0.01,
+              "breath: a slur in a breath tongued the note at once (%u breaths in two runs, the gap's loudest %.2g of %.2g)",
+              md_breaths - b0, hi, med);
+    }
+    if ((k = lead_of("Harmonica")) >= 0) {       /* let go in a breath (a long release): over, not tongued in it */
+        int off, from;
+        double med, hi = 1.0;
+        art_run(k, 8.0, 99.0, 0, rms, &nw);
+        med = median_of(rms, nw);
+        pt_envelope(PT_LEAD, 3, 110);            /* (a release of seconds: a tongued note would sound in it) */
+        off = art_run(k, 8.0, 99.0, 1, rms, &nw);
+        pt_envelope(PT_LEAD, 3, -1);
+        from = off < 0 ? nw : (off - SR) / (SR / 100) + 1;
+        if (from + 60 < nw)
+            for (hi = 0.0, t = from + 3; t < from + 60; t++)
+                hi = rms[t] > hi ? rms[t] : hi;
+        CHECK(off >= 0 && hi < med * 0.01, "breath: let go in a breath, the note came back in its release (%.2g of %.2g)",
+              hi, med);
+    }
+    printf("ok: breath and bow: the blown models held past their longest breathe (a silence, then tongued again), the "
+           "bowed change bow (a dip, never a silence); a short note, a plain model, a slur and a note let go in a breath "
+           "as they should be\n");
+}
+
 int main(int argc, char **argv)
 {
     int l, k, i;
@@ -607,6 +826,8 @@ int main(int argc, char **argv)
     }
     whole();
     files();
+    legato();
+    breath_bow();
     printf("%s: modelled instruments\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }

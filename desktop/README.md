@@ -76,6 +76,12 @@ They behave like the track's other voices:
   envelope is a dynamic, not a volume knob: a slow attack is a crescendo from nothing (darker while it is quiet,
   without the recording's tongued or bowed start), and the release darkens as it dies. Plucked and struck ones ring
   down at their measured rate.
+- **Breath and bow.** A blown instrument held past its longest note breathes: a short silence, then it is tongued
+  again (the trumpets after about 9 s, Tpt Vib 5.5 s, the harmonicas 4.5 s). A bowed one changes bow after about 9 s,
+  a brief dip with a little bow noise, never a silence. Each next one comes a little earlier or later, and the Drone's
+  held instruments do it too. A note let go first never breathes, and a note let go mid-breath stays over.
+- **Legato.** On the Lead, a slurred note takes the new note's own sound from the recordings around it, without a new
+  attack.
 - **Velocity** moves through the recorded dynamic layers, softer and darker, on every track (the Lead's key
   velocity too).
 - **Tone** on the Sequences and the Lead is a 24 dB-per-octave low-pass on each note, a little dark at the middle,

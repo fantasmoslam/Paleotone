@@ -210,6 +210,8 @@ static void load(track_t *t, uint32_t ei, uint32_t pi)
         t->v[i].stage = 0;
         t->v[i].env = t->v[i].env_out = 0;
         t->v[i].pend = 0;
+        memset(t->v[i].s, 0, sizeof t->v[i].s);   /* (the new sound's filters and noise from rest: an engine reading
+                                                  * the old one's state as its own (the hurdy-gurdy's) ran away with it) */
     }
     t->nmono = 0, t->mono_note = 0, t->xp_n = 0, t->xf_on = 0, t->xf = 0, t->pold = 0;
     for (i = 0; i < P_E0; i++)

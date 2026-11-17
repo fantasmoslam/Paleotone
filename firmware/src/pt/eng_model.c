@@ -35,9 +35,15 @@ typedef struct {
     float nst[MD_NB][4], nlev[MD_NB];
     float tz[2][2];                      /* the Tone's two low-passes (their states) */
     float vibph, vibhz, wander, wv, flph;
+    float bnext, bat, ev;                /* the next breath or bow change (s on the note's clock), when this one
+                                          * began (< 0: none now), the level it leaves (1: none) */
     uint32_t rng;
 } md_voice_t;
 static md_voice_t md_vs[NPART][NVOICE];
+#ifdef EN_HOST
+volatile unsigned md_legatos;             /* (a test's: the legato notes retuned) */
+volatile int md_legato_off;               /* (a test's: 1, the old way, the first note's tables kept) */
+#endif
 /* (voice.c's: each track's ATK step this block, the tables' or ENV SYNC's; defined there, after the engines) */
 static uint32_t esync_k[NTRK][3];
 static float md_sine[MD_SINE + 1];
@@ -96,6 +102,49 @@ static inline float md_gauss(uint32_t *s)         /* about unit variance */
     return (md_rand(s) + md_rand(s) + md_rand(s)) * 1.0f;
 }
 static inline float md_db_of(uint8_t q) { return q ? (float)q * 0.5f - 100.0f : -200.0f; }
+/* breath and bow (17 November 2026): a blown or bowed model's note held past what a player can hold in one breath or
+ * one bow (desktop/phrases/profile.py's longest and gap, the same numbers; test_profiles checks them): a blown one
+ * breathes, its sound let go over 40 ms, silent for the gap, then tongued again (its time line, the recorded attack,
+ * from the start); a bowed one changes bow, its level dipping for twice the gap, by 6 dB for a soloist and 2.5 dB for
+ * a section (its players change at different times), the bow's noise up as it turns. Each next one 85 to 115% of the
+ * longest, the note's own dice. Only while the note is held; plucked, struck and rolled kinds as ever */
+enum { MD_ART_NONE, MD_ART_BREATH, MD_ART_BOW };
+static int md_art(int model, float *longest, float *gap)
+{
+    switch (model) {
+    case MD_TRUMPET_VIB:                                       /* (its vibrato recordings held 5.5 s) */
+        *longest = 5.5f, *gap = 0.25f;
+        return MD_ART_BREATH;
+    case MD_TRUMPET: case MD_TRUMPET_STRAIGHT: case MD_TRUMPET_HARMON:
+        *longest = 9.0f, *gap = 0.25f;
+        return MD_ART_BREATH;
+    case MD_HARMONICA: case MD_SPECIAL20: case MD_SPECIAL20_VIB: case MD_SUPER64: case MD_SUPER64_VIB:
+        *longest = 4.5f, *gap = 0.15f;
+        return MD_ART_BREATH;
+    case MD_CELLOS: case MD_CELLOS_TREM: case MD_CELLO:
+        *longest = 9.0f, *gap = 0.06f;
+        return MD_ART_BOW;
+    default:
+        *longest = *gap = 0.0f;
+        return MD_ART_NONE;
+    }
+}
+#ifdef EN_HOST
+void md_art_of(int model, float *longest, float *gap) { md_art(model, longest, gap); }   /* (test_profiles') */
+int md_model_of(const char *name)                /* (test_profiles': a model by its name, -1 none) */
+{
+    int m, i;
+    for (m = 0; m < MD_NMODEL; m++) {
+        const char *a = MD_MODEL[m].name;
+        for (i = 0; a[i] && a[i] == name[i]; i++)
+            ;
+        if (a[i] == name[i])
+            return m;
+    }
+    return -1;
+}
+volatile unsigned md_breaths, md_bows;           /* (tests': the breaths taken, the bows changed) */
+#endif
 static float md_body(const md_model_t *m, float f)   /* the body's colour at f (dB) */
 {
     float x;
@@ -129,7 +178,7 @@ static const md_layer_t *md_layer_rank(const md_zone_t *z, uint32_t l, int nl)
 
 /* the voice's own tables for its note: the two recorded notes around it, each partial's level carried to the
  * note's frequency through the body, weighted by how near each is (the struck kinds: the nearest note, its modes) */
-static void md_setup(md_voice_t *s, int model, float note)
+static void md_setup(md_voice_t *s, int model, float note, int legato)
 {
     const md_model_t *m = &MD_MODEL[model % MD_NMODEL];
     const md_zone_t *za = &MD_ZONE[m->z0], *zb = za;
@@ -235,8 +284,9 @@ static void md_setup(md_voice_t *s, int model, float note)
             s->ntail[l][b] = A->ntail[b] + (B->ntail[b] - A->ntail[b]) * w;
         }
     }
-    for (b = 0; b < MD_NB; b++)                   /* (the noise bands' filters, from rest) */
-        s->nst[b][0] = s->nst[b][1] = s->nst[b][2] = s->nst[b][3] = 0.0f;
+    if (!legato)
+        for (b = 0; b < MD_NB; b++)               /* (the noise bands' filters, from rest; legato: as they are) */
+            s->nst[b][0] = s->nst[b][1] = s->nst[b][2] = s->nst[b][3] = 0.0f;
 }
 
 static void model_note_on(track_t *t, voice_t *v)
@@ -249,7 +299,7 @@ static void model_note_on(track_t *t, voice_t *v)
     if (!md_ready)
         md_init();
     note = (float)v->note + 12.0f * (float)t->p[P_E6];
-    md_setup(s, model, note);
+    md_setup(s, model, note, 0);
     s->note = note;
     s->t = 0.0f;
     s->f = 0.0f;
@@ -258,8 +308,17 @@ static void model_note_on(track_t *t, voice_t *v)
     s->dyn_vel = (float)v->vel / 127.0f;
     md_seed = md_seed * 747796405u + 2891336453u + (uint32_t)v->note * 2654435761u;
     s->rng = md_seed ^ (part << 24) ^ (vi << 16);
+    {   /* breath and bow: the first after 85 to 115% of the longest (the note's seed; here, not in md_setup, so a
+         * legato note goes on with the breath it is on) */
+        float longest, gap;
+        md_art(s->model, &longest, &gap);
+        s->bnext = longest * (1.0f + 0.15f * ((float)(md_seed >> 22) * (2.0f / 1023.0f) - 1.0f));
+        s->bat = -1.0f;
+        s->ev = 1.0f;
+    }
     for (j = 0; j < s->np; j++) {                     /* every partial from a phase of its own; nothing sounding yet */
-        s->ph[j] = (uint32_t)(md_rand(&s->rng) * 2147483647.0f) * 2u;
+        s->ph[j] = (uint32_t)(int64_t)(md_rand(&s->rng) * 2147483647.0f) * 2u;   /* (through int64_t: a negative
+                                                  * float to an unsigned is undefined in C, and 2^31 overflows int32_t) */
         s->amp[j] = 0.0f;
         s->shim[j] = s->shim1[j] = 0.0f;
         s->fj[j] = s->fj1[j] = 0.0f;
@@ -347,15 +406,81 @@ static void model_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     float ftarget = (float)m->inc * ((float)FS / 4294967296.0f), envl = (float)m->envq15 * (1.0f / 32767.0f);
     float d, cents, bright = (float)p[P_E1] * (6.0f / 64.0f), noise_db, shim_k, fc, fmax = (float)FS * 0.45f;
     float a0[MD_MAXP], a1[MD_MAXP], val[MD_MAXL], nl0[MD_NB], nl1[MD_NB];
+    float ev0 = 1.0f, ev1 = 1.0f, bownoise = 0.0f;   /* (breath and bow: the level over the block; the bow's noise, dB) */
     uint32_t inc[MD_MAXP];
     int j, l, b;
     uint32_t i;
+    {   /* legato (voice.c's mono_play: a new note, the same envelope, no note-on): the new note's own partials and
+         * noise, from the recordings around it, as a note-on's; its time line, phases and levels go on (no new
+         * attack), so the old note's sound becomes the new one's over the block, and a partial the new note has
+         * that the old didn't comes in from silence (before 17 November 2026 the first note's tables stayed: a
+         * leap played the first note's timbre at the new pitch) */
+        const float want = (float)v->note + 12.0f * (float)p[P_E6];
+        if (want != s->note
+#ifdef EN_HOST
+            && !md_legato_off
+#endif
+        ) {
+            const int np0 = s->np;
+            md_setup(s, s->model, want, 1);
+            s->note = want;
+            for (j = np0; j < s->np; j++) {
+                s->ph[j] = (uint32_t)(int64_t)(md_rand(&s->rng) * 2147483647.0f) * 2u;
+                s->amp[j] = 0.0f;
+                s->shim[j] = s->shim1[j] = 0.0f;
+                s->fj[j] = s->fj1[j] = 0.0f;
+            }
+#ifdef EN_HOST
+            md_legatos++;
+#endif
+        }
+    }
     if (s->t <= 0.0f && hold) {   /* (its first block: this block's ATK step, esync_coef's, is the track's now) */
         /* a bowed or blown one under a slow attack is a swell from nothing, not the recording's attack played
          * quietly: its time line starts as far in as the attack lasts (ATK 0, the voice's own: about 1 ms) */
         const uint32_t k = esync_k[(uint32_t)(t - trk) % NTRK][0];
         const float a = k ? (float)(1u << 24) / (float)k * (float)CTL / (float)FS : 0.0f;
         s->line0 = a < 4.0f ? a : 4.0f;
+    }
+    {   /* breath and bow (md_art): this block's level, from where the last left it (ev0) to ev1 */
+        float longest, gap;
+        const int art = md_art(s->model, &longest, &gap);
+        ev0 = s->ev;
+        if (art && v->gate && s->bat < 0.0f && s->t >= s->bnext) {
+            s->bat = s->t;
+#ifdef EN_HOST
+            if (art == MD_ART_BREATH)
+                md_breaths++;
+            else
+                md_bows++;
+#endif
+        }
+        if (art && s->bat >= 0.0f) {
+            const float x = s->t - s->bat + dt, jit = 1.0f + 0.15f * sinf(s->bnext * 12.9898f + (float)vi);
+            if (art == MD_ART_BREATH) {
+                if (x < 0.04f)
+                    ev1 = 1.0f - x / 0.04f;
+                else if (x < 0.04f + gap || !v->gate)   /* (let go in the gap: the note is over, not tongued again) */
+                    ev1 = 0.0f;
+                else {                           /* tongued again: the time line (the recorded attack) from the start */
+                    s->t = 0.0f;
+                    s->line0 = 0.0f;
+                    s->bat = -1.0f;
+                    s->bnext = longest * jit;
+                    ev1 = 1.0f;
+                }
+            } else {
+                const float y = x / (2.0f * gap);
+                if (y >= 1.0f) {
+                    s->bat = -1.0f;
+                    s->bnext = s->t + longest * jit;
+                } else {
+                    ev1 = 1.0f - (md->section ? 0.25f : 0.5f) * sinf(3.14159265f * y);
+                    bownoise = 6.0f * sinf(3.14159265f * y);
+                }
+            }
+        }
+        s->ev = ev1;
     }
     at = md_at((s->t + s->line0) * 1000.0f);
     if (ftarget < 10.0f)
@@ -438,7 +563,7 @@ static void model_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         float dbv;
         for (l = 0; l < s->nl; l++)
             val[l] = md_line(s->ndb[l][b], s->ntail[l][b], at, hold);
-        dbv = md_morph(s, val, d, 0) + noise_db + 20.0f * log10f((float)p[P_E2] / 64.0f + 1e-4f);
+        dbv = md_morph(s, val, d, 0) + noise_db + bownoise + 20.0f * log10f((float)p[P_E2] / 64.0f + 1e-4f);
         nl0[b] = s->nlev[b];
         nl1[b] = dbv > -140.0f ? powf(10.0f, dbv / 20.0f) * md_ngain[b] : 0.0f;
         s->nlev[b] = nl1[b];
@@ -476,7 +601,7 @@ static void model_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
                 }
                 x += y * (nl0[b] + (nl1[b] - nl0[b]) * fr);
             }
-            x *= amp;                                 /* (the envelope's onset, too, through the Tone) */
+            x *= amp * (ev0 + (ev1 - ev0) * fr);     /* (the envelope's onset, too, through the Tone; a breath, a bow) */
             if (tg > 0.0f) {
                 int q;
                 for (q = 0; q < 2; q++) {             /* TPT state-variable low-passes */

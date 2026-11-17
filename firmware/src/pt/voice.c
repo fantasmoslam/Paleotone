@@ -681,9 +681,13 @@ static void engine_block(track_t *t)
         }
         for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
             voice_t *v = &t->v[i];
+            uint32_t k;
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            if (t->eng_req % NENGINES != t->engine)     /* (another engine: its state from rest, as pt_sound's) */
+                for (k = 0; k < 8u; k++)
+                    v->s[k] = 0;
         }
         if (t->xf_on && t->eng_req == ENGI_FM6 && ((fm6_pend >> ((uint32_t)(t - trk) % NPART)) & 1u))
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch

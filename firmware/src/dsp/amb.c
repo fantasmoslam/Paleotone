@@ -5980,6 +5980,9 @@ static inline float wd_read(const int16_t *b, float d)
     if (r < 0.0f)
         r += (float)WD_N;
     i0 = (int)r;
+    if (i0 >= WD_N)                              /* (a hair under 0 wrapped rounds to WD_N itself: the buffer's
+                                                  * start, not the sample past its end) */
+        i0 -= WD_N, r -= (float)WD_N;
     i1 = i0 + 1 < WD_N ? i0 + 1 : 0;
     a = r - (float)i0;
     return ((float)b[i0] + a * (float)(b[i1] - b[i0])) * (1.0f / 12000.0f);

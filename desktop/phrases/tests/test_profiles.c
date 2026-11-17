@@ -54,9 +54,31 @@ static void list(const char *what, int p, const pb_profile_t *t, const char *con
     CHECK(p == P_LVOICE || !(t[0].marks & PB_SLUR), "%s: only the Lead slurs", what);
 }
 
+/* the model engine's breath and bow (eng_model.c md_art) are profile.py's longest and gap, for every Lead voice that
+ * has them (and none for one that hasn't) */
+void md_art_of(int model, float *longest, float *gap);
+int md_model_of(const char *name);
+static void art(void)
+{
+    int v, found = 0;
+    for (v = 0; v < PB_PROF_LEAD_N; v++) {
+        const int m = md_model_of(PB_PROF_LEAD_NAME[v]);
+        const pb_profile_t *r = &PB_PROF_LEAD[v];
+        float longest, gap;
+        if (m < 0)
+            continue;
+        md_art_of(m, &longest, &gap);
+        CHECK((int)(longest * 1000.0f + 0.5f) == r->longest_ms && (int)(gap * 1000.0f + 0.5f) == r->gap_ms,
+              "%s: the engine's breath or bow %.0f/%.0f ms, the profile's %d/%d", PB_PROF_LEAD_NAME[v], longest * 1000.0f,
+              gap * 1000.0f, r->longest_ms, r->gap_ms);
+        found++;
+    }
+    CHECK(found >= 15, "the engine's breath and bow: %d models on the Lead list", found);
+}
 int main(void)
 {
     en_init();
+    art();
     list("Lead", P_LVOICE, PB_PROF_LEAD, PB_PROF_LEAD_NAME, PB_PROF_LEAD_N, 10 + 22);
     list("Sequence", P_SVOICE, PB_PROF_SEQ, PB_PROF_SEQ_NAME, PB_PROF_SEQ_N, 17 + 26);
     list("Sequence 2", P_S2VOICE, PB_PROF_SEQ2, PB_PROF_SEQ2_NAME, PB_PROF_SEQ2_N, 18 + 38);
