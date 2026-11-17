@@ -30,6 +30,8 @@ jobs:
           build/host/golden tests/host/golden.txt
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/golden_desktop tests/host/golden_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's thirty scenes, the ten with palettes too)
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_midi_out desktop/test_midi_out.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_midi_out   # (every scene's notes out on MIDI, each let go; STAMPEDE's held Sequence 2 notes too)
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
         run: |
           gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm

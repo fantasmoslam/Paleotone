@@ -1788,16 +1788,42 @@ static void ptg_end(int l, int i)
     pt_note_off(l ? PT_SEQ2 : PT_SEQ, ptg_note[l][i]);
     midi(l ? 0x83u : 0x81u, ptg_note[l][i], 0);
 }
+/* STAMPEDE's held Sequence 2 note (the heavy profile: pt_note_on with its own gate): its MIDI, as every other
+ * note's, on when it starts and off when its gate ends or it is cut (ptg_run, ptg_all); the sound is the gate's */
+static int16_t hv_note = -1;
+static uint32_t hv_left;
+static void hv_end(void)
+{
+    if (hv_note >= 0)
+        midi(0x83u, (uint32_t)hv_note, 0);
+    hv_note = -1;
+    hv_left = 0;
+}
+static void hv_start(int n, int vel, uint32_t gate)
+{
+    hv_end();
+    hv_note = (int16_t)n;
+    hv_left = gate;
+    midi(0x93u, (uint32_t)n, (uint32_t)vel);
+}
 static void ptg_all(int l)                       /* every note of the sequence's let go */
 {
     int i;
     for (i = 0; i < NPTG; i++)
         if (ptg_left[l][i])
             ptg_end(l, i);
+    if (l)
+        hv_end();
 }
 static void ptg_run(int l, uint32_t n)
 {
     int i;
+    if (l && hv_note >= 0) {
+        if (hv_left > n)
+            hv_left -= n;
+        else
+            hv_end();
+    }
     for (i = 0; i < NPTG; i++)
         if (ptg_left[l][i]) {
             if (ptg_left[l][i] > n)
@@ -2141,7 +2167,8 @@ static void seq_tick(void)                       /* a sixteenth: the sequences' 
 #ifdef EN_DESKTOP
                     desktop_note(2,bars*16u-2u);
 #endif
-                    pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,note<12?12:note>96?96:note,82,(uint32_t)((float)(bars*16u-2u)*step_len));}
+                    const int hn=note<12?12:note>96?96:note;const uint32_t gate=(uint32_t)((float)(bars*16u-2u)*step_len);
+                    pt_notes_off(PT_SEQ2);pt_note_on(PT_SEQ2,hn,82,gate);hv_start(hn,82,gate);}
                 else pluck_voice(1,note,82,0);
             }
             continue;
