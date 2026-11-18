@@ -9,6 +9,7 @@
 #include <string.h>
 #include "amb.h"
 #include "phrase_profiles.h"
+#include "../pt/pt.h"                   /* (PT_NMD_*: each list's modelled voices) */
 void en_midi_out(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -16,7 +17,7 @@ static int fails, checks;
 static int blown_or_bowed(const char *s)
 {
     static const char *const B[] = {"Trumpet", "Tpt Vib", "Tpt Mute", "Harmon", "Harmonica", "Special20", "Spec Vib",
-                                    "Super 64", "Super Vib", "Cellos", "Tremolo", "SoloCello"};
+                                    "Super 64", "Super Vib", "Cellos", "Tremolo", "SoloCello", "Whistler"};
     unsigned i;
     for (i = 0; i < sizeof B / sizeof B[0]; i++)
         if (!strcmp(s, B[i]))
@@ -24,7 +25,8 @@ static int blown_or_bowed(const char *s)
     return 0;
 }
 
-static void list(const char *what, int p, const pb_profile_t *t, const char *const *names, int n, int first_model)
+static void list(const char *what, int p, const pb_profile_t *t, const char *const *names, int n, int first_model,
+                 int n_models)
 {
     const en_param_t *pi = en_param_info(p);
     int v, models = 0;
@@ -50,7 +52,7 @@ static void list(const char *what, int p, const pb_profile_t *t, const char *con
         } else
             CHECK(!r->lo && !r->hi && !r->longest_ms && !r->gap_ms, "%s %s: a synth voice has no recorded range or breath", what, b);
     }
-    CHECK(models == 18, "%s: %d modelled voices, the list has 18", what, models);
+    CHECK(models == n_models, "%s: %d modelled voices, the list has %d", what, models, n_models);
     CHECK(p == P_LVOICE || !(t[0].marks & PB_SLUR), "%s: only the Lead slurs", what);
 }
 
@@ -79,9 +81,9 @@ int main(void)
 {
     en_init();
     art();
-    list("Lead", P_LVOICE, PB_PROF_LEAD, PB_PROF_LEAD_NAME, PB_PROF_LEAD_N, 10 + 22);
-    list("Sequence", P_SVOICE, PB_PROF_SEQ, PB_PROF_SEQ_NAME, PB_PROF_SEQ_N, 17 + 26);
-    list("Sequence 2", P_S2VOICE, PB_PROF_SEQ2, PB_PROF_SEQ2_NAME, PB_PROF_SEQ2_N, 18 + 38);
+    list("Lead", P_LVOICE, PB_PROF_LEAD, PB_PROF_LEAD_NAME, PB_PROF_LEAD_N, 10 + 22, PT_NMD_LEAD);
+    list("Sequence", P_SVOICE, PB_PROF_SEQ, PB_PROF_SEQ_NAME, PB_PROF_SEQ_N, 17 + 26, PT_NMD_SEQ);
+    list("Sequence 2", P_S2VOICE, PB_PROF_SEQ2, PB_PROF_SEQ2_NAME, PB_PROF_SEQ2_N, 18 + 38, PT_NMD_SEQ);
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
     return fails != 0;
 }
