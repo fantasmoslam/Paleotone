@@ -65,6 +65,13 @@ static class Tests {
   Check(taken[1]+taken[2]>0,"the sequences play phrases from their banks");Check(taken[3]>0,"the Skin drums play phrases from their bank");
   for(int p=0;p<4;p++)Engine.pc_bank_set(p,0);
   log.AppendLine("PASS: every part's phrase bank persisted; all thirty scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
+  // The creature cast: a new project has each scene's own and Answers 40; a project keeps a scene's choice and Answers;
+  // Return to classic's clear empties every scene.
+  Engine.pc_init();Check(Engine.pc_answers_get()==40&&Engine.pc_cast_get(1)>=0,"a new project's cast");Engine.pc_scene(4);Engine.pc_cast_set(1,Engine.pc_creature_count()-1);Engine.pc_cast_set(2,-1);Engine.pc_answers_set(65);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save cast");
+  Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_scene_current()==4&&Engine.pc_cast_get(1)==Engine.pc_creature_count()-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==65,"the cast persisted");
+  for(int k=0;k<Engine.pc_creature_count();k++)Check(!string.IsNullOrEmpty(Engine.CreatureName(k))&&Engine.CreatureName(k).Length<=9,"creature name "+k);Check(Engine.pc_creature_count()==20,"twenty creatures");
+  Engine.pc_cast_clear();Check(Engine.pc_cast_get(1)==-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==0,"Return to classic clears the cast");Engine.pc_scene(0);Check(Engine.pc_cast_get(1)==-1,"Return to classic clears every scene's cast");
+  log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists): each
   // track on three of them plays audibly, finite and bounded, and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);

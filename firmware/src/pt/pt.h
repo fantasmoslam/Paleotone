@@ -7,7 +7,11 @@
 
 enum { PT_DRONE, PT_SEQ, PT_LEAD, PT_SEQ2, PT_NLAYER };
 enum { PT_CALLS = PT_NLAYER, PT_NPART };
+#ifdef EN_DESKTOP                               /* (NightClaw PC: SAURUS's other twelve creatures after the eight) */
+#define PT_NCALL 20
+#else
 #define PT_NCALL 8
+#endif
 /* the sounds each layer offers (pt.c PT_LIST's); a layer's voice knob has them after its own voices */
 #ifdef EN_DESKTOP                               /* NightClaw PC: the modelled instruments after them (pt.c) */
 #define PT_NMD_DRONE 8

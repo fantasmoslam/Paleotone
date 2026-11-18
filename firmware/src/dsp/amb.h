@@ -399,6 +399,13 @@ const char *en_piece_name(int i);
 int en_piece_replaced(int i); /* six authorized western factory replacements */
 int en_piece_beat(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
+#ifdef EN_DESKTOP
+int en_piece_cast(int i, int slot);              /* (NightClaw PC) scene i's Creature 2 (slot 1), 3 (2): -1 none */
+void en_desktop_cast(int c2, int c3);            /* the scene's Creature 2 and 3 now (-1 none) */
+void en_desktop_answers(int v);                  /* how often a creature's call is answered, 0..100 (0 with no cast:
+                                                  * the calls as before) */
+int en_desktop_cast_get(int slot);
+#endif
 void en_piece_theme(int i);                    /* the piece playing, for en_regrow: a piece with a written theme (Umeda)
                                                 * starts its Lead from it (the keys' kind of theme: its offspring follow) */
 

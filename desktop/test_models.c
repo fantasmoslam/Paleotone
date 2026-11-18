@@ -23,6 +23,8 @@
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
 void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int); int pc_scene_current(void);
+int pc_cast_get(int); void pc_cast_set(int, int); int pc_answers_get(void); void pc_answers_set(int); void pc_cast_clear(void);
+int pc_creature_count(void); const char *pc_creature_name(int); int en_piece_cast(int, int); void pc_tool_action(int);
 void en_desktop_lead_note(int note, int velocity);
 
 static int fails;
@@ -288,6 +290,14 @@ static void whole(void)
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
+/* a v8 file as v7: the creatures (each scene's cast, 2 bytes, and Answers, 4) left out */
+static int as_v7(const uint8_t *v8, int n8, uint8_t *out)
+{
+    const int n7 = n8 - (EN_NPIECES * 2 + 4);
+    memcpy(out, v8, (size_t)n7);
+    seal(out, 7u, n7);
+    return n7;
+}
 /* a v7 file as the 20-scene v6 (project20.h): the ten scenes' slots and envelopes left out */
 static int as_v6(const uint8_t *v7, int n7, uint8_t *out)
 {
@@ -323,7 +333,58 @@ static void files(void)
     CHECK(pc_bank_get(0) == 60 && pc_bank_get(1) == 0 && pc_bank_get(3) == 100, "the Bank not kept (%d %d %d)",
           pc_bank_get(0), pc_bank_get(1), pc_bank_get(3));
     pc_scene(25);
-    CHECK(pc_get(P_TEMPO) == 77, "v7: a desktop scene's change not kept (%d)", pc_get(P_TEMPO));
+    CHECK(pc_get(P_TEMPO) == 77, "v8: a desktop scene's change not kept (%d)", pc_get(P_TEMPO));
+    {                                            /* (v8: the creatures) */
+        static uint8_t d8[1 << 20];
+        int n8;
+        pc_init();
+        CHECK(pc_answers_get() == 40, "a new project's Answers %d, not 40", pc_answers_get());
+        for (i = 0; i < EN_NPIECES; i++) {
+            pc_scene(i);
+            CHECK(pc_cast_get(1) == en_piece_cast(i, 1) && pc_cast_get(2) == en_piece_cast(i, 2) && pc_cast_get(1) >= 0,
+                  "a new project's %s: cast %d %d, not its own", en_piece_name(i), pc_cast_get(1), pc_cast_get(2));
+        }
+        pc_scene(7);
+        pc_cast_set(1, PT_NCALL - 1);
+        pc_cast_set(2, -1);
+        pc_answers_set(73);
+        pc_scene(3);
+        pc_cast_set(2, 8);
+        n8 = pc_save(d8, sizeof d8);
+        pc_init();
+        CHECK(pc_load(d8, n8) == 0 && pc_answers_get() == 73, "v8: Answers not kept (%d)", pc_answers_get());
+        CHECK(pc_cast_get(2) == 8, "v8: scene 3's Creature 3 not kept (%d)", pc_cast_get(2));
+        pc_scene(7);
+        CHECK(pc_cast_get(1) == PT_NCALL - 1 && pc_cast_get(2) == -1, "v8: scene 7's cast not kept (%d %d)", pc_cast_get(1),
+              pc_cast_get(2));
+        pc_tool_action(4);                       /* (Reset scene: its own cast back) */
+        CHECK(pc_cast_get(1) == en_piece_cast(7, 1) && pc_cast_get(2) == en_piece_cast(7, 2), "Reset scene: cast %d %d",
+              pc_cast_get(1), pc_cast_get(2));
+        pc_cast_clear();
+        CHECK(pc_cast_get(1) == -1 && pc_cast_get(2) == -1 && pc_answers_get() == 0, "Return to classic: a cast left");
+        pc_scene(0);
+        CHECK(pc_cast_get(1) == -1, "Return to classic: another scene's cast left");
+        memcpy(old, d8, (size_t)n8);             /* (refused: Answers 101; a creature past the list) */
+        put32(old + n8 - 4, 101u);
+        seal(old, 8u, n8);
+        CHECK(pc_load(old, n8) != 0, "v8: Answers of 101 opens");
+        memcpy(old, d8, (size_t)n8);
+        old[n8 - 4 - EN_NPIECES * 2] = (uint8_t)PT_NCALL;
+        seal(old, 8u, n8);
+        CHECK(pc_load(old, n8) != 0, "v8: a creature past the list opens");
+        CHECK(pc_load(d8, n8 - 1) != 0, "a short v8 project opens");
+        n = as_v7(data, n, old);                 /* (v7: no cast, no answers, as it sounded) */
+        memcpy(data, old, (size_t)n);
+        pc_init();
+        CHECK(pc_load(data, n) == 0 && pc_get(p) == v && pc_answers_get() == 0, "a v7 project: Answers %d, not 0",
+              pc_answers_get());
+        for (i = 0; i < EN_NPIECES; i++) {
+            pc_scene(i);
+            CHECK(pc_cast_get(1) == -1 && pc_cast_get(2) == -1, "a v7 project's %s opens with a cast", en_piece_name(i));
+        }
+        printf("ok: projects keep each scene's cast and Answers (v8); a new project has every scene's own and Answers "
+               "40; Reset scene brings a scene's back, Return to classic clears them; v7 opens with none, as it sounded\n");
+    }
     memcpy(old, data, (size_t)n);                /* (v7: a Bank of 101 refused) */
     put32(old + n - 16, 101u);
     seal(old, 7u, n);

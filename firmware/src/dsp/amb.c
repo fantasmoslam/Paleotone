@@ -246,6 +246,21 @@ const char *en_piece_name(int i)
     return DINO[i].name;
 #endif
 }
+#ifdef EN_DESKTOP
+/* (18 November 2026) each scene's cast beside its creature (P_CLVOICE): Creature 2 in the middle distance, Creature 3
+ * far off, from the calls list (pt.c CALL_SND: 0 Herd, 1 Raptor, 2 Hoot, 3 Moan, 4 Nest, 5 Croak, 6 Hadro, 7 Snort,
+ * 8 Growl, 9 Rumble, 10 Brachio, 11 Tyrant, 12 Bark, 13 Ptero, 14 Frill, 15 Titan Ape, 16 Monster, 17 Baby Rex,
+ * 18 Sea Beast, 19 Compy). A new project's scenes start with them; a project saved before opens without */
+static const int8_t EN_CAST[EN_NPIECES][2] = {
+    {10, 9}, {0, 11}, {12, 19}, {13, 11}, {3, 9}, {13, 0}, {8, 3}, {10, 6}, {13, 1}, {2, 10},   /* EXTINCTION .. PRIMEVAL */
+    {3, 10}, {11, 9}, {6, 13}, {14, 18}, {2, 9}, {13, 6}, {0, 10}, {12, 11}, {2, 4}, {10, 9},   /* FROZEN BONES .. DEEP TIME */
+    {4, 10}, {6, 10}, {0, 10}, {11, 13}, {13, 10}, {13, 6}, {0, 14}, {2, 10}, {2, 3}, {6, 13},   /* FIRST LIGHT .. LONG HORIZON */
+};
+int en_piece_cast(int i, int slot)                /* scene i's Creature 2 (slot 1) or 3 (slot 2); -1 none */
+{
+    return i >= 0 && i < EN_NPIECES && (slot == 1 || slot == 2) ? EN_CAST[i][slot - 1] : -1;
+}
+#endif
 void en_piece(int i, int16_t *par, uint16_t *pool)
 {
     int p;
@@ -312,7 +327,10 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
             par[P_SQECHO]=10;par[P_S2ECHO]=0;par[P_DRECHO]=0;par[P_DRREV]=25;
             par[P_MOTION]=0;par[P_EVOLVE]=0;par[P_VIB]=0;par[P_GLIDE]=0;
         }
-
+#ifdef EN_DESKTOP
+        if (!par[P_CLLEVEL] && en_piece_cast(i, 1) >= 0)
+            par[P_CLLEVEL] = 14;                 /* (the six left without creatures: their cast, quietly; desktop only) */
+#endif
     }
     #endif
     *pool=EN_MODE_POOL[par[P_MODE]];
@@ -4036,6 +4054,9 @@ static void lead_release(int id)
  * answer's time): a breath of (1 + 4 (1 - intensity)) (1.5 - Phrases) bars, then the block's next pair (or the theme
  * due); after a block's last, 1 or 2 bars more, then the roll. While the Lead bank is on, never more than three pairs
  * running with under two bars' rest between them: the third's rest two bars (RULES.md) */
+#ifdef EN_DESKTOP
+static void crt_lead_done(void);                  /* (the creatures: a Lead pair over, a creature may answer it) */
+#endif
 static void ld_pair_end(int extra)
 {
     const int g = (int)((1.0f + 4.0f * (1.0f - ld_int)) * (1.5f - (float)pe(P_LDENS) * 0.01f) + 0.5f) + extra;
@@ -4048,6 +4069,9 @@ static void ld_pair_end(int extra)
         ld_due = (uint8_t)(ld_pair < ld_blen || ld_cb ? 2 : 0);
         ld_rest = (uint8_t)(ld_due ? g : g + 1 + (int)(seq_rand(&ld_rng) & 1u));
     }
+#ifdef EN_DESKTOP
+    crt_lead_done();
+#endif
 #ifdef EN_DESKTOP
     if (ld_pb_share) {
         if (ld_rest >= 2)
@@ -4715,9 +4739,174 @@ static float call_lp;
 #ifdef EN_HOST
 volatile uint32_t en_skin_hits, en_call_hits;
 #endif
+#ifdef EN_DESKTOP
+/* (18 November 2026, NightClaw PC) the scene's cast: the creature (P_CLVOICE) near, Creature 2 in the middle distance,
+ * Creature 3 far off (en_desktop_cast; -1 none), each further one quieter (-6, -11 dB), darker, wetter and to another
+ * side; and Answers (en_desktop_answers, 0..100): how often a call is answered. While either is set ("the cast"):
+ * a creature calls only while the Lead isn't in the middle of a phrase, and half as often again in the Conductor's
+ * closing space; the caller the near one half the time, else another of the cast; when its call is over another of
+ * the cast answers it (Answers' chance, a sixteenth to four after; a third call half that chance; never more), the
+ * same creature only when the cast has no other (then from further off); a Lead pair over with two bars' rest
+ * after it is answered by one of them at a third of Answers' chance; a call from the pads is answered too. One call
+ * at a time (the calls are one mono voice): none begins over another. Neither set: the calls exactly as before */
+static int8_t crt_cast[3] = {-1, -1, -1};          /* ([0] unused: the creature is P_CLVOICE) */
+static uint8_t crt_answers, crt_dist, crt_chain;
+static int8_t crt_who = -1, crt_due_slot = -1;      /* the slot calling (0..2; 3: the pads), the one due */
+static uint16_t crt_left, crt_due;                  /* sixteenths until the call is over; until the one due (0 none) */
+static float crt_g = 1.0f, crt_c = 1.0f, crt_s = 0.0f, crt_l = 0.8f, crt_r = 1.0f;   /* the distance, as it sounds */
+static const float CRT_G[3] = {1.0f, 0.5f, 0.28f}, CRT_C[3] = {1.0f, 0.55f, 0.3f}, CRT_S[3] = {0.0f, 0.2f, 0.4f},
+                   CRT_L[3] = {0.8f, 1.0f, 0.85f}, CRT_R[3] = {1.0f, 0.7f, 0.85f};
+#ifdef EN_HOST
+volatile uint32_t en_crt_calls[4], en_crt_answers, en_crt_lead_answers, en_crt_over, en_crt_in_phrase, en_crt_same;
+volatile int8_t en_crt_now = -1, en_crt_dist = -1;                   /* (tests': the slot calling now, its creature, its distance) */
+volatile int16_t en_crt_creature = -1;
+#endif
+static int crt_on(void) { return crt_answers || crt_cast[1] >= 0 || crt_cast[2] >= 0; }
+static int crt_creature(int slot) { return slot == 0 ? par[P_CLVOICE] : crt_cast[slot]; }
+static int crt_lead_busy(void) { return (ld_n || lead.on) && ld_audible() && par[P_LEAD]; }
+static int crt_can(void) { return par[P_CLLEVEL] && !(mutes & EN_M_WILD) && !en_frozen && en_load <= 75u; }
+static void crt_start(int creature, int slot, int dist)
+{
+    const int note = 36 + par[P_ROOT] + (int)(seq_rand(&wild_rng) % 2u) * 12;
+#ifdef EN_HOST
+    if (crt_who >= 0)
+        en_crt_over++;
+    if (slot < 3 && crt_lead_busy())             /* (the cast's own: never into the Lead's phrase) */
+        en_crt_in_phrase++;
+    en_crt_calls[slot]++;
+    en_crt_now = (int8_t)slot;
+    en_crt_creature = (int16_t)creature;
+    en_crt_dist = (int8_t)dist;
+#endif
+    pt_sound(PT_CALLS, creature % PT_NCALL);
+    pt_notes_off(PT_CALLS);
+    pt_note_on(PT_CALLS, note, 75 + (int)(seq_rand(&wild_rng) % 25u), 3u * 44100u);
+    crt_who = (int8_t)slot;
+    crt_dist = (uint8_t)dist;
+    crt_left = (uint16_t)(3.5f * (float)(par[P_TEMPO] > 0 ? par[P_TEMPO] : 60) / 15.0f + 1.0f);   /* (its 3 s gate and
+                                                  * its release, in sixteenths) */
+}
+static int crt_pick(int not)                       /* a slot of the cast to call (not: the one that just did, -1 any) */
+{
+    int c[3], n = 0, i;
+    for (i = 0; i < 3; i++)
+        if (i != not && crt_creature(i) >= 0 && (not < 0 || not > 2 || crt_creature(i) != crt_creature(not)))
+            c[n++] = i;
+    if (!n)
+        return -1;
+    if (not < 0 && seq_rand(&wild_rng) % 2u == 0u)   /* (a call of its own: the near one half the time) */
+        return 0;
+    return c[seq_rand(&wild_rng) % (uint32_t)n];
+}
+static void crt_schedule(int slot, int wait)
+{
+    crt_due_slot = (int8_t)slot;
+    crt_due = (uint16_t)wait;
+}
+static void crt_tick(int st)
+{
+    if (crt_left && !--crt_left) {                  /* (a call over: answered?) */
+        const int was = crt_who;
+        crt_who = -1;
+#ifdef EN_HOST
+        en_crt_now = -1;
+#endif
+        if (crt_answers && crt_chain < 2 && !crt_due &&
+            seq_rand(&wild_rng) % 100u < (uint32_t)(crt_chain ? crt_answers / 2 : crt_answers)) {
+            int a = crt_pick(was);
+            if (a < 0)                            /* (none other: one of its kind, further off) */
+                a = was > 2 ? 0 : -(1 + was);
+            crt_schedule(a, 1 + (int)(seq_rand(&wild_rng) % 4u));
+            crt_chain++;
+        } else
+            crt_chain = 0;
+    }
+    if (crt_due && !--crt_due) {
+        const int a = crt_due_slot, slot = a < 0 ? -1 - a : a;
+        const int dist = a < 0 ? (slot == 2 ? 1 : 2) : slot;
+        if (crt_can() && crt_who < 0 && crt_creature(slot) >= 0 && !crt_lead_busy()) {   /* (the Lead back: let it be) */
+#ifdef EN_HOST
+            if (crt_chain)
+                en_crt_answers++;
+            else
+                en_crt_lead_answers++;
+            if (crt_chain && a >= 0 && crt_creature(slot) == en_crt_creature)
+                en_crt_same++;
+#endif
+            crt_start(crt_creature(slot), slot, dist);
+            if (!call_wait)
+                call_wait = 4u + (seq_rand(&wild_rng) % 5u);
+        } else
+            crt_chain = 0;
+    }
+    if (en_call_auto && st == 0 && !call_wait && crt_who < 0 && !crt_due && crt_can() && par[P_CLCHANCE] &&
+        !crt_lead_busy()) {
+        uint32_t chance = (uint32_t)par[P_CLCHANCE];
+        if (desktop_direction.enabled && desktop_role == 4)
+            chance += chance / 2;                 /* (closing space: the creatures' time) */
+        if (seq_rand(&wild_rng) % 100u < chance) {
+            const int slot = crt_pick(-1);
+            if (slot >= 0) {
+                crt_chain = 0;
+                crt_start(crt_creature(slot), slot, slot);
+                call_wait = 4u + (seq_rand(&wild_rng) % 5u);
+#ifdef EN_HOST
+                en_call_hits++;
+#endif
+            }
+        }
+    }
+}
+static void crt_lead_done(void)                    /* a Lead pair over (ld_pair_end): a creature answers it? */
+{
+    int slot;
+    if (!crt_on() || !crt_answers || !en_call_auto || crt_who >= 0 || crt_due || call_wait || ld_rest < 2 || !crt_can())
+        return;
+    if (seq_rand(&wild_rng) % 100u >= (uint32_t)(crt_answers / 3))
+        return;
+    if ((slot = crt_pick(-1)) >= 0) {
+        crt_chain = 0;
+        crt_schedule(slot, 2 + (int)(seq_rand(&wild_rng) % 3u));
+    }
+}
+static void crt_reset(void)
+{
+    crt_who = crt_due_slot = -1;
+    crt_left = crt_due = 0;
+    crt_chain = crt_dist = 0;
+    crt_g = CRT_G[0], crt_c = CRT_C[0], crt_s = CRT_S[0], crt_l = CRT_L[0], crt_r = CRT_R[0];
+#ifdef EN_HOST
+    en_crt_now = -1;
+    en_crt_creature = -1;
+#endif
+}
+void en_desktop_cast(int c2, int c3)              /* the scene's Creature 2 and 3 (-1 none; the pt calls list's) */
+{
+    crt_cast[1] = (int8_t)(c2 >= 0 && c2 < PT_NCALL ? c2 : -1);
+    crt_cast[2] = (int8_t)(c3 >= 0 && c3 < PT_NCALL ? c3 : -1);
+    if (crt_who > 0 && crt_creature(crt_who) < 0)    /* (a slot emptied: its call goes on, nothing more from it) */
+        crt_who = 0;
+    if (crt_due && crt_creature(crt_due_slot < 0 ? -1 - crt_due_slot : crt_due_slot) < 0)
+        crt_due = 0;
+}
+void en_desktop_answers(int v) { crt_answers = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); }
+int en_desktop_cast_get(int slot) { return slot == 1 || slot == 2 ? crt_cast[slot] : -1; }
+#endif
 static void call_trigger(int voice)
 {
     if (!par[P_CLLEVEL] || (mutes & EN_M_WILD)) return;
+#ifdef EN_DESKTOP
+    if (crt_on()) {                                /* (the pads: near, and answered as the cast's own calls are) */
+        crt_due = 0;
+        crt_chain = 0;
+        crt_start(voice % PT_NCALL, 3, 0);
+        call_wait=4u+(seq_rand(&wild_rng)%5u);
+#ifdef EN_HOST
+        en_call_hits++;
+#endif
+        return;
+    }
+#endif
     pt_sound(PT_CALLS, voice % PT_NCALL);
     pt_notes_off(PT_CALLS);
     pt_note_on(PT_CALLS, 36+par[P_ROOT], 100, 3u*44100u);
@@ -4780,6 +4969,13 @@ static void wild_tick(int st)
             en_skin_hits++;
 #endif
         }
+    }
+#endif
+#ifdef EN_DESKTOP
+    if (crt_on() || crt_who >= 0 || crt_due) {        /* (the cast: crt_tick; a call of it going on after the cast is
+                                                  * cleared plays out) */
+        crt_tick(st);
+        return;
     }
 #endif
     if (en_load<=75u && en_call_auto && st==0 && !call_wait && par[P_CLLEVEL] && par[P_CLCHANCE] &&
@@ -5587,6 +5783,9 @@ void en_init(void)
     taiko_quiet();
 #endif
     wild_rng=0xA54FF53Au; call_wait=0; call_lp=0.0f; en_call_auto=0; en_beat=0; heavy_hp=0.0f;
+#ifdef EN_DESKTOP
+    crt_reset();
+#endif
 #ifdef EN_HOST
     en_skin_hits=en_call_hits=0;
 #endif                                   /* (T-WRECKS) Paleotone's sounds: no layer on one yet */
@@ -5814,12 +6013,21 @@ static void drain(void)
             }
             break;
         case C_CALL:
-            if (a==255) pt_quiet(PT_CALLS), call_lp=0.0f;
-            else call_trigger(a);
+            if (a==255) {
+                pt_quiet(PT_CALLS), call_lp=0.0f;
+#ifdef EN_DESKTOP
+                crt_reset();
+#endif
+            } else call_trigger(a);
             break;
         case C_CALLAUTO:
             en_call_auto=(uint8_t)a;
-            if (!a) pt_quiet(PT_CALLS), call_lp=0.0f;
+            if (!a) {
+                pt_quiet(PT_CALLS), call_lp=0.0f;
+#ifdef EN_DESKTOP
+                crt_reset();
+#endif
+            }
             call_wait=0;
             break;
         case C_PANIC: quiet(); break;
@@ -5864,6 +6072,9 @@ static void drain(void)
     taiko_quiet();
 #endif
             call_wait=0; call_lp=0.0f;
+#ifdef EN_DESKTOP
+            crt_reset();
+#endif
             for (a = 0; a < EN_NMAC; a++)        /* (the user, 2026-10-28) a piece from the master actions at 0: none
                                                   * of the last one's push carried over */
                 macro(a, 0);
@@ -7943,12 +8154,33 @@ static void render_wild(uint32_t n)
     if (par[P_CLLEVEL] && pt_render(PT_CALLS,pt_buf,n)) {
         const float v=(float)par[P_CLLEVEL]*0.01f, g=0.8f*v*v*audible;
         const float send=(float)par[P_CLVERB]*0.01f;
+#ifdef EN_DESKTOP
+        /* (the cast's distance: each call's level, tone, reverb and side, eased over about 30 ms; near: as before,
+         * exactly) */
+        const int d=crt_dist<3?crt_dist:0;
+        const float ea=0.00075f;
+        float cut_k;
+        if (crt_c!=CRT_C[d]) { crt_c+=(CRT_C[d]-crt_c)*fm_minf(1.0f,ea*(float)n); if (fm_fabsf(crt_c-CRT_C[d])<1e-4f) crt_c=CRT_C[d]; }
+        cut_k=crt_c;
+        const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f)*cut_k;
+#else
         const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f);
+#endif
         const float k=1.0f-fm_exp2f(-9.06472f*cutoff/EN_SR);
         for (j=0;j<n;j++) {
+#ifdef EN_DESKTOP
+            if (crt_g!=CRT_G[d]||crt_l!=CRT_L[d]||crt_r!=CRT_R[d]||crt_s!=CRT_S[d]) {
+                crt_g+=(CRT_G[d]-crt_g)*ea; crt_l+=(CRT_L[d]-crt_l)*ea; crt_r+=(CRT_R[d]-crt_r)*ea; crt_s+=(CRT_S[d]-crt_s)*ea;
+                if (fm_fabsf(crt_g-CRT_G[d])<1e-4f) crt_g=CRT_G[d], crt_l=CRT_L[d], crt_r=CRT_R[d], crt_s=CRT_S[d];
+            }
+            const float x=pt_buf[j]*g*crt_g;
+            call_lp+=k*(x-call_lp);
+            mixl[j]+=call_lp*crt_l; mixr[j]+=call_lp*crt_r; rsend[j]+=call_lp*fm_minf(send+crt_s,1.0f);
+#else
             const float x=pt_buf[j]*g;
             call_lp+=k*(x-call_lp);
             mixl[j]+=call_lp*0.8f; mixr[j]+=call_lp; rsend[j]+=call_lp*send;
+#endif
         }
         call_lp=fm_flush(call_lp);
     }

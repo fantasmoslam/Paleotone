@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;using System.Collections.Generic;using System.Linq;using System.Runtime.InteropServices;
-enum MidiFeature {Parameter,Macro,Master,Conductor,Envelope,Beat,Command,Flag,Effect,Solo,Move,Lead,Call,Page,Part,Tool,Scene,PatternBit,ScaleBit,Setting}
+enum MidiFeature {Parameter,Macro,Master,Conductor,Envelope,Beat,Command,Flag,Effect,Solo,Move,Lead,Call,Page,Part,Tool,Scene,PatternBit,ScaleBit,Setting,Cast}
 sealed class MidiDestination {
  public int Id,Index,Part=-1,Param=-1,Low,High=100;public string Name,Label,Category,Description,Unavailable="";public MidiFeature Feature;   // Label: the name, plus the part or group when the name alone is shared (six envelopes have an "Attack")
  public bool Enabled{get{return Unavailable=="";}}
@@ -34,6 +34,7 @@ sealed class MidiCatalog {
   }
   for(int t=0;t<7;t++)if(t!=5)for(int e=0;e<4;e++){int id=2000+t*4+e;Add(id,new[]{"Attack","Decay","Sustain","Release"}[e],"Parts/"+Parts[t]+"/Envelope",MidiFeature.Envelope,e,-1,127,"Envelope override. The minimum keeps the instrument's own setting.");Get(id).Part=t;}
   Add(2200,"Seed","Composition/Conductor",MidiFeature.Conductor,3,1,int.MaxValue,"A number guiding the Conductor's choices. Does not fix every detail of playback.");Add(2201,"Beat","Parts/Skin drums/Rhythm",MidiFeature.Beat,0,0,13,"Choose the hand-drum rhythm.");
+  Add(2202,"Creature answers","Parts/Creature calls/Cast",MidiFeature.Cast,0,0,100,"How often another creature of the scene's cast answers a call, or the Lead's phrase. 0: none answer.");for(int s=1;s<=2;s++)Add(2202+s,"Creature "+(s+1),"Parts/Creature calls/Cast",MidiFeature.Cast,s,-1,Engine.pc_creature_count()-1,s==1?"The scene's Creature 2, in the middle distance. The minimum is none.":"The scene's Creature 3, far off. The minimum is none.");
   string[] actions={"Next chord","Grow new patterns","Forget Lead theme","Rewalk chords","Reset scene to factory","Stop creature call","Release all performance","Save project","Save project as","Open project","Return to classic","Save controller map","Load controller map","Apply MPK map","Apply MIDImix map","Refresh MIDI inputs","Connect / disconnect MIDI","Release keyboard notes","Refresh audio outputs"};for(int i=0;i<actions.Length;i++)Add(3000+i,actions[i],i>=15?(i==18?"System/Audio":"System/MIDI"):i>=11?"System/Controller maps":i>=7&&i<=9?"System/Projects":"Composition/Actions",MidiFeature.Command,i,0,1,i==4?"Reset this scene. Asks for confirmation first.":i>=7&&i<=9?"Use the normal project file dialog and unsaved-change rules.":"Run "+actions[i]+" once per press.");
   for(int i=0;i<16;i++)Add(3100+i,Marshal.PtrToStringAnsi(Engine.pc_fx_name(i)),"Space & effects/Held effects",MidiFeature.Effect,i,0,1,"Hold to apply this effect; release to restore. Toggle is also available.");
   string[] moves={"Rise","Close","Transpose","Drop sequences","Echo move","Sweep move","Open move","Close move"};for(int i=0;i<8;i++)Add(3120+i,moves[i],"Performance/Moves",MidiFeature.Move,i,0,1,"Hold to make this performance move; release to restore.");

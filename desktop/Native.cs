@@ -27,6 +27,16 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_scene_count();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_scene_name(int i);
  public static string SceneName(int i){return Marshal.PtrToStringAnsi(pc_scene_name(i));}
+ // The creature cast (18 November 2026): each scene's Creature 2 (middle distance) and 3 (far), slot 1 or 2, -1 none;
+ // Answers 0..100, the project's; Return to classic clears every scene's cast and sets Answers to 0.
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_cast_get(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_cast_set(int slot,int creature);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_answers_get();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_answers_set(int v);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_cast_clear();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_creature_count();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_creature_name(int k);
+ public static string CreatureName(int k){return Marshal.PtrToStringAnsi(pc_creature_name(k));}
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_scene_current();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_scene(int i);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_param_count();

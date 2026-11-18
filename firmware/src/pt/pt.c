@@ -134,6 +134,13 @@ static const pt_snd_t CALL_SND[PT_NCALL] = {
     {12, "CREST HOOT", "Hoot", 0.386f}, {12, "HERD MOAN", "Moan", 0.607f},
     {12, "NEST CHIRPS", "Nest", 1.717f}, {12, "SWAMP CROAK", "Croak", 1.030f},
     {12, "HADRO HORN", "Hadro", 0.366f}, {12, "SAURO SNORT", "Snort", 1.884f},
+#ifdef EN_DESKTOP   /* (18 November 2026: the rest of SAURUS's creatures, for the scenes' casts; appended, so the eight keep
+                     * their numbers; levelled by their loudest 50 ms against the eight's median, then 2 dB under) */
+    {12, "LOW GROWL", "Growl", 0.391f}, {12, "DEEP RUMBLE", "Rumble", 0.415f}, {12, "BRACHIO CALL", "Brachio", 0.381f},
+    {12, "TYRANT ROAR", "Tyrant", 0.425f}, {12, "RAPTOR BARK", "Bark", 0.697f}, {12, "PTERO SHRIEK", "Ptero", 0.648f},
+    {12, "FRILL HISS", "Frill", 0.597f}, {12, "TITAN APE", "Titan Ape", 0.440f}, {12, "MONSTER ROAR", "Monster", 0.390f},
+    {12, "BABY REX", "Baby Rex", 0.474f}, {12, "SEA MONSTER", "Sea Beast", 0.456f}, {12, "COMPY PACK", "Compy", 1.608f},
+#endif
 };
 const uint8_t PT_N[PT_NPART] = {PT_NDRONE, PT_NSEQ, PT_NLEAD, PT_NSEQ2, PT_NCALL};
 #ifdef EN_DESKTOP

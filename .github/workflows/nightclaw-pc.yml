@@ -38,6 +38,12 @@ jobs:
           build/host/test_models
           gcc -DEN_LEGACY_TEST_BANK -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/twr_voice_desktop tests/host/twr_voice_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/twr_voice_desktop 3
+      - name: Creature calls (all twenty sound; the cast's answers, the Lead's gaps, distance, stops)
+        run: |
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/wild_desktop tests/host/wild_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/wild_desktop
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_calls desktop/test_calls.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_calls
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
