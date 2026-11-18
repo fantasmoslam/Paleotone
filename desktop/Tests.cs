@@ -69,7 +69,7 @@ static class Tests {
   // Return to classic's clear empties every scene.
   Engine.pc_init();Check(Engine.pc_answers_get()==40&&Engine.pc_cast_get(1)>=0,"a new project's cast");Engine.pc_scene(4);Engine.pc_cast_set(1,Engine.pc_creature_count()-1);Engine.pc_cast_set(2,-1);Engine.pc_answers_set(65);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save cast");
   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_scene_current()==4&&Engine.pc_cast_get(1)==Engine.pc_creature_count()-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==65,"the cast persisted");
-  for(int k=0;k<Engine.pc_creature_count();k++)Check(!string.IsNullOrEmpty(Engine.CreatureName(k))&&Engine.CreatureName(k).Length<=9,"creature name "+k);Check(Engine.pc_creature_count()==20,"twenty creatures");
+  for(int k=0;k<Engine.pc_creature_count();k++)Check(!string.IsNullOrEmpty(Engine.CreatureName(k))&&Engine.CreatureName(k).Length<=9,"creature name "+k);Check(Engine.pc_creature_count()==42,"42 creatures: Classic's 20, then Layered SAURUS 2's 22");
   Engine.pc_cast_clear();Check(Engine.pc_cast_get(1)==-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==0,"Return to classic clears the cast");Engine.pc_scene(0);Check(Engine.pc_cast_get(1)==-1,"Return to classic clears every scene's cast");
   log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists): each
