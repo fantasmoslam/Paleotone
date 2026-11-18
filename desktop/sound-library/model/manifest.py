@@ -110,4 +110,8 @@ MODELS = [
          layer=rx(r"_(v\d)_"), keep=first_rr, zone=rx(r"(LogDrum(?:Hi|Lo))_"), lists=["seq"]),
     dict(id="slapstick", name="Slapstick", kind="strike", files=[IDIO + "Slapstick/*.wav"], note=None,
          layer=lambda s: "quiet" if "quiet" in s else "loud", keep=first_rr, zone=lambda s: "one", lists=["seq"]),
+    # synthesised, not recorded (desktop/sound-library/synth/whistle.py writes build/sources/whistle): a human whistle;
+    # last, so every other model keeps its number
+    dict(id="whistle", name="Whistler", kind="sustain", files=["whistle/*.wav"], note=note_name,
+         layer=rx(r"_(p|f)_"), keep=lambda s: True, lists=["lead"]),
 ]

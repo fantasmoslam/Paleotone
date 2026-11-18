@@ -12,7 +12,7 @@ enum { PT_CALLS = PT_NLAYER, PT_NPART };
 #ifdef EN_DESKTOP                               /* NightClaw PC: the modelled instruments after them (pt.c) */
 #define PT_NMD_DRONE 8
 #define PT_NMD_SEQ 18
-#define PT_NMD_LEAD 18
+#define PT_NMD_LEAD 19
 #else
 #define PT_NMD_DRONE 0
 #define PT_NMD_SEQ 0

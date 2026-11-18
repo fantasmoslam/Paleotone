@@ -6,6 +6,14 @@ vibrato, body) into `firmware/src/pt/model_data.h`, and the engine synthesizes t
 files are not committed; `fetch.sh` downloads exactly these files at the pinned commits and checks them against
 `SHA256SUMS` (1,905 files). All of them are CC0.
 
+## Synthesised, not recorded (18 November 2026)
+
+The Whistler (a human whistle) has no recordings behind it: no CC0 recordings of a whistler were found in these
+sources or in the open sample libraries checked. `desktop/sound-library/synth/whistle.py` writes its notes
+(C4 to C6 every three semitones, soft and loud) into `build/sources/whistle` from a description of how a whistle
+behaves (an almost pure tone, breath about it, a slow vibrato), each from a fixed seed; `analyze.py` then measures
+them like the recordings. It is our own work under the project's licence; nobody's whistling was recorded or copied.
+
 ## Fetched (15 November 2026)
 
 | Source | License | Pinned commit | What we took | Why |

@@ -410,15 +410,21 @@ static void legato(void)
             const int a = (int)(1.2 * SR), N = 16384;
             unsigned before = md_legatos;
             double fresh, slurred, old;
-            legato_run(k, 0);
-            fresh = centroid(buf, a, N);
-            legato_run(k, 1);
-            slurred = centroid(buf, a, N);
+            int r;                               /* (each the mean of four notes: a note's own dice, a section's
+                                                  * players most of all, move its centroid by a fifth or more) */
+            fresh = slurred = old = 0.0;
+            for (r = 0; r < 4; r++) {
+                legato_run(k, 0);
+                fresh += log2(centroid(buf, a, N)) / 4.0;
+                legato_run(k, 1);
+                slurred += log2(centroid(buf, a, N)) / 4.0;
+                md_legato_off = 1;
+                legato_run(k, 1);
+                old += log2(centroid(buf, a, N)) / 4.0;
+                md_legato_off = 0;
+            }
+            fresh = pow(2.0, fresh), slurred = pow(2.0, slurred), old = pow(2.0, old);
             CHECK(md_legatos > before, "legato: %s's slur not retuned", NAMES[t]);
-            md_legato_off = 1;
-            legato_run(k, 1);
-            old = centroid(buf, a, N);
-            md_legato_off = 0;
             CHECK(fabs(log2(slurred / fresh)) < 0.15, "legato: %s slurred to G4 %.0f Hz centroid, fresh %.0f", NAMES[t],
                   slurred, fresh);
             sum_new += fabs(log2(slurred / fresh));
@@ -511,11 +517,12 @@ static double min_of(const double *x, int a, int b)
 static void breath_bow(void)
 {
     static double rms[16 * 100];
-    static const char *const BLOWN[] = {"Harmonica", "Super 64", "Trumpet"};
-    static const double HOLD[] = {12.0, 12.0, 15.0};
+    static const char *const BLOWN[] = {"Harmonica", "Super 64", "Trumpet", "Whistler"};
+    static const double HOLD[] = {12.0, 12.0, 15.0, 15.0};
+    static const unsigned MIN[] = {2, 2, 1, 2};
     static const char *const BOWED[] = {"Cellos", "SoloCello"};
     int t, k, nw;
-    for (t = 0; t < 3; t++) {                    /* blown: breaths, each a silence */
+    for (t = 0; t < 4; t++) {                    /* blown: breaths, each a silence */
         unsigned b0 = md_breaths, w0 = md_bows;
         double med, lo;
         if ((k = lead_of(BLOWN[t])) < 0)
@@ -523,7 +530,7 @@ static void breath_bow(void)
         art_run(k, HOLD[t], 99.0, 0, rms, &nw);
         med = median_of(rms, nw);
         lo = min_of(rms, 0, nw);
-        CHECK(md_breaths - b0 >= (t < 2 ? 2u : 1u) && md_bows == w0, "breath: %s held %.0f s took %u breaths, %u bows",
+        CHECK(md_breaths - b0 >= MIN[t] && md_bows == w0, "breath: %s held %.0f s took %u breaths, %u bows",
               BLOWN[t], HOLD[t], md_breaths - b0, md_bows - w0);
         CHECK(med > 1e-4 && lo < med * 0.01, "breath: %s's breath no silence (quietest 10 ms %.2g of the median %.2g)",
               BLOWN[t], lo, med);
@@ -589,6 +596,59 @@ static void breath_bow(void)
     printf("ok: breath and bow: the blown models held past their longest breathe (a silence, then tongued again), the "
            "bowed change bow (a dip, never a silence); a short note, a plain model, a slur and a note let go in a breath "
            "as they should be\n");
+}
+
+/* ---- the Whistler (synthesised, desktop/sound-library/synth/whistle.py): on the Lead only; an almost pure tone
+ * with breath about it (the 2nd harmonic 20 dB or more under, little above the 3rd); no louder than the Trumpet */
+static double peak_near(int N, double f)          /* (spec's magnitude, the largest bin within 3% of f) */
+{
+    int i, a = (int)(f * 0.97 * N / SR), b = (int)(f * 1.03 * N / SR) + 1;
+    double m = 0.0;
+    for (i = a; i <= b && i < N / 2; i++)
+        m = re[i] > m ? re[i] : m;
+    return m;
+}
+static void whistler(void)
+{
+    static const int C5[] = {72};
+    const int N = 32768, a = (int)(1.0 * SR), b = (int)(1.7 * SR);
+    int l, k, w, tr, i;
+    double h1, h2, hi = 0.0, all = 0.0, gap = 0.0, rw, rt;
+    for (l = 0; l < 4; l++)
+        if (l != PT_LEAD)
+            for (k = BASE[l]; k < PT_N[l]; k++)
+                CHECK(strcmp(pt_name(l, k), "Whistler") != 0, "the Whistler on %s's list", LNAME[l]);
+    if ((w = lead_of("Whistler")) < 0 || (tr = lead_of("Trumpet")) < 0)
+        return;
+    CHECK(w == PT_N[PT_LEAD] - 1, "the Whistler not last on the Lead (%d of %d): a saved Lead voice moved", w,
+          PT_N[PT_LEAD]);
+    one(PT_LEAD, w, C5, 1, 100, 2.0f, 2.2f);
+    rw = rms(buf, a, b);
+    spec(buf, a, N);
+    h1 = peak_near(N, hz(72));
+    h2 = peak_near(N, 2.0 * hz(72));
+    for (i = 1; i < N / 2; i++) {
+        const double f = (double)i * SR / N, p = (double)re[i] * re[i];
+        all += p;
+        if (f > 3.5 * hz(72))
+            hi += p;
+        if (f > 1.3 * hz(72) && f < 1.7 * hz(72))
+            gap = re[i] > gap ? re[i] : gap;
+    }
+    CHECK(h1 > 0.0 && 20.0 * log10(h1 / (h2 + 1e-12)) >= 20.0, "Whistler C5: the 2nd harmonic %.1f dB under the 1st",
+          20.0 * log10(h1 / (h2 + 1e-12)));
+    CHECK(10.0 * log10(hi / (all + 1e-30)) < -30.0, "Whistler C5: %.1f dB of it above the 3rd harmonic",
+          10.0 * log10(hi / (all + 1e-30)));
+    CHECK(gap > h1 * 1e-5 && gap < h1 * 0.03, "Whistler C5: breath between the partials %.1f dB under the tone (none, "
+          "or a tone of its own)", 20.0 * log10(gap / h1 + 1e-12));
+    printf("whistler: C5 2nd harmonic %.1f dB under, %.1f dB above the 3rd, breath %.1f dB under the tone\n",
+           20.0 * log10(h1 / (h2 + 1e-12)), 10.0 * log10(hi / (all + 1e-30)), 20.0 * log10(gap / h1 + 1e-12));
+    one(PT_LEAD, tr, C5, 1, 100, 2.0f, 2.2f);
+    rt = rms(buf, a, b);
+    CHECK(rw > 0.0 && rw <= rt * 1.12, "Whistler C5 %.1f dB against the Trumpet's (err quiet: at most +1)",
+          20.0 * log10(rw / rt));
+    printf("ok: the Whistler: on the Lead only, last; an almost pure tone with breath about it; %.1f dB against the "
+           "Trumpet\n", 20.0 * log10(rw / rt));
 }
 
 int main(int argc, char **argv)
@@ -828,6 +888,7 @@ int main(int argc, char **argv)
     files();
     legato();
     breath_bow();
+    whistler();
     printf("%s: modelled instruments\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }

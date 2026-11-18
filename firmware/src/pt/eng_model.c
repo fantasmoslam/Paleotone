@@ -121,6 +121,9 @@ static int md_art(int model, float *longest, float *gap)
     case MD_HARMONICA: case MD_SPECIAL20: case MD_SPECIAL20_VIB: case MD_SUPER64: case MD_SUPER64_VIB:
         *longest = 4.5f, *gap = 0.15f;
         return MD_ART_BREATH;
+    case MD_WHISTLE:                                            /* (a whistler's comfortable held note) */
+        *longest = 6.0f, *gap = 0.30f;
+        return MD_ART_BREATH;
     case MD_CELLOS: case MD_CELLOS_TREM: case MD_CELLO:
         *longest = 9.0f, *gap = 0.06f;
         return MD_ART_BOW;

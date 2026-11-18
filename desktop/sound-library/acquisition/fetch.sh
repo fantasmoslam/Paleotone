@@ -4,6 +4,7 @@
 # used, into build/sources (not committed: about 1.5 GB). Then checks every file against SHA256SUMS. The app ships none
 # of them: desktop/sound-library/model/analyze.py measures them into firmware/src/pt/model_data.h.
 #   sh desktop/sound-library/acquisition/fetch.sh [source names...]   (default: all; e.g. "leeoskar vsco")
+# The Whistler has no recordings to fetch: desktop/sound-library/synth/whistle.py writes its notes (PROVENANCE.md).
 set -eu
 cd "$(dirname "$0")"; HERE=$(pwd); cd ../../..
 OUT=build/sources; mkdir -p "$OUT"

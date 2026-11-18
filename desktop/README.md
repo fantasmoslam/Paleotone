@@ -67,8 +67,14 @@ played back by additive synthesis. No recording ships with the app.
 - **Drone (8):** Cellos, Tremolo, SoloCello, Harmonica, Special20, Super 64, Timp Roll, Gong.
 - **Sequence and Sequence 2 (18):** Pizz, Spiccato, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat, VI Mute,
   VI Finger, Tpt Stac, Timpani, Bass Drum, Frame Drm, Tom, Log Drum, Anvil, Gong, Slapstick.
-- **Lead (18, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
-  Spec Vib, Super 64, Super Vib, Cellos, Tremolo, SoloCello, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat.
+- **Lead (19, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
+  Spec Vib, Super 64, Super Vib, Cellos, Tremolo, SoloCello, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat,
+  Whistler.
+
+The **Whistler** is a human whistle, built rather than recorded (no free recordings of a whistler exist to measure):
+an almost pure tone with breath around it, a slow vibrato that comes in after about half a second, and a breath
+every 6 s or so on a long held note. Its notes reach from C4 to C6, lower than most people can whistle, so the Lead
+can sit low, and it sits about 3 dB under the other modelled Lead voices.
 
 They behave like the track's other voices:
 

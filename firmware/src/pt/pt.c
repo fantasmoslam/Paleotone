@@ -118,6 +118,9 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {ENGI_MODEL, "MD SUPER64 VIB L", "Super Vib", 1.392f}, {ENGI_MODEL, "MD CELLOS L", "Cellos", 1.352f}, {ENGI_MODEL, "MD CELLOS TREM L", "Tremolo", 0.919f},
     {ENGI_MODEL, "MD CELLO L", "SoloCello", 1.629f}, {ENGI_MODEL, "MD CELLO STAC L", "Cello Stc", 1.742f}, {ENGI_MODEL, "MD CELLO PIZZ L", "Cello Plk", 2.972f},
     {ENGI_MODEL, "MD GUITAR L", "Nylon Gtr", 1.440f}, {ENGI_MODEL, "MD BASS6 L", "Bass VI", 1.044f}, {ENGI_MODEL, "MD BASS6 FLAT L", "VI Flat", 1.413f},
+    {ENGI_MODEL, "MD WHISTLE L", "Whistler", 0.692f},   /* (synthesised: desktop/sound-library/synth/whistle.py;
+                                                  * pt_levels.py --desktop's 0.977, then 3 dB under: a near-pure tone
+                                                  * carries further than its RMS says, err quiet) */
 #endif
 };
 static const pt_snd_t BASS_SND[PT_NSEQ2 - PT_NSEQ] = {   /* (Sequence 2's: these, then the Sequence's) */

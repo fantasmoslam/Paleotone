@@ -9,7 +9,7 @@ cd "$(dirname "$0")/../.."
 MD=desktop/phrases/profiles.md H=firmware/src/dsp/phrase_profiles.h
 [ "${1:-}" = --out ] && { mkdir -p "$2"; MD=$2/profiles.md H=$2/phrase_profiles.h; }
 B=build/phrases; mkdir -p "$B"
-CC=${CC:-gcc}; FLAGS="-O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP"
+CC=${CC:-gcc}; FLAGS="-O2 -ffp-contract=off -std=gnu99 -w -DEN_HOST -DEN_DESKTOP"
 $CC $FLAGS -c firmware/src/pt/pt.c -o "$B/pt.o"
 $CC $FLAGS -Ifirmware/src/dsp -o "$B/profile" desktop/phrases/profile.c firmware/src/dsp/amb.c "$B/pt.o" -lm
 "$B/profile" > "$B/profile.txt"

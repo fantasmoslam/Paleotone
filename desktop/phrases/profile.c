@@ -8,10 +8,16 @@
  *   release_ms: note off to 40 dB under its peak (the Sequences': the step's own gate; -1: never within 2 s).
  *   lvlNN: its peak with the note an octave apart, dB against the middle one (lvl60), -99: silent.
  * The Lead's notes come from MIDI in (en_lead_midi; its own phrases off), a Sequence's from a written pattern of one
- * note a bar at 60 BPM, held for the step's gate. */
+ * note a bar at 60 BPM, held for the step's gate. Each voice is measured in a process of its own (fork), from the
+ * engine's state at start: en_init doesn't reset every state there is (the voices' dice, the modelled voices' seed),
+ * so measured one after another a voice's numbers hung on the voices before it, and a voice added to one list moved
+ * others' (18 November 2026, the Whistler: half the Sequence's measured again differently). */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #include "amb.h"
 void en_midi_out(uint32_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
 void en_lead_auto(int on);
@@ -80,6 +86,22 @@ int main(void)
     for (k = 0; k < 3; k++) {
         const en_param_t *pi = en_param_info(PART[k].voice);
         for (v = pi->lo; v <= pi->hi; v++) {
+            pid_t child;
+            int st;
+            fflush(stdout);
+            child = fork();
+            if (child < 0) {
+                perror("profile: fork");
+                return 1;
+            }
+            if (child > 0) {                     /* (the parent: waits, so the lines stay in order) */
+                if (waitpid(child, &st, 0) < 0 || !WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+                    fprintf(stderr, "profile: %s voice %d failed\n", PART[k].name, v);
+                    return 1;
+                }
+                continue;
+            }
+        {
             char nm[64];
             int nw, i, ipk = 0, on = -1, dec = 0, rel = -1, o, start = -1;
             float pk = -200.0f, lv[5];
@@ -135,6 +157,8 @@ int main(void)
                 printf("\n");
                 fflush(stdout);
             }
+        }
+            _exit(0);                            /* (the child: its one voice measured) */
         }
     }
     return 0;

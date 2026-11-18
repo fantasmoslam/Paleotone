@@ -559,6 +559,22 @@ Vibrato 0.00 Hz, 0.0 cents, from 0.00 s; pitch wander 0.0 cents; flutter 0.0 Hz 
 | --- | --- | --- | --- | --- |
 | 46.47 | 119.78 | quiet (0.47), loud (1.00) | 18 | 0.000000 |
 
+## Whistler (whistle, sustain)
+
+Vibrato 5.00 Hz, 15.6 cents, from 0.60 s; pitch wander 2.3 cents; flutter 3.2 Hz 0.44 dB; shimmer 1.29 dB at 42.0 Hz. Lists: lead.
+
+| zone | f0 (Hz) | layers (dyn) | partials | B |
+| --- | --- | --- | --- | --- |
+| 59.98 | 261.09 | p (0.74), f (1.00) | 57 | 0.000000 |
+| 63.01 | 311.06 | p (0.75), f (1.00) | 48 | 0.000000 |
+| 65.97 | 369.24 | p (0.74), f (1.00) | 40 | 0.000000 |
+| 68.99 | 440.13 | p (0.75), f (1.00) | 34 | 0.000000 |
+| 71.97 | 522.71 | p (0.74), f (1.00) | 28 | 0.000000 |
+| 74.97 | 621.50 | p (0.74), f (1.00) | 24 | 0.000000 |
+| 78.01 | 739.42 | p (0.74), f (1.00) | 20 | 0.000000 |
+| 81.00 | 881.77 | p (0.74), f (1.00) | 17 | 0.000000 |
+| 83.99 | 1046.05 | p (0.75), f (1.00) | 14 | 0.000000 |
+
 
 ## How close the models come (verify.py)
 
@@ -718,3 +734,9 @@ shape in time; the noise is breath, bow, hammer and rattle.
 | Log Drum | 51 | v3 | 3.2 | 5.4 |
 | Slapstick | 46 | quiet | 5.8 | 3.2 |
 | Slapstick | 46 | loud | 7.3 | 3.1 |
+| Whistler | 60 | p | 2.2 | 4.2 |
+| Whistler | 60 | f | 1.1 | 4.7 |
+| Whistler | 72 | p | 1.8 | 3.4 |
+| Whistler | 72 | f | 1.5 | 4.4 |
+| Whistler | 84 | p | 1.1 | 3.1 |
+| Whistler | 84 | f | 1.4 | 2.4 |

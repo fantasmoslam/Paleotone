@@ -30,6 +30,7 @@ IDIOM = {
     "Spec Vib": (4500, 150, "breath; as Special20"),
     "Super 64": (4500, 150, "breath; as Special20"),
     "Super Vib": (4500, 150, "breath; as Special20"),
+    "Whistler": (6000, 300, "breath; synthesised, a whistler's comfortable held note"),
     "Cellos": (9000, 60, "bow change; section recordings held 9.6 s"),
     "Tremolo": (9000, 60, "bow change; as the section"),
     "SoloCello": (9000, 60, "bow change; as the section"),
