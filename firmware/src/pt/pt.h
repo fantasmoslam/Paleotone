@@ -7,8 +7,9 @@
 
 enum { PT_DRONE, PT_SEQ, PT_LEAD, PT_SEQ2, PT_NLAYER };
 enum { PT_CALLS = PT_NLAYER, PT_NPART };
-#ifdef EN_DESKTOP                               /* (NightClaw PC: SAURUS's other twelve creatures after the eight) */
-#define PT_NCALL 20
+#ifdef EN_DESKTOP                               /* (NightClaw PC: SAURUS's other twelve creatures after the eight, then
+                                                 * Layered SAURUS 2's twenty-two) */
+#define PT_NCALL 42
 #else
 #define PT_NCALL 8
 #endif

@@ -41,8 +41,10 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
 #ifdef EN_DESKTOP
-#define NENGINES (17 + FELUCCA_SLICE)    /* NightClaw PC: MODEL (eng_model.c), the instruments modelled on recordings, last */
+#define NENGINES (18 + FELUCCA_SLICE)    /* NightClaw PC: MODEL (eng_model.c), the instruments modelled on recordings; then
+                                          * Layered SAURUS 2 (eng_saurus2.c), last */
 #define ENGI_MODEL (16u + FELUCCA_SLICE)
+#define ENGI_SAURUS2 (17u + FELUCCA_SLICE)
 #else
 #define NENGINES (16 + FELUCCA_SLICE)
 #endif

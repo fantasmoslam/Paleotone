@@ -136,10 +136,20 @@ static const pt_snd_t CALL_SND[PT_NCALL] = {
     {12, "HADRO HORN", "Hadro", 0.366f}, {12, "SAURO SNORT", "Snort", 1.884f},
 #ifdef EN_DESKTOP   /* (18 November 2026: the rest of SAURUS's creatures, for the scenes' casts; appended, so the eight keep
                      * their numbers; levelled by their loudest 50 ms against the eight's median, then 2 dB under) */
-    {12, "LOW GROWL", "Growl", 0.391f}, {12, "DEEP RUMBLE", "Rumble", 0.415f}, {12, "BRACHIO CALL", "Brachio", 0.381f},
-    {12, "TYRANT ROAR", "Tyrant", 0.425f}, {12, "RAPTOR BARK", "Bark", 0.697f}, {12, "PTERO SHRIEK", "Ptero", 0.648f},
-    {12, "FRILL HISS", "Frill", 0.597f}, {12, "TITAN APE", "Titan Ape", 0.440f}, {12, "MONSTER ROAR", "Monster", 0.390f},
-    {12, "BABY REX", "Baby Rex", 0.474f}, {12, "SEA MONSTER", "Sea Beast", 0.456f}, {12, "COMPY PACK", "Compy", 1.608f},
+    {12, "LOW GROWL", "Growl", 0.377f}, {12, "DEEP RUMBLE", "Rumble", 0.334f}, {12, "BRACHIO CALL", "Brachio", 0.339f},
+    {12, "TYRANT ROAR", "Tyrant", 0.424f}, {12, "RAPTOR BARK", "Bark", 0.586f}, {12, "PTERO SHRIEK", "Ptero", 0.627f},
+    {12, "FRILL HISS", "Frill", 0.628f}, {12, "TITAN APE", "Titan Ape", 0.434f}, {12, "MONSTER ROAR", "Monster", 0.385f},
+    {12, "BABY REX", "Baby Rex", 0.439f}, {12, "SEA MONSTER", "Sea Beast", 0.378f}, {12, "COMPY PACK", "Compy", 0.872f},
+    /* (18 November 2026: Layered SAURUS 2, eng_saurus2.c, its 22 creatures after Classic's 20, which keep their numbers;
+     * levelled as those were: the loudest 50 ms against the first eight's median, then 2 dB under) */
+    {ENGI_SAURUS2, "BRACHIO CALL", "Brachio 2", 0.702f}, {ENGI_SAURUS2, "TYRANT ROAR", "Tyrant 2", 0.702f}, {ENGI_SAURUS2, "RAPTOR BARK", "Bark 2", 0.889f},
+    {ENGI_SAURUS2, "RAPTOR CHAT", "Raptor 2", 1.536f}, {ENGI_SAURUS2, "CREST HOOT", "Hoot 2", 0.434f}, {ENGI_SAURUS2, "PTERO SHRIEK", "Ptero 2", 1.148f},
+    {ENGI_SAURUS2, "HERD MOAN", "Moan 2", 0.732f}, {ENGI_SAURUS2, "FRILL HISS", "Frill 2", 1.280f}, {ENGI_SAURUS2, "SAURO SNORT", "Snort 2", 0.771f},
+    {ENGI_SAURUS2, "DEEP RUMBLE", "Rumble 2", 0.553f}, {ENGI_SAURUS2, "TITAN APE", "Ape 2", 0.705f}, {ENGI_SAURUS2, "NEST CHIRPS", "Nest 2", 1.632f},
+    {ENGI_SAURUS2, "SWAMP CROAK", "Croak 2", 0.509f}, {ENGI_SAURUS2, "MONSTER ROAR", "Monster 2", 0.597f}, {ENGI_SAURUS2, "DISTANT HERD", "Herd 2", 0.655f},
+    {ENGI_SAURUS2, "LOW GROWL", "Growl 2", 0.434f}, {ENGI_SAURUS2, "BABY REX", "BabyRex 2", 0.937f}, {ENGI_SAURUS2, "SEA MONSTER", "Sea Bst 2", 0.602f},
+    {ENGI_SAURUS2, "HADRO HORN", "Hadro 2", 0.463f}, {ENGI_SAURUS2, "COMPY PACK", "Compy 2", 1.381f}, {ENGI_SAURUS2, "RAPTOR CRY", "Rap Cry 2", 0.936f},
+    {ENGI_SAURUS2, "TITAN BOOM", "Boom 2", 0.603f},
 #endif
 };
 const uint8_t PT_N[PT_NPART] = {PT_NDRONE, PT_NSEQ, PT_NLEAD, PT_NSEQ2, PT_NCALL};

@@ -9,6 +9,7 @@
  * Build: gcc -O2 -std=c99 -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp desktop/test_calls.c amb.c ptd.o -lm */
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
 
@@ -220,6 +221,66 @@ int main(void)
         }
         CHECK(lr[1][0] / lr[1][1] > lr[0][0] / lr[0][1] * 1.25, "the middle not to the left of near");
         OK("ok: near louder and brighter than the middle, the middle than far; the middle to the left\n");
+        NEXT;
+    }
+
+    /* every creature's level: its loudest 50 ms (notes 36 and 48, as the cast plays them, velocity 87, ten calls each,
+     * the mean); every creature after the first eight at their median less 2 dB, as set; every call finite */
+    {
+        static float fb[256];
+        double lv[PT_NCALL], med[8], target;
+        int k, o, r, j, b;
+        for (k = 0; k < PT_NCALL; k++) {
+            double sum = 0, pk = 0;
+            int finite = 1;
+            for (o = 0; o < 2; o++)
+                for (r = 0; r < 10; r++) {
+                    static double win[1000];
+                    double best = 0;
+                    int nb = 0;
+                    pt_quiet(PT_CALLS);
+                    pt_sound(PT_CALLS, k);
+                    pt_note_on(PT_CALLS, 36 + 12 * o, 87, 3u * 44100u);
+                    for (b = 0; b < 5 * 44100 / 256; b++) {
+                        double e = 0;
+                        if (pt_render(PT_CALLS, fb, 256))
+                            for (j = 0; j < 256; j++) {
+                                finite &= isfinite(fb[j]) != 0;
+                                e += (double)fb[j] * fb[j];
+                                if (fabs(fb[j]) > pk) pk = fabs(fb[j]);
+                            }
+                        win[nb++] = e;
+                    }
+                    for (b = 0; b + 9 <= nb; b++) {
+                        double e = 0;
+                        for (j = 0; j < 9; j++) e += win[b + j];
+                        if (e > best) best = e;
+                    }
+                    sum += 10.0 * log10(best / (9 * 256.0) + 1e-30);
+                }
+            lv[k] = sum / 20.0;
+            CHECK(finite && pk < 4.0, "%s: not finite, or its peak %.2f", pt_name(PT_CALLS, k), pk);   /* (the layer's floats: the mix takes them down) */
+        }
+        pt_quiet(PT_CALLS);
+        for (k = 0; k < 8; k++) med[k] = lv[k];
+        for (k = 0; k < 8; k++)
+            for (j = k + 1; j < 8; j++)
+                if (med[j] < med[k]) { double t = med[k]; med[k] = med[j]; med[j] = t; }
+        target = (med[3] + med[4]) / 2.0 - 2.0;
+        for (k = 8; k < PT_NCALL; k++)   /* (a call's bursts differ from call to call: 1 dB) */
+            CHECK(fabs(lv[k] - target) < 1.0, "%s: %.2f dB, not %.2f", pt_name(PT_CALLS, k), lv[k], target);
+        OK("ok: every creature after the first eight (Classic's twelve, Layered SAURUS 2's twenty-two) within 1 dB of "
+           "%.1f dB (the first eight's median less 2 dB); all finite\n", target);
+        NEXT;
+    }
+    {   /* Layered SAURUS 2: its own engine, beside Classic; its creature names Classic's own, a "2" after */
+        int k, n2 = 0;
+        for (k = 0; k < PT_NCALL; k++)
+            n2 += strstr(pt_name(PT_CALLS, k), " 2") != NULL;
+        CHECK(PT_NCALL == 42 && n2 == 22, "%d creatures, %d of them Layered", PT_NCALL, n2);
+        for (k = 0; k < 20; k++)
+            CHECK(strstr(pt_name(PT_CALLS, k), " 2") == NULL, "Classic's %d is now %s", k, pt_name(PT_CALLS, k));
+        OK("ok: twenty Classic creatures in their places, Layered SAURUS 2's twenty-two after them\n");
         NEXT;
     }
 
