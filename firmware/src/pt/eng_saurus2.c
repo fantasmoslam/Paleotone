@@ -26,9 +26,9 @@
  * bits 0..24) and the note's random number (bits 25..31). */
 
 enum { S2C_HOLD, S2C_BELLOW, S2C_ROAR, S2C_BARK, S2C_HOOT, S2C_TRILL, S2C_CHIRP, S2C_MOAN, S2C_HISS, S2C_SNORT, S2C_SHRIEK, S2C_HONK,
-       S2C_BOOM, S2C_RATTLE, S2C_COUNT };
+       S2C_BOOM, S2C_RATTLE, S2C_TUNED, S2C_COUNT };
 static const char *const N_SAUR2_CALL[S2C_COUNT] = {"HOLD", "BELLOW", "ROAR", "BARK", "HOOT", "TRILL", "CHIRP", "MOAN",
-                                                  "HISS", "SNORT", "SHRIEK", "HONK", "BOOM", "RATTLE"};   /* (stored values:
+                                                  "HISS", "SNORT", "SHRIEK", "HONK", "BOOM", "RATTLE", "TUNED"};   /* (stored values:
                                                                                                     * append only) */
 #define SAUR2_NL 3u
 typedef struct {
@@ -65,6 +65,7 @@ static struct {
     const voice_t *owner;
     uint32_t age;
     s2throat_t l[SAUR2_NL];
+    float tl[4];                 /* the Tone's low-pass (eng_model.c's md_x_tone: the Lead's, the Sequences') */
 } saur2_slot[SAUR2_SLOTS];
 static uint32_t saur2_age;
 
@@ -248,6 +249,22 @@ static void saurus2_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         z->gate = g1;
     }
     formant_nz = nst;
+    {   /* the Tone (pt_desktop_expr: the Lead's knob, moved by its Movement; 0, none: the calls, the Drone, which has its
+         * own after the engine): as the modelled instruments', 24 dB an octave, 6 kHz at the knob's middle, its square
+         * either way (375 Hz .. open) */
+        const float tone = md_x_tone[(uint32_t)(t - trk) % NPART];
+        if (tone > 0.0f) {
+            const float fc = fminf(6000.0f * tone * tone, 18000.0f), a = 1.0f - expf(-6.28318531f * fc / (float)FS);
+            float *z = saur2_slot[k].tl;
+            for (i = 0; i < n; i++) {
+                z[0] += ((float)acc[i] - z[0]) * a;
+                z[1] += (z[0] - z[1]) * a;
+                z[2] += (z[1] - z[2]) * a;
+                z[3] += (z[2] - z[3]) * a;
+                acc[i] = (int32_t)z[3];
+            }
+        }
+    }
     for (i = 0; i < n; i++)
         out[i] += voice_amp(soft_knee((acc[i] * c->g) >> 4, 26000), m, i) << 1;
 }
@@ -277,6 +294,12 @@ static const preset_t SAURUS2_PRESETS[] = {
     {"COMPY PACK", {3, 20, 64, 82, 50, 60, 64, 110}, {0, 64, 100, 30}, 0, 0, FX(0, 20, 30, 85), PAT(13)},
     {"RAPTOR CRY", {10, 64, 64, 100, 64, 64, 64, 40}, {0, 80, 120, 50}, 0, 0, FX(5, 0, 25, 90), PAT(4)},
     {"TITAN BOOM", {12, 64, 64, 114, 64, 64, 64, 20}, {60, 90, 127, 110}, 0, 0, FX(0, 20, 10, 120), PAT(17)},
+    /* NightClaw PC (19 November 2026): the playable dinosaur voices, on TUNED (HOLD's throats, steady enough to play in
+     * tune: no call shape, no swoop), started dark and quiet. The Drone's: a sauropod's bellow, big and slow, a soft
+     * growl under it. The Lead's (mono, legato): a roar, rougher, still in tune for a melody. WILD 0 in both: it moves
+     * each note's pitch (+-1/3 semitone at 22), which a chord and a melody can't take */
+    {"SAUROPOD BELLOW", {14, 112, 0, 100, 36, 46, 36, 0}, {70, 90, 127, 100}, 0, 0, FX(0, 20, 10, 110), PAT(17)},
+    {"REX ROAR LEAD", {14, 96, 0, 100, 76, 50, 44, 0}, {6, 90, 127, 60}, 0, 1, FX(10, 0, 15, 95), PAT(4)},
     /* GHOULBOX end */
 };
 

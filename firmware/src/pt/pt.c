@@ -81,6 +81,8 @@ static const pt_snd_t DRONE_SND[PT_NDRONE] = {
     {ENGI_MODEL, "MD CELLOS", "Cellos", 1.517f}, {ENGI_MODEL, "MD CELLOS TREM", "Tremolo", 3.754f}, {ENGI_MODEL, "MD CELLO", "SoloCello", 2.165f},
     {ENGI_MODEL, "MD HARMONICA", "Harmonica", 2.404f}, {ENGI_MODEL, "MD SPECIAL20", "Special20", 2.168f}, {ENGI_MODEL, "MD SUPER64", "Super 64", 4.145f},
     {ENGI_MODEL, "MD TIMPANI ROLL", "Timp Roll", 2.087f}, {ENGI_MODEL, "MD GONG", "Gong", 8.000f},
+    {ENGI_SAURUS2, "SAUROPOD BELLOW", "Sauropod", 1.184f},   /* (19 November 2026: the playable dinosaur Drone, eng_saurus2.c;
+                                                  * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
 };
 static const pt_snd_t SEQ_SND[PT_NSEQ] = {
@@ -121,6 +123,8 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {ENGI_MODEL, "MD WHISTLE L", "Whistler", 0.692f},   /* (synthesised: desktop/sound-library/synth/whistle.py;
                                                   * pt_levels.py --desktop's 0.977, then 3 dB under: a near-pure tone
                                                   * carries further than its RMS says, err quiet) */
+    {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
+                                                  * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
 };
 static const pt_snd_t BASS_SND[PT_NSEQ2 - PT_NSEQ] = {   /* (Sequence 2's: these, then the Sequence's) */

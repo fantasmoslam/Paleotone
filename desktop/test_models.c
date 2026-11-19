@@ -31,6 +31,8 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
 
 static const int BASE[4] = {30, 26, 22, 38};          /* each list's sounds before the modelled ones */
+static const int MEND[4] = {30 + PT_NMD_DRONE, 26 + PT_NMD_SEQ, 22 + PT_NMD_LEAD, 38 + PT_NMD_SEQ};   /* and after them (the
+                                                  * dinosaur voices follow: eng_saurus2.c, not modelled) */
 static const char *const LNAME[4] = {"Drone", "Sequence", "Lead", "Sequence 2"};
 #define SR 44100
 #define MAXN (SR * 16)
@@ -252,11 +254,9 @@ static inst_t inst(int l, int k, int p, int v, uint32_t mute, uint32_t perf)
     r.cen = bright(mono, 3 * SR, 65536);
     return r;
 }
-static void whole(void)
+static void whole_one(int l, int k)
 {
-    int l;
-    for (l = 0; l < 4; l++) {
-        const int k = BASE[l];   /* (its first modelled sound) */
+    {
         const inst_t on = inst(l, k, -1, 0, 0, 0), off = inst(l, k, T[l].lvl, 0, 0, 0), mu = inst(l, k, -1, 0, T[l].mute, 0);
         /* (each knob across its own range, as the window's slider has it) */
 #define LO(p) en_param_info(p)->lo
@@ -282,6 +282,93 @@ static void whole(void)
         }
         printf("ok: %s on %s in the instrument: level, mute,%s meter, Tone (%.1f -> %.1f dB above 1 kHz), Movement, reverb, echo\n",
                LNAME[l], nm, l & 1 ? " Drop," : "", t0.cen, t1.cen);
+    }
+}
+static void whole(void)
+{
+    int l;
+    for (l = 0; l < 4; l++)
+        whole_one(l, BASE[l]);   /* (its first modelled sound) */
+}
+
+/* ---- the playable dinosaur voices (19 November 2026; Layered SAURUS 2, eng_saurus2.c): the Drone's Sauropod and the
+ * Lead's Rex Roar, last on their lists, after the modelled sounds; synth voices (not modelled); every control of the
+ * instrument as its neighbours; the envelope; in tune, chords and melody; no brighter than their lists' synth voices
+ * (err dark); the Drone holds, the Lead is mono */
+static void dino(void)
+{
+    static const int L2[2] = {PT_DRONE, PT_LEAD};
+    static const char *const NM[2] = {"Sauropod", "Rex Roar"};
+    int d;
+    for (d = 0; d < 2; d++) {
+        const int l = L2[d], k = MEND[l];
+        int i, j, n;
+        double cen, med[64], worst = 0.0;
+        int nm = 0;
+        CHECK(k == PT_N[l] - 1 && !strcmp(pt_name(l, k), NM[d]), "%s: %s not last (%d of %d: %s)", LNAME[l], NM[d], k,
+              PT_N[l], pt_name(l, k));
+        pt_sound(l, k);
+        CHECK(pt_is(l) == k + 1 && !pt_is_model(l), "%s %s: loads as a modelled sound, or not at all", LNAME[l], NM[d]);
+        CHECK(pt_mono(l, k) == (l == PT_LEAD), "%s %s: mono %d", LNAME[l], NM[d], pt_mono(l, k));
+        whole_one(l, k);
+        /* in tune: notes across the part's range (the Drone's as chords' notes, one at a time), the pitch after the
+         * onset (0.3 .. 1.0 s) */
+        for (i = 0; i < 5; i++) {
+            const int note = (l == PT_LEAD ? 45 : 36) + i * 5;
+            double f, c;
+            n = one(l, k, &note, 1, 90, 3.0f, 1.3f);
+            (void)n;
+            f = f0_near(buf, SR * 3 / 10, 32768, hz(note));
+            c = cents(f, hz(note));
+            CHECK(fabs(c) < 12.0, "%s %s: note %d at %.2f Hz, %+.1f cents", LNAME[l], NM[d], note, f, c);
+            worst = fabs(c) > worst ? fabs(c) : worst;
+        }
+        /* dark: its centroid (note 48, 1 .. 2.5 s) no higher than the median of its list's synth voices */
+        {
+            static const int note = 48;
+            for (j = 0; j < BASE[l]; j++) {
+                one(l, j, &note, 1, 90, 3.0f, 3.0f);
+                med[nm++] = centroid(buf, SR, 65536);
+            }
+            for (i = 0; i < nm; i++)
+                for (j = i + 1; j < nm; j++)
+                    if (med[j] < med[i]) { double t = med[i]; med[i] = med[j]; med[j] = t; }
+            one(l, k, &note, 1, 90, 3.0f, 3.0f);
+            cen = centroid(buf, SR, 65536);
+            CHECK(cen <= med[nm / 2], "%s %s: centroid %.0f Hz, brighter than its list's median %.0f", LNAME[l], NM[d], cen,
+                  med[nm / 2]);
+        }
+        /* the envelope reaches it: a slow attack against a fast one (the first 0.15 s), a short release against a long
+         * one (0.4 .. 0.9 s after letting go); then its own again */
+        {
+            static const int note = 48;
+            double fast, slow, rs, rl;
+            pt_envelope(l, 0, 0);
+            one(l, k, &note, 1, 90, 2.0f, 2.0f);
+            fast = rms(buf, 0, SR * 15 / 100);
+            pt_envelope(l, 0, 100);
+            one(l, k, &note, 1, 90, 2.0f, 2.0f);
+            slow = rms(buf, 0, SR * 15 / 100);
+            pt_envelope(l, 0, -1);
+            pt_envelope(l, 3, 10);
+            one(l, k, &note, 1, 90, 1.5f, 2.5f);
+            rs = rms(buf, SR * 19 / 10, SR * 24 / 10);
+            pt_envelope(l, 3, 110);
+            one(l, k, &note, 1, 90, 1.5f, 2.5f);
+            rl = rms(buf, SR * 19 / 10, SR * 24 / 10);
+            for (i = 0; i < 4; i++)
+                pt_envelope(l, i, -1);
+            CHECK(slow < fast * 0.5, "%s %s: Attack does nothing (%g vs %g)", LNAME[l], NM[d], slow, fast);
+            CHECK(rs < rl * 0.5, "%s %s: Release does nothing (%g vs %g)", LNAME[l], NM[d], rs, rl);
+        }
+        if (l == PT_DRONE) {   /* (a drone: held 8 s, as loud at the end as at 2 s, within 6 dB) */
+            static const int note = 41;
+            one(l, k, &note, 1, 90, 9.0f, 8.0f);
+            CHECK(rms(buf, SR * 7, SR * 8) > rms(buf, SR * 2, SR * 3) * 0.5, "%s %s: fades while held", LNAME[l], NM[d]);
+        }
+        printf("ok: %s's %s: last, a synth voice, %s; every control in the instrument; in tune (worst %.1f cents); "
+               "centroid %.0f Hz under its list's median %.0f; Attack and Release reach it%s\n", LNAME[l], NM[d],
+               l == PT_LEAD ? "mono" : "poly", worst, cen, med[nm / 2], l == PT_DRONE ? "; it holds" : "");
     }
 }
 /* ---- projects: a modelled voice is kept; v7 keeps every scene (the ten desktop scenes too) and each part's Bank; the
@@ -315,7 +402,7 @@ static void files(void)
 {
     static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20];
     static int16_t rp[P_NPARAMS];
-    const int p = pc_voice_param(2), v = EN_NBV + PT_N[2] - 1;
+    const int p = pc_voice_param(2), v = EN_NBV + MEND[2] - 1;   /* (the last modelled Lead) */
     int n, n6, ver, i;
     uint16_t pool;
     CHECK(sizeof(project_t) - sizeof(project20_t) == 10 * (sizeof(slot_t) + EN_ENV_LAYERS * 4), "the ten scenes' room");
@@ -461,11 +548,11 @@ static void legato(void)
     double sum_new = 0.0, sum_old = 0.0;
     int t, k, done = 0;
     for (t = 0; t < 5; t++) {
-        for (k = BASE[PT_LEAD]; k < PT_N[PT_LEAD]; k++)
+        for (k = BASE[PT_LEAD]; k < MEND[PT_LEAD]; k++)
             if (!strcmp(pt_name(PT_LEAD, k), NAMES[t]))
                 break;
-        CHECK(k < PT_N[PT_LEAD], "legato: no %s on the Lead", NAMES[t]);
-        if (k >= PT_N[PT_LEAD])
+        CHECK(k < MEND[PT_LEAD], "legato: no %s on the Lead", NAMES[t]);
+        if (k >= MEND[PT_LEAD])
             continue;
         {
             const int a = (int)(1.2 * SR), N = 16384;
@@ -507,7 +594,7 @@ extern volatile unsigned md_breaths, md_bows;
 static int lead_of(const char *name)
 {
     int k;
-    for (k = BASE[PT_LEAD]; k < PT_N[PT_LEAD]; k++)
+    for (k = BASE[PT_LEAD]; k < MEND[PT_LEAD]; k++)
         if (!strcmp(pt_name(PT_LEAD, k), name))
             return k;
     CHECK(0, "breath and bow: no %s on the Lead", name);
@@ -677,12 +764,12 @@ static void whistler(void)
     double h1, h2, hi = 0.0, all = 0.0, gap = 0.0, rw, rt;
     for (l = 0; l < 4; l++)
         if (l != PT_LEAD)
-            for (k = BASE[l]; k < PT_N[l]; k++)
+            for (k = BASE[l]; k < MEND[l]; k++)
                 CHECK(strcmp(pt_name(l, k), "Whistler") != 0, "the Whistler on %s's list", LNAME[l]);
     if ((w = lead_of("Whistler")) < 0 || (tr = lead_of("Trumpet")) < 0)
         return;
-    CHECK(w == PT_N[PT_LEAD] - 1, "the Whistler not last on the Lead (%d of %d): a saved Lead voice moved", w,
-          PT_N[PT_LEAD]);
+    CHECK(w == MEND[PT_LEAD] - 1, "the Whistler not the Lead's last modelled sound (%d of %d): a saved Lead voice moved", w,
+          MEND[PT_LEAD]);
     one(PT_LEAD, w, C5, 1, 100, 2.0f, 2.2f);
     rw = rms(buf, a, b);
     spec(buf, a, N);
@@ -721,7 +808,7 @@ int main(int argc, char **argv)
     /* every list: its modelled sounds load as modelled sounds, play, stay finite and in range, and let go */
     for (l = 0; l < 4; l++) {
         int nm = 0;
-        for (k = BASE[l]; k < PT_N[l]; k++) {
+        for (k = BASE[l]; k < MEND[l]; k++) {
             static const int notes[3] = {48, 55, 60};
             const char *nm_ = pt_name(l, k);
             const int strike = !is_harmonic_name(nm_);
@@ -746,13 +833,13 @@ int main(int argc, char **argv)
                   strike ? 13.0 : 3.0, rms(buf, n - SR / 2, n), r);
             nm++;
         }
-        CHECK(nm == PT_N[l] - BASE[l] && nm > 0, "%s: %d modelled sounds", LNAME[l], nm);
+        CHECK(nm == MEND[l] - BASE[l] && nm > 0, "%s: %d modelled sounds", LNAME[l], nm);
         printf("ok: %s: its %d modelled sounds load, play, stay finite and let go\n", LNAME[l], nm);
     }
     /* in tune: the harmonic ones on the Lead, at a recorded note's pitch and between, as equal temperament says */
     {
         double worst = 0.0;
-        for (k = BASE[2]; k < PT_N[2]; k++) {
+        for (k = BASE[2]; k < MEND[2]; k++) {
             static const int notes[2] = {50, 57};
             if (!is_harmonic_name(pt_name(2, k)))
                 continue;
@@ -769,7 +856,7 @@ int main(int argc, char **argv)
     {   /* the Drone's register: the cellos play its chord an octave down, as the Drone's other low sounds */
         int kc = -1;
         static const int note = 60;
-        for (k = BASE[0]; k < PT_N[0]; k++)
+        for (k = BASE[0]; k < MEND[0]; k++)
             if (!strcmp(pt_name(0, k), "Cellos"))
                 kc = k;
         {
@@ -784,7 +871,7 @@ int main(int argc, char **argv)
         int kt = -1, n;
         static const int note = 57;
         double c_early, c_held, c_rel, r_early, r_held;
-        for (k = BASE[2]; k < PT_N[2]; k++)
+        for (k = BASE[2]; k < MEND[2]; k++)
             if (!strcmp(pt_name(2, k), "Trumpet"))
                 kt = k;
         pt_sound(2, kt);
@@ -815,7 +902,7 @@ int main(int argc, char **argv)
             int kk = -1;
             static const int note = 52;
             double cs, cl;
-            for (k = BASE[1]; k < PT_N[1]; k++)
+            for (k = BASE[1]; k < MEND[1]; k++)
                 if (!strcmp(pt_name(1, k), W[i]))
                     kk = k;
             one(1, kk, &note, 1, 35, 0.6f, 0.4f);
@@ -831,7 +918,7 @@ int main(int argc, char **argv)
         int kk = -1;
         static const int note = 52;
         double c0, c1;
-        for (k = BASE[1]; k < PT_N[1]; k++)
+        for (k = BASE[1]; k < MEND[1]; k++)
             if (!strcmp(pt_name(1, k), "Nylon Gtr"))
                 kk = k;
         pt_desktop_expr(PT_SEQ, 0.2f, -1.0f, 0.0f, 1.0f);
@@ -849,7 +936,7 @@ int main(int argc, char **argv)
         int kv = -1, kt = -1, n, j;
         static const int note = 57;
         double sd[3];
-        for (k = BASE[2]; k < PT_N[2]; k++) {
+        for (k = BASE[2]; k < MEND[2]; k++) {
             if (!strcmp(pt_name(2, k), "Tpt Vib"))
                 kv = k;
             if (!strcmp(pt_name(2, k), "Trumpet"))
@@ -936,7 +1023,7 @@ int main(int argc, char **argv)
         int kc = -1;
         clock_t c0;
         double t;
-        for (k = BASE[0]; k < PT_N[0]; k++)
+        for (k = BASE[0]; k < MEND[0]; k++)
             if (!strcmp(pt_name(0, k), "Cellos"))
                 kc = k;
         c0 = clock();
@@ -946,6 +1033,7 @@ int main(int argc, char **argv)
         printf("ok: 8 low Cellos notes at once: %.2f s CPU for 10 s of sound\n", t);
     }
     whole();
+    dino();
     files();
     legato();
     breath_bow();

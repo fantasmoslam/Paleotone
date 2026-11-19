@@ -78,6 +78,12 @@ an almost pure tone with breath around it, a slow vibrato that comes in after ab
 every 6 s or so on a long held note. Its notes reach from C4 to C6, lower than most people can whistle, so the Lead
 can sit low, and it sits about 3 dB under the other modelled Lead voices.
 
+After the modelled instruments, the Drone and the Lead each end with a **dinosaur voice**, played from Layered SAURUS 2's
+throats held steady enough to play in tune: **Sauropod** on the Drone (a big, slow bellow with a soft growl under it,
+playing chords like the other Drone voices) and **Rex Roar** on the Lead (a rougher roar, one note at a time, legato).
+Both are dark and quiet to start with, and take the track's controls and effects like their neighbours: Attack and
+Release, Tone and Movement, reverb, echo, mute and the meters.
+
 They behave like the track's other voices:
 
 - **ADSR.** The track's envelope shapes them; *Voice* is the instrument's own. On a bowed or blown instrument the

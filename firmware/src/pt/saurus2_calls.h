@@ -85,4 +85,11 @@ static const s2call_t SAUR2_CALL[] = {
         SAUR2_NONE,
         SAUR2_NONE,
     }},
+    /* TUNED (added by hand, 19 November 2026, for the playable voices: HOLD's two throats with a fifth of its jitter, so
+     * a note stays on its pitch (HOLD's drifts about 15 cents); its growl, sub and shimmer as HOLD's) */
+    {{0, 26, 76, 153, 230, 255}, {153, 153, 153, 153, 153, 153}, 2, 43, {
+        {0, 255, {28, 56, 94}, {38, 69, 112}, {22, 30, 45}, 70, 32, 33, 25, 18, 0, 0, 3, 20, 13, 19, 0, 0, 0, {255, 255, 255, 255, 255, 255}, {0, 0, 0, 0, 0, 0}},
+        {-12, 115, {16, 35, 69}, {19, 44, 88}, {25, 38, 55}, 44, 24, 49, 44, 26, 0, 0, 4, 33, 13, 0, 0, 0, 0, {255, 255, 255, 255, 255, 255}, {0, 0, 0, 0, 0, 0}},
+        SAUR2_NONE,
+    }},
 };

@@ -23,9 +23,16 @@ enum { PT_CALLS = PT_NLAYER, PT_NPART };
 #define PT_NMD_SEQ 0
 #define PT_NMD_LEAD 0
 #endif
-#define PT_NDRONE (30 + PT_NMD_DRONE)
+#ifdef EN_DESKTOP                               /* NightClaw PC: the playable dinosaur voices (Layered SAURUS 2), last */
+#define PT_NDN_DRONE 1
+#define PT_NDN_LEAD 1
+#else
+#define PT_NDN_DRONE 0
+#define PT_NDN_LEAD 0
+#endif
+#define PT_NDRONE (30 + PT_NMD_DRONE + PT_NDN_DRONE)
 #define PT_NSEQ (26 + PT_NMD_SEQ)
-#define PT_NLEAD (22 + PT_NMD_LEAD)
+#define PT_NLEAD (22 + PT_NMD_LEAD + PT_NDN_LEAD)
 #define PT_NSEQ2 (38 + PT_NMD_SEQ)
 extern const uint8_t PT_N[PT_NPART];
 

@@ -41,7 +41,7 @@ static void list(const char *what, int p, const pb_profile_t *t, const char *con
         CHECK(r->marks & PB_SHORT && r->marks & PB_ACCENT, "%s %s: every voice can play short and accented", what, b);
         if (r->cls == PB_SHORTS)
             CHECK(r->fall_ms > 0 && !(r->marks & PB_SLUR), "%s %s: a voice that dies away has its fall and no slur", what, b);
-        if (v >= first_model) {
+        if (v >= first_model && v < first_model + n_models) {   /* (the dinosaur voices after them: synth voices) */
             models++;
             CHECK(r->lo > 0 && r->hi >= r->lo + 6, "%s %s: a model's recorded range (%d..%d)", what, b, r->lo, r->hi);
             if (blown_or_bowed(b))
