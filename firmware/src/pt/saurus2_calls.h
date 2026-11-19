@@ -92,4 +92,14 @@ static const s2call_t SAUR2_CALL[] = {
         {-12, 115, {16, 35, 69}, {19, 44, 88}, {25, 38, 55}, 44, 24, 49, 44, 26, 0, 0, 4, 33, 13, 0, 0, 0, 0, {255, 255, 255, 255, 255, 255}, {0, 0, 0, 0, 0, 0}},
         SAUR2_NONE,
     }},
+    /* REX (added by hand, 19 November 2026, for Big Rex: fitted by measurement to Dylan's own T-rex call, made by
+     * layering roars; desktop/test_saurus.c big_rex() holds the call's measures): a body at the note, rough and dark
+     * (its resonances near 300, 550 and 900 Hz at a low note, its fundamental thinned), a rumble an octave under that
+     * carries the tail, and a rasp two octaves up, mostly breath, high; bright and open at the start, the body and the
+     * rasp falling away so the call darkens into the rumble, the pitch sagging as it dies (about two semitones, measured) */
+    {{0, 15, 50, 100, 170, 255}, {230, 255, 255, 168, 0, 20}, 3, 44, {
+        {0, 244, {18, 40, 70}, {24, 48, 80}, {30, 55, 70}, 117, 40, 15, 96, 20, 0, 0, 25, 33, 22, 48, 0, 0, 0, {0, 140, 255, 196, 54, 0}, {0, 2, 0, -8, -20, -24}},
+        {-12, 213, {6, 14, 28}, {8, 17, 32}, {12, 20, 30}, 5, 4, 30, 50, 20, 0, 0, 20, 33, 8, 0, 2, 0, 0, {0, 90, 200, 142, 255, 0}, {0, 2, 0, -8, -20, -24}},
+        {24, 171, {200, 255, 255}, {215, 255, 255}, {100, 120, 140}, 120, 255, 0, 40, 30, 0, 0, 40, 49, 22, 200, 0, 0, 0, {0, 170, 153, 51, 0, 0}, {0, 2, 0, -8, -20, -24}},
+    }},
 };

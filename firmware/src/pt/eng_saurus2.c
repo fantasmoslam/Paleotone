@@ -26,9 +26,9 @@
  * bits 0..24) and the note's random number (bits 25..31). */
 
 enum { S2C_HOLD, S2C_BELLOW, S2C_ROAR, S2C_BARK, S2C_HOOT, S2C_TRILL, S2C_CHIRP, S2C_MOAN, S2C_HISS, S2C_SNORT, S2C_SHRIEK, S2C_HONK,
-       S2C_BOOM, S2C_RATTLE, S2C_TUNED, S2C_COUNT };
+       S2C_BOOM, S2C_RATTLE, S2C_TUNED, S2C_REX, S2C_COUNT };
 static const char *const N_SAUR2_CALL[S2C_COUNT] = {"HOLD", "BELLOW", "ROAR", "BARK", "HOOT", "TRILL", "CHIRP", "MOAN",
-                                                  "HISS", "SNORT", "SHRIEK", "HONK", "BOOM", "RATTLE", "TUNED"};   /* (stored values:
+                                                  "HISS", "SNORT", "SHRIEK", "HONK", "BOOM", "RATTLE", "TUNED", "REX"};   /* (stored values:
                                                                                                     * append only) */
 #define SAUR2_NL 3u
 typedef struct {
@@ -300,6 +300,8 @@ static const preset_t SAURUS2_PRESETS[] = {
      * each note's pitch (+-1/3 semitone at 22), which a chord and a melody can't take */
     {"SAUROPOD BELLOW", {14, 112, 0, 100, 36, 46, 36, 0}, {70, 90, 127, 100}, 0, 0, FX(0, 20, 10, 110), PAT(17)},
     {"REX ROAR LEAD", {14, 96, 0, 100, 76, 50, 44, 0}, {6, 90, 127, 60}, 0, 1, FX(10, 0, 15, 95), PAT(4)},
+    /* NightClaw PC (19 November 2026): Big Rex, a creature call matched to Dylan's own T-rex (layered roars), on REX */
+    {"BIG REX", {15, 64, 64, 117, 64, 96, 64, 15}, {40, 90, 127, 120}, 0, 1, FX(15, 0, 10, 100), PAT(17)},
     /* GHOULBOX end */
 };
 

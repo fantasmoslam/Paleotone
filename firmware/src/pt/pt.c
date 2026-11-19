@@ -157,6 +157,8 @@ static const pt_snd_t CALL_SND[PT_NCALL] = {
     {ENGI_SAURUS2, "LOW GROWL", "Growl 2", 0.434f}, {ENGI_SAURUS2, "BABY REX", "BabyRex 2", 0.937f}, {ENGI_SAURUS2, "SEA MONSTER", "Sea Bst 2", 0.602f},
     {ENGI_SAURUS2, "HADRO HORN", "Hadro 2", 0.463f}, {ENGI_SAURUS2, "COMPY PACK", "Compy 2", 1.381f}, {ENGI_SAURUS2, "RAPTOR CRY", "Rap Cry 2", 0.936f},
     {ENGI_SAURUS2, "TITAN BOOM", "Boom 2", 0.603f},
+    /* (19 November 2026: Big Rex, matched to Dylan's own T-rex call (eng_saurus2.c REX); levelled as the others) */
+    {ENGI_SAURUS2, "BIG REX", "Big Rex", 0.702f},
 #endif
 };
 const uint8_t PT_N[PT_NPART] = {PT_NDRONE, PT_NSEQ, PT_NLEAD, PT_NSEQ2, PT_NCALL};

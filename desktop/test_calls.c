@@ -269,18 +269,19 @@ int main(void)
         target = (med[3] + med[4]) / 2.0 - 2.0;
         for (k = 8; k < PT_NCALL; k++)   /* (a call's bursts differ from call to call: 1 dB) */
             CHECK(fabs(lv[k] - target) < 1.0, "%s: %.2f dB, not %.2f", pt_name(PT_CALLS, k), lv[k], target);
-        OK("ok: every creature after the first eight (Classic's twelve, Layered SAURUS 2's twenty-two) within 1 dB of "
+        OK("ok: every creature after the first eight (Classic's twelve, Layered SAURUS 2's twenty-two, Big Rex) within 1 dB of "
            "%.1f dB (the first eight's median less 2 dB); all finite\n", target);
         NEXT;
     }
-    {   /* Layered SAURUS 2: its own engine, beside Classic; its creature names Classic's own, a "2" after */
+    {   /* Layered SAURUS 2: its own engine, beside Classic; its creature names Classic's own, a "2" after; then Big Rex */
         int k, n2 = 0;
         for (k = 0; k < PT_NCALL; k++)
             n2 += strstr(pt_name(PT_CALLS, k), " 2") != NULL;
-        CHECK(PT_NCALL == 42 && n2 == 22, "%d creatures, %d of them Layered", PT_NCALL, n2);
+        CHECK(PT_NCALL == 43 && n2 == 22 && !strcmp(pt_name(PT_CALLS, 42), "Big Rex"), "%d creatures, %d of them Layered, the last %s",
+              PT_NCALL, n2, pt_name(PT_CALLS, PT_NCALL - 1));
         for (k = 0; k < 20; k++)
             CHECK(strstr(pt_name(PT_CALLS, k), " 2") == NULL, "Classic's %d is now %s", k, pt_name(PT_CALLS, k));
-        OK("ok: twenty Classic creatures in their places, Layered SAURUS 2's twenty-two after them\n");
+        OK("ok: twenty Classic creatures in their places, Layered SAURUS 2's twenty-two after them, then Big Rex\n");
         NEXT;
     }
 

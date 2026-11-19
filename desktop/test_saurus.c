@@ -415,7 +415,7 @@ static void calls_app(void)
               "the Tyrant's own %s: the app says %d, its own %d", NAME[k], pc_saurus_get(4, k), pt_saurus_preset(PT_CALLS, 11, k));
     CHECK(pc_saurus_sound(4) == 11 && pc_saurus_sound(5) == -1 && pc_saurus_sound(0) == pc_get(pc_voice_param(0)) - OWN[0],
           "the sets' sounds: %d %d %d", pc_saurus_sound(4), pc_saurus_sound(5), pc_saurus_sound(0));
-    CHECK(pc_saurus_min(-1, CALL) == 0 && pc_saurus_max(-1, CALL) == 14 && pc_saurus_max(-1, SIZE) == 127 &&
+    CHECK(pc_saurus_min(-1, CALL) == 0 && pc_saurus_max(-1, CALL) == 15 && pc_saurus_max(-1, SIZE) == 127 &&
           pc_saurus_min(-1, TOPIT) == -64, "any creature's ranges: CALL to %d", pc_saurus_max(-1, CALL));
     CHECK(pc_saurus_max(4, CALL) >= 10 && pc_saurus_max(4, CALL) < 14 && pc_saurus_min(4, CALL) == 0, "Classic's CALL: %d..%d", pc_saurus_min(4, CALL),
           pc_saurus_max(4, CALL));
@@ -440,12 +440,12 @@ static void calls_app(void)
           pt_saurus_value(PT_CALLS, SIZE));
     pc_cast_set(1, 21);                             /* (Creature 2: Tyrant 2, SAURUS 2, its own until set) */
     flush();
-    CHECK(pc_saurus_active(5) && pc_saurus_max(5, CALL) == 14 && !pc_saurus_custom(5, MOUTH) &&
+    CHECK(pc_saurus_active(5) && pc_saurus_max(5, CALL) == 15 && !pc_saurus_custom(5, MOUTH) &&
           pc_saurus_get(5, MOUTH) == pt_saurus_preset(PT_CALLS, 21, MOUTH), "Creature 2: active %d, CALL to %d, MOUTH %d",
           pc_saurus_active(5), pc_saurus_max(5, CALL), pc_saurus_get(5, MOUTH));
     pc_saurus_set(5, MOUTH, 10);
-    pc_saurus_set(5, CALL, 40);                     /* (clamped to SAURUS 2's 14) */
-    CHECK(pc_saurus_get(5, CALL) == 14, "Creature 2's CALL 40 reads %d", pc_saurus_get(5, CALL));
+    pc_saurus_set(5, CALL, 40);                     /* (clamped to SAURUS 2's 15, REX) */
+    CHECK(pc_saurus_get(5, CALL) == 15, "Creature 2's CALL 40 reads %d", pc_saurus_get(5, CALL));
     CHECK(calls_render_until(1, MOUTH, 10, 240.0), "the cast's Creature 2 does not play MOUTH 10");
     CHECK(pt_saurus_value(PT_CALLS, SIZE) == pt_saurus_preset(PT_CALLS, 21, SIZE),
           "Creature 2 plays SIZE %d, not its own %d (the scene's creature's leaked)", pt_saurus_value(PT_CALLS, SIZE),
@@ -464,6 +464,8 @@ static void calls_app(void)
     CHECK(!strcmp(t, "KEYS") && !strncmp(u, "SHRIE", 5), "CALL 10: Classic %s, SAURUS 2 %s", t, u);
     pc_saurus_text(5, CALL, 14, u);
     CHECK(!strcmp(u, "TUNED"), "SAURUS 2's CALL 14: %s", u);
+    pc_saurus_text(5, CALL, 15, u);
+    CHECK(!strcmp(u, "REX"), "SAURUS 2's CALL 15: %s", u);
     pc_scene(4);                                    /* (another scene: its own) */
     flush();
     CHECK(!pc_saurus_custom(4, SIZE), "scene 4 has scene 3's SIZE");
@@ -495,6 +497,131 @@ static void calls_app(void)
            "not in the cast its own, live changes, Classic's and SAURUS 2's ranges, each scene its own, kept in v9, "
            "another creature starting at its own\n");
 }
+/* Big Rex against Dylan's own T-rex call (trex_combined_dry.wav, 19 November 2026: roars layered in Dehumanizer), as
+ * measured then (Hann frames of 4096, every frame within 20 dB of the loudest): its share in each band of the whole
+ * call, and in its five stretches (0-15, 15-40, 40-60, 60-80 and 80-100 % of its length to -30 dB); 5.3 s long. The
+ * call renders at E2 (note 40, about 82 Hz, where the recording sits), velocity 90, held 3 s as the cast's calls are. */
+static const double REX_EDGE[9] = {0, 60, 120, 250, 500, 1000, 2000, 4000, 8000};
+static const double REX_BANDS[8] = {-8.4, -11.0, -5.9, -5.6, -13.4, -16.9, -12.9, -19.6};
+static const double REX_PHASE[5][8] = {{-6.0, -13.7, -10.7, -4.5, -10.7, -14.5, -9.2, -16.3},
+                                       {-8.2, -11.8, -6.2, -4.1, -12.5, -15.8, -12.6, -19.3},
+                                       {-4.8, -10.8, -3.3, -10.9, -18.8, -21.6, -19.1, -24.4},
+                                       {-2.7, -6.7, -6.4, -18.5, -28.0, -35.4, -24.5, -25.7},
+                                       {-1.6, -6.5, -11.3, -18.8, -34.4, -44.9, -29.6, -29.0}};
+#define FT 4096
+static void fft(double *re, double *im)
+{
+    int i, j = 0, len, k;
+    for (i = 1; i < FT; i++) {
+        int b = FT >> 1;
+        for (; j & b; b >>= 1)
+            j ^= b;
+        j ^= b;
+        if (i < j) {
+            double t = re[i]; re[i] = re[j]; re[j] = t;
+            t = im[i]; im[i] = im[j]; im[j] = t;
+        }
+    }
+    for (len = 2; len <= FT; len <<= 1) {
+        const double a = -6.283185307179586 / len;
+        for (i = 0; i < FT; i += len)
+            for (k = 0; k < len / 2; k++) {
+                const double c = cos(a * k), s = sin(a * k), xr = re[i + k + len / 2], xi = im[i + k + len / 2];
+                const double tr = xr * c - xi * s, ti = xr * s + xi * c;
+                re[i + k + len / 2] = re[i + k] - tr, im[i + k + len / 2] = im[i + k] - ti;
+                re[i + k] += tr, im[i + k] += ti;
+            }
+    }
+}
+static void big_rex(void)
+{
+    static double spec[N / 1024][8], tot[N / 1024], re[FT], im[FT];
+    const int n = 7 * SR, nf = (n - FT) / 1024;
+    int f, i, b, on = -1, end = 0, k = -1;
+    double top = 0, all[8] = {0}, sa = 0, err = 0, perr = 0, worst = 0, early, late;
+    for (i = 0; i < PT_NCALL; i++)
+        if (!strcmp(pt_name(PT_CALLS, i), "Big Rex"))
+            k = i;
+    CHECK(k >= 0, "no Big Rex");
+    if (k < 0)
+        return;
+    pt_quiet(PT_CALLS);
+    pt_sound(PT_CALLS, -1);
+    pt_sound(PT_CALLS, k);
+    for (i = 0; i < PT_NSAU; i++)
+        pt_saurus(PT_CALLS, i, PT_SAU_OWN);
+    pt_note_on(PT_CALLS, 40, 90, 3u * 44100u);
+    memset(buf, 0, sizeof buf);
+    for (i = 0; i < n; i += 32)
+        pt_render(PT_CALLS, buf + i, 32);
+    for (f = 0; f < nf; f++) {
+        for (i = 0; i < FT; i++)
+            re[i] = buf[f * 1024 + i] * (0.5 - 0.5 * cos(6.283185307179586 * i / FT)), im[i] = 0;
+        fft(re, im);
+        tot[f] = 0;
+        memset(spec[f], 0, sizeof spec[f]);
+        for (i = 1; i < FT / 2; i++) {
+            const double hz = (double)i * SR / FT, e = re[i] * re[i] + im[i] * im[i];
+            tot[f] += e;
+            for (b = 0; b < 8; b++)
+                if (hz >= REX_EDGE[b] && hz < REX_EDGE[b + 1])
+                    spec[f][b] += e;
+        }
+        if (tot[f] > top)
+            top = tot[f];
+    }
+    for (f = 0; f < nf; f++) {
+        if (tot[f] > top * 1e-3) {                  /* (its length: from -30 dB to -30 dB) */
+            if (on < 0)
+                on = f;
+            end = f;
+        }
+        if (tot[f] > top * 1e-2)                    /* (the whole call's bands: frames within 20 dB) */
+            for (b = 0; b < 8; b++)
+                all[b] += spec[f][b];
+    }
+    for (b = 0; b < 8; b++)
+        sa += all[b];
+    for (b = 0; b < 8; b++) {
+        const double d = 10.0 * log10(all[b] / sa + 1e-20) - REX_BANDS[b];
+        err += d * d;
+        if (fabs(d) > worst)
+            worst = fabs(d);
+    }
+    err = sqrt(err / 8);
+    {
+        static const double CUT[6] = {0, .15, .4, .6, .8, 1};
+        double up[5];
+        int p;
+        for (p = 0; p < 5; p++) {
+            double s[8] = {0}, ss = 0;
+            const int a = on + (int)(CUT[p] * (end - on)), z = on + (int)(CUT[p + 1] * (end - on));
+            for (f = a; f <= z && f < nf; f++)
+                for (b = 0; b < 8; b++)
+                    s[b] += spec[f][b];
+            for (b = 0; b < 8; b++)
+                ss += s[b];
+            up[p] = 10.0 * log10((s[4] + s[5] + s[6] + s[7]) / (ss + 1e-30) + 1e-20);
+            for (b = 0; b < 8; b++) {
+                const double d = 10.0 * log10(s[b] / (ss + 1e-30) + 1e-20) - REX_PHASE[p][b];
+                perr += d * d;
+            }
+        }
+        perr = sqrt(perr / 40);
+        early = (up[0] + up[1]) / 2, late = up[4];
+    }
+    {
+        const double secs = (double)(end - on) * 1024 / SR;
+        CHECK(err < 2.5 && worst < 5.0, "Big Rex: its bands %.1f dB from Dylan's call (RMS; the worst %.1f)", err, worst);
+        CHECK(perr < 5.0, "Big Rex: over its call, %.1f dB from Dylan's (RMS of five stretches)", perr);
+        CHECK(early - late > 10.0, "Big Rex: does not darken as it dies (above 500 Hz %.1f dB early, %.1f late)", early, late);
+        CHECK(secs > 4.3 && secs < 6.3, "Big Rex: %.1f s long, Dylan's call 5.3", secs);
+        printf("ok: Big Rex against Dylan's T-rex call: its bands %.1f dB RMS from it (the worst %.1f), over its call %.1f; "
+               "above 500 Hz %.1f dB early, %.1f dB as it dies (Dylan's -7.0, -25.6); %.1f s long (5.3)\n", err, worst,
+               perr, early, late, secs);
+    }
+    pt_quiet(PT_CALLS);
+}
 int main(void)
 {
     en_init();
@@ -503,6 +630,7 @@ int main(void)
     live_and_others();
     app();
     calls_app();
+    big_rex();
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
     return fails != 0;
 }
