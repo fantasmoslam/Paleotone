@@ -625,7 +625,9 @@ static void big_rex(void)
 /* the cast's far distance against Dylan's distant T-rex (trex_combined_distant.wav, the same call far off: against the
  * dry one, -6 dB under 60 Hz, 60 Hz to 1 kHz as it was, -4 at 1-2 kHz, -25 at 2-4, -68 at 4-8): Big Rex as the scene's
  * own creature (near) and as Creature 3 (far), through the engine with the reverb and echo off and the rest muted;
- * far against near, band by band (as big_rex() measures them). The middle stays between: tested in test_calls. */
+ * far against near, band by band (as big_rex() measures them), in the whole mix: the scene's other quiet sounds sit near
+ * -66 dB at 4-8 kHz there, so that band asks -20 only (the call itself, tapped, falls to -91; Dylan's -88). The middle
+ * stays between: tested in test_calls. */
 extern volatile int8_t en_crt_now;
 extern volatile int16_t en_crt_creature;
 static double band_of(const float *x, int n, double out[8])   /* (each band's share, dB, of frames within 20 dB) */
