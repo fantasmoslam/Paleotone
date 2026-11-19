@@ -62,7 +62,7 @@ static const pb_profile_t PB_PROF_LEAD[PB_PROF_LEAD_N] = {
     {1, 11, -2, 2, 22, 76, 5, 2760, 0, 0},   /* 49 VI Flat */
     {0, 31, -2, 2, 57, 87, 85, 0, 6000, 300},   /* 50 Whistler */
     {0, 15, -2, 2, 0, 0, 20, 0, 0, 0},   /* 51 Rex Roar */
-    {0, 15, -2, 2, 0, 0, 85, 0, 0, 0},   /* 52 Singers */
+    {0, 15, -2, 2, 0, 0, 100, 0, 0, 0},   /* 52 Singers */
 };
 #define PB_PROF_SEQ_N 61
 static const pb_profile_t PB_PROF_SEQ[PB_PROF_SEQ_N] = {
