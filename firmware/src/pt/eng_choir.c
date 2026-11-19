@@ -14,13 +14,17 @@
  *   ring     the singer's formant: a small resonance about 2.9 kHz beside the tract, more on "ah" than on "oo"
  *   lips     the radiation, a first difference
  *   singers  three a note, a few cents apart, each with its own vibrato (about 5.0, 5.35 and 5.7 Hz, coming in after
- *            0.45 s), slow drift and tract size (2.5 % apart); a fresh note scoops up into its pitch
+ *            0.45 s), slow drift and tract size (2.5 % apart); a fresh note scoops up into its pitch. They stand
+ *            left, middle and right (a quarter of the way out, as in the audition): the engine's sum is the middle
+ *            (mono, as every engine's), and cv_side[part] the left less the right, which pt_render_st hands to amb.c;
+ *            summed to mono the three are as before
  * The vowel (pt_desktop_vowel): the Drone's Colour and the Lead's Tone, each moved by its Movement, glide it from "oo"
  * (an octave darker than the knob's middle) to "ah" (an octave brighter), eased over about 80 ms; the preset's VOWEL
- * moves it too. The Lead's Tone also low-passes it (24 dB an octave, 6 kHz at the knob's middle) as the modelled
- * instruments and Rex Roar have it; the Drone's Colour filters it in amb.c as every Drone sound. The Lead's Vibrato
- * knob scales the vibrato (40: as designed), its Glide is the glide from note to note (legato), its key velocity how
- * hard. The track's ADSR, velocity, pitch bend and level come from voice.c as for every engine.
+ * moves it too. The vowel is the knob's whole work on the Singers: no low-pass after (amb.c leaves the Drone's
+ * Colour filter out for them; Dylan, 19 November 2026, after the first build: "the warm tones from the example you
+ * sent me are not present, it doesn't have half the presence": a low-pass on top of 'oo' took the ring away). The
+ * Lead's Vibrato knob scales the vibrato (40: as designed), its Glide is the glide from note to note (legato), its key
+ * velocity how hard. The track's ADSR, velocity, pitch bend and level come from voice.c as for every engine.
  * The formant tables are the sung vowels of the Csound manual's formant table (bass, tenor, alto and soprano "a" and
  * "u"), the usual published values. State: cv_vs[part][voice], floats; its random numbers its own (no shared state
  * with the other engines). */
@@ -29,6 +33,7 @@
 #define CV_NF 5                              /* formants */
 #define CV_NH 96                             /* harmonics the level reckons with */
 #define CV_REF 0.40f                         /* the level it is held at (the power's square root) */
+#define CV_SIDE 0.199f                       /* a singer a quarter out: (cos - sin) / (cos + sin) of 5/32 of a turn */
 typedef struct {
     float ph, vph, vhz, drift, dv, tilt, prev, y1[CV_NF], y2[CV_NF], r1, r2;
     float det, fsc;                          /* its cents from the note, its tract's size */
@@ -36,12 +41,12 @@ typedef struct {
 typedef struct {
     float f, t, vowel, scoop;                /* the pitch now (Hz, glided), seconds since the note began, the vowel heard
                                               * (0 'oo' .. 1 'ah'), the onset scoop (cents, decaying) */
-    float tz[4];                             /* the Lead's Tone low-pass */
     float gk[CV_NH], gcf, gain;              /* the source's harmonics' mean squares (at its closing share gcf), the level */
     uint32_t rng;
     cv_singer_t s[CV_NS];
 } cv_voice_t;
 static cv_voice_t cv_vs[NPART][NVOICE];
+static int32_t cv_side[NPART][CTL];          /* each part's left less right this block (pt.c pt_render_st) */
 static uint32_t cv_seed = 0x9E3779B9u;
 static float cv_x_vowel[NPART] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f};   /* pt_desktop_vowel's (-1: none set: "oo-ah") */
 #ifdef EN_HOST
@@ -236,7 +241,7 @@ static void cv_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     cv_voice_t *s = &cv_vs[part][vi];
     const int16_t *p = t->p;
     const float dt = (float)n / (float)FS, ftarget = (float)m->inc * ((float)FS / 4294967296.0f);
-    float acc[CTL], vt, w[4], vel, oq, cf, tilt, breath, vib, ring, gain, vtarget, note, size;
+    float acc[CTL], sd[CTL], vt, w[4], vel, oq, cf, tilt, breath, vib, ring, gain, vtarget, note, size;
     uint32_t i;
     int j, k;
     if (n > CTL)
@@ -274,11 +279,13 @@ static void cv_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             }
     /* how hard: the note's velocity and the Lead's key; harder, brighter */
     vel = fminf((float)v->vel / 127.0f * md_x_vel[part], 1.0f);
-    cf = 0.40f - 0.12f * vel;                    /* the closing's share of the open phase */
-    oq = 0.68f - 0.14f * vel;                    /* the open quotient: a harder note's folds close sooner */
-    tilt = 0.30f + 0.65f * vel;                  /* the tilt's one-pole: softer, darker */
-    breath = (float)p[P_E1] / 64.0f * 0.09f;
-    ring = (float)p[P_E4] / 64.0f * (0.4f + 1.2f * vt) * (0.3f + 1.0f * vel);   /* (a harder note rings more) */
+    /* (at a usual velocity, ~90, the audition's voice: closing 0.28, open 0.6, tilt 0.8, the ring 0.6 + 2.2 x the
+     * vowel; its breath halved, Dylan: "very breathy") */
+    cf = 0.36f - 0.11f * vel;                    /* the closing's share of the open phase */
+    oq = 0.68f - 0.11f * vel;                    /* the open quotient: a harder note's folds close sooner */
+    tilt = 0.55f + 0.35f * vel;                  /* the tilt's one-pole: softer, darker */
+    breath = (float)p[P_E1] / 64.0f * 0.06f;
+    ring = (float)p[P_E4] / 64.0f * (0.6f + 2.2f * vt) * (0.6f + 0.55f * vel);   /* (a harder note rings more) */
     {   /* the vibrato's depth (cents): the preset's, x the Lead's knob / 40; in after 0.45 s, over 0.9 s */
         float d = 32.0f * (float)p[P_E3] / 64.0f, vk = md_x_vib[part];
         if (vk >= 0.0f)
@@ -301,8 +308,9 @@ static void cv_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         gain = s->gain * (1.0f / CV_NS);
     }
     for (i = 0; i < n; i++)
-        acc[i] = 0.0f;
+        acc[i] = sd[i] = 0.0f;
     for (j = 0; j < CV_NS; j++) {
+        const float side = j == 0 ? 1.0f : j == CV_NS - 1 ? -1.0f : 0.0f;   /* (left, middle, right) */
         cv_singer_t *g = &s->s[j];
         cv_tract_t tr;
         float f0, dph, cents, D;
@@ -342,6 +350,7 @@ static void cv_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             r1 = y;
             x += y;
             acc[i] += x - pv;                       /* the lips */
+            sd[i] += side * (x - pv);
             pv = x;
             ph += dph;
             if (ph >= 1.0f)
@@ -351,26 +360,21 @@ static void cv_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     }
     s->t += dt;
     s->scoop *= expf(-dt / 0.08f);
-    {   /* the Lead's Tone (pt_desktop_expr; 0, none: the Drone, which has Colour after the engine): as the modelled
-         * instruments', 24 dB an octave, 6 kHz at the knob's middle, its square either way */
-        const float tone = md_x_tone[part];
-        if (tone > 0.0f) {
-            const float fc = fminf(6000.0f * tone * tone, 18000.0f), al = 1.0f - expf(-6.28318531f * fc / (float)FS);
-            float *z = s->tz;
-            for (i = 0; i < n; i++) {
-                z[0] += (acc[i] - z[0]) * al;
-                z[1] += (z[0] - z[1]) * al;
-                z[2] += (z[1] - z[2]) * al;
-                z[3] += (z[2] - z[3]) * al;
-                acc[i] = z[3];
-            }
-        }
-    }
     for (i = 0; i < n; i++) {
         float y = acc[i] * gain * 20000.0f;
         y = fminf(fmaxf(y, -2000000.0f), 2000000.0f);
         out[i] += voice_amp(soft_knee((int32_t)y, 26000), m, i) << 1;
+        /* the side: a singer a quarter of the way out (constant power, as the audition's pan) is 0.199 of its middle
+         * in the side; under the knee (the side is small) */
+        y = sd[i] * gain * (20000.0f * CV_SIDE);
+        y = fminf(fmaxf(y, -26000.0f), 26000.0f);
+        cv_side[part][i] += voice_amp((int32_t)y, m, i) << 1;
     }
+}
+
+static void cv_block(track_t *t)             /* (before the part's voices: its side from silence) */
+{
+    memset(cv_side[(uint32_t)(t - trk) % NPART], 0, sizeof cv_side[0]);
 }
 
 static const preset_t CHOIR_PRESETS[] = {
@@ -399,6 +403,7 @@ static const engine_t ENG_CHOIR = {
     .fil_page = -1,
     .note_on = cv_note_on,
     .render = cv_render,
+    .block = cv_block,
     .color = 0x8410,
     .macro = {P_E0, P_E1, P_E3, P_E4},
 };

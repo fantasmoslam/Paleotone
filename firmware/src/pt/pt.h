@@ -59,6 +59,7 @@ void pt_bend(int layer, float semis);            /* NightClaw PC: pitch bend, se
  * glide (ms), its key velocity (0..1). Other sounds ignore it */
 void pt_desktop_expr(int layer, float tone, float vib, float glide_ms, float vel);
 int pt_is_model(int layer);                     /* 1: the layer plays a modelled instrument */
+int pt_is_singers(int layer);                   /* 1: the layer plays the Singers (no filter after: Colour is their vowel) */
 /* NightClaw PC: the Singers' vowel (eng_choir.c) from the layer's brightness, in octaves from its knob's middle (the
  * Drone's Colour, the Lead's Tone, each with its Movement): -1 'oo' .. +1 'ah'. Other sounds ignore it */
 void pt_desktop_vowel(int layer, float oct);
@@ -67,6 +68,7 @@ void pt_notes_off(int layer);                   /* everything it holds let go (i
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */
 /* the next n samples of the layer into out (written, not added); 0: nothing sounds (out left as it was) */
 int pt_render(int layer, float *out, uint32_t n);
+int pt_render_st(int layer, float *out, float *side, uint32_t n);   /* (with the side: left out + side, right out - side) */
 int pt_voices(void);                            /* Paleotone's voices sounding now, every layer's (of 8) */
 
 /* Original TRIBE kit's BOOM, SKIN and LOG models, independent of melodic voices. */

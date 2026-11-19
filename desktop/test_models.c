@@ -408,6 +408,50 @@ static double cents_sd(const float *x, int a, int b, double f)   /* the pitch's 
     }
     return m > 1 ? sqrt(s2 / m - (s / m) * (s / m)) : 0.0;
 }
+/* the layer alone through the whole instrument on sound k, its reverb and echo and the Drone's phaser shut, its knob p
+ * (-1: none) at v: its left and right's correlation over 2.5 .. 7 s; *ring the share of the ring's band (2.4 .. 3.4 kHz)
+ * in their sum, dB */
+static float st_l[SR * 7], st_r[SR * 7];
+static double inst_lr(int l, int k, int p, int v, double *ring)
+{
+    static const int N[6] = {57, 60, 62, 64, 62, 55};
+    double lr = 0.0, ll = 1e-30, rr = 1e-30;
+    int i, b, j;
+    en_init();
+    for (i = 0; i < 4; i++)
+        en_set(T[i].lvl, i == l ? 70 : 0);
+    en_set(P_CRACKLE, 0);
+    en_set(P_SKLEVEL, 0);
+    en_set(P_CLLEVEL, 0);
+    en_set(P_REVERB, 0);
+    en_set(P_ECHO, 0);
+    en_set(T[l].rev, en_param_info(T[l].rev)->lo);
+    en_set(T[l].echo, en_param_info(T[l].echo)->lo);
+    en_set(P_PHASER, 0);
+    en_set(T[l].voice, T[l].own + k);
+    if (p >= 0)
+        en_set(p, v);
+    en_play(1);
+    for (b = 0; b < (int)(7.0 * SR / 256); b++) {
+        if (l == 2 && b % 86 == 0)
+            en_lead_midi(N[(b / 86) % 6], 1);
+        if (l == 2 && b % 86 == 70)
+            en_lead_midi(N[(b / 86) % 6], 0);
+        en_render(ob, 256, 2048);
+        for (j = 0; j < 256; j++) {
+            st_l[b * 256 + j] = (float)ob[2 * j] * (1.0f / 8388608.0f);
+            st_r[b * 256 + j] = (float)ob[2 * j + 1] * (1.0f / 8388608.0f);
+            mono[b * 256 + j] = st_l[b * 256 + j] + st_r[b * 256 + j];
+        }
+    }
+    for (i = SR * 5 / 2; i < (int)(7.0 * SR / 256) * 256; i++) {
+        lr += (double)st_l[i] * st_r[i];
+        ll += (double)st_l[i] * st_l[i];
+        rr += (double)st_r[i] * st_r[i];
+    }
+    *ring = band(mono, 3 * SR, 65536, 2400.0, 3400.0);
+    return lr / sqrt(ll * rr);
+}
 static void singers(void)
 {
     static const int L2[2] = {PT_DRONE, PT_LEAD};
@@ -486,7 +530,8 @@ static void singers(void)
             sing(l, note, 90, 0.0f, 100.0f, 0.0f, 3.0f, 3.0f);
             v1 = cents_sd(buf, SR * 16 / 10, SR * 28 / 10, hz(note));
             CHECK(v0 < 4.0 && v1 > v0 * 3.0, "%s Singers: Vibrato does nothing (%.1f vs %.1f cents)", LNAME[l], v0, v1);
-            /* glide: a legato step from A3 up to E4, its pitch 25 ms on, Glide 0 against 150 ms */
+            /* glide: a legato step from A3 up to E4, its pitch 25 ms on, Glide 0 against 150 ms (sought over 190 .. 400 Hz:
+             * between the two notes, never an octave under E4) */
             for (a = 0; a < 2; a++) {
                 const int n2 = 64;
                 pt_desktop_expr(l, 0.0f, 0.0f, a ? 150.0f : 0.0f, 1.0f);
@@ -502,9 +547,9 @@ static void singers(void)
                     pt_render(l, buf + i, 32);
                 b2 = SR * 25 / 1000;
                 if (a)
-                    g1 = f0_auto(buf, b2, 1024, 150.0, 400.0);
+                    g1 = f0_auto(buf, b2, 1024, 190.0, 400.0);
                 else
-                    g0 = f0_auto(buf, b2, 1024, 150.0, 400.0);
+                    g0 = f0_auto(buf, b2, 1024, 190.0, 400.0);
                 pt_notes_off(l);
             }
             CHECK(fabs(cents(g0, hz(64))) < 40.0 && cents(g1, hz(64)) < -150.0, "%s Singers: Glide does nothing (%.0f, %.0f "
@@ -609,6 +654,53 @@ static void singers(void)
                   h0, h1);
             printf("ok: %s Singers: its %s at %d sings 'oo' (%.2f), at %d 'ah' (%.2f)\n", LNAME[l],
                    l == PT_LEAD ? "Tone" : "Colour", V[d].lo, h0, V[d].hi, h1);
+        }
+    }
+    /* through the whole instrument, its sends and the Drone's phaser shut: the section across the stereo (left and
+     * right apart, as the audition's three singers a quarter out: less alike than the voice before it, mono), and
+     * nothing filtering it after on the darkest 'oo' (Dylan, 19 November 2026: "it doesn't have half the presence"):
+     * the ring's band (2.4 .. 3.4 kHz) as large a share as on the brightest 'ah' less what the vowel itself takes */
+    {
+        static const struct { int l, p, lo, hi; } V[2] = {{PT_DRONE, P_CCOL, -50, 50}, {PT_LEAD, P_LTONE, 0, 100}};
+        for (d = 0; d < 2; d++) {
+            const int l = V[d].l;
+            double c[2], rg[2], eo, ea;
+            int a, i;
+            for (a = 0; a < 2; a++)
+                c[a] = inst_lr(l, PT_N[l] - 1 - a, V[d].p, 0, &rg[a]);
+            CHECK(c[0] < c[1] - 0.08, "%s Singers: not across the stereo (left and right "
+                  "correlate %.3f; the voice before it %.3f)", LNAME[l], c[0], c[1]);
+            {   /* the layer's own side (pt_render_st) against its middle: three singers, the outer two 0.199 of their
+                 * middle each, ~0.16 of the sum's RMS; none for the voice before it */
+                static float sd[SR * 3];
+                double sm[2], ss[2];
+                for (a = 0; a < 2; a++) {
+                    pt_desktop_expr(l, 0.0f, 40.0f, 0.0f, 1.0f);
+                    pt_desktop_vowel(l, 0.0f);
+                    pt_quiet(l);
+                    pt_sound(l, PT_N[l] - 1 - a);
+                    pt_note_on(l, 57, 90, 0);
+                    for (i = 0; i < SR * 3; i += 32)
+                        pt_render_st(l, buf + i, sd + i, 32);
+                    pt_notes_off(l);
+                    sm[a] = rms(buf, SR, SR * 3);
+                    ss[a] = rms(sd, SR, SR * 3);
+                }
+                CHECK(ss[0] > 0.10 * sm[0] && ss[0] < 0.25 * sm[0] && ss[1] == 0.0, "%s Singers: the side %.3f of the "
+                      "middle (the voice before it %.3f)", LNAME[l], ss[0] / sm[0], ss[1] / (sm[1] + 1e-30));
+                printf("ok: %s Singers: the side %.3f of the middle\n", LNAME[l], ss[0] / sm[0]);
+            }
+            inst_lr(l, PT_N[l] - 1, V[d].p, V[d].lo, &rg[0]);
+            inst_lr(l, PT_N[l] - 1, V[d].p, V[d].hi, &rg[1]);
+            sing(l, 60, 90, -1.0f, 40.0f, 0.0f, 3.0f, 3.0f);   /* (the engine alone: what 'oo' and 'ah' put there) */
+            eo = band(buf, SR, 65536, 2400.0, 3400.0);
+            sing(l, 60, 90, 1.0f, 40.0f, 0.0f, 3.0f, 3.0f);
+            ea = band(buf, SR, 65536, 2400.0, 3400.0);
+            CHECK(rg[0] > rg[1] + (eo - ea) - 6.0, "%s Singers: filtered after on 'oo' (the ring's band %.1f dB, 'ah' "
+                  "%.1f; the engine alone %.1f, %.1f)", LNAME[l], rg[0], rg[1], eo, ea);
+            printf("ok: %s Singers across the stereo (left and right correlate %.3f, the voice before it %.3f); no filter "
+                   "after: the ring's band on 'oo' %.1f dB, on 'ah' %.1f (the engine alone %.1f, %.1f)\n", LNAME[l],
+                   c[0], c[1], rg[0], rg[1], eo, ea);
         }
     }
     /* projects keep it, on the Drone and the Lead */

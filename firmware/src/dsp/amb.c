@@ -45,8 +45,11 @@ static int heavy_profile(void) {
 #endif
 }
 static int heavy_offset(void);
-static float heavy_hp;
+static float heavy_hp, heavy_hs;                  /* (heavy_hs: the Singers' side, as heavy_hp the Drone) */
 static float pt_buf[256];
+#ifdef EN_DESKTOP
+static float pt_side[256];                       /* (the Singers' side, beside pt_buf: pt_render_st) */
+#endif
 #ifndef EN_LEGACY_TEST_BANK
 static float taiko_rbuf[256];
 static float taiko_lbuf[256] __attribute__((section(".pool")));
@@ -5782,7 +5785,7 @@ void en_init(void)
 #ifndef EN_LEGACY_TEST_BANK
     taiko_quiet();
 #endif
-    wild_rng=0xA54FF53Au; call_wait=0; call_lp=0.0f; en_call_auto=0; en_beat=0; heavy_hp=0.0f;
+    wild_rng=0xA54FF53Au; call_wait=0; call_lp=0.0f; en_call_auto=0; en_beat=0; heavy_hp=heavy_hs=0.0f;
 #ifdef EN_DESKTOP
     crt_reset();
 #endif
@@ -6098,7 +6101,7 @@ static void drain(void)
         case C_THEME:
             theme_pc = (int8_t)a;
             pt_clean_organ(heavy_profile());
-            heavy_hp=0.0f;
+            heavy_hp=heavy_hs=0.0f;
             if(heavy_profile())voice_chord();
             break;
         case C_SEQ:
@@ -7754,20 +7757,31 @@ static void render_drone(uint32_t n)
                                                   * phaser and the sends */
         const float to = dr_on[0] || dr_on[1] ? 1.0f : 0.0f, gg = g * PT_G_DRONE;
         float lvl = pt_dlvl, bp;
+#ifdef EN_DESKTOP   /* (the Singers: Colour is their vowel, 'oo' at -25, 'ah' at +25, with the filter motion, and no
+                     * low-pass after: on 'oo' it took the ring, their presence, away; their section across the stereo,
+                     * drr the side) */
+        const int sg = pt_is_singers(PT_DRONE);
 
         ch_live = 0;
-#ifdef EN_DESKTOP   /* (the Singers' vowel: from Colour and the filter motion, 'oo' at -25, 'ah' at +25) */
         pt_desktop_vowel(PT_DRONE, fm_log2f(fc * (1.0f / 1800.0f)));
-#endif
+        if (!pt_render_st(PT_DRONE, drl, drr, n)) {
+#else
+        const int sg = 0;
+
+        ch_live = 0;
         if (!pt_render(PT_DRONE, drl, n)) {
+#endif
             pt_dlvl = to > 0.0f ? pt_dlvl : 0.0f;
             return;
         }
         svf_coefs(c, 2.0f * fc, k);
+        if (sg)
+            pt_dfs[0] = pt_dfs[1] = 0.0f;           /* (the filter from rest when another sound takes it up) */
         for (j = 0; j < n; j++) {
             lvl = env_cfg[PT_DRONE].enabled ? lvl+(1.0f-lvl)*.001f : to > lvl ? fm_minf(lvl + dr_up, 1.0f) : fm_maxf(lvl - dr_down, 0.0f);
-            {float x=svf_lp(c,pt_dfs,drl[j],&bp);if(heavy_profile()){heavy_hp+=.01975f*(x-heavy_hp);x-=heavy_hp;}
-            drr[j]=drl[j]=x*lvl*lvl*gg;}
+            {float x=sg?drl[j]:svf_lp(c,pt_dfs,drl[j],&bp),sd=sg?drr[j]:0.0f;
+            if(heavy_profile()){heavy_hp+=.01975f*(x-heavy_hp);x-=heavy_hp;heavy_hs+=.01975f*(sd-heavy_hs);sd-=heavy_hs;}
+            drl[j]=(x+sd)*lvl*lvl*gg;drr[j]=(x-sd)*lvl*lvl*gg;}
         }
 #ifdef EN_DESKTOP
         desktop_pt_meter(0, drl, n, 1.0f);
@@ -7960,12 +7974,21 @@ static void render_lead(uint32_t n)
         pt_desktop_vowel(PT_LEAD, fm_log2f(tone));   /* (the Singers' vowel: 'oo' an octave under the Tone's middle,
                                                   * 'ah' an octave over it) */
 #endif
+#ifdef EN_DESKTOP
+        const int any = pt_render_st(PT_LEAD, pt_buf, pt_side, n);   /* (the Singers across the stereo: pt_side) */
+#else
         const int any = pt_render(PT_LEAD, pt_buf, n);
+#endif
         for (j = 0; j < n; j++) {
             const float a = any ? pt_buf[j] * g * PT_G_LEAD : 0.0f;
+#ifdef EN_DESKTOP
+            const float sa = any ? pt_side[j] * g * PT_G_LEAD : 0.0f;
+#else
+            const float sa = 0.0f;
+#endif
             lead.env += ((lead.on ? 1.0f : 0.0f) - lead.env) * (lead.on ? ld_att : 0.00008f);   /* (the meter's) */
-            mixl[j] += a * gl;
-            mixr[j] += a * gr;
+            mixl[j] += (a + sa) * gl;
+            mixr[j] += (a - sa) * gr;
             rsend[j] += 0.45f * ld_rev * a;
             esend[j] += 0.6f * ld_echo * a;
         }

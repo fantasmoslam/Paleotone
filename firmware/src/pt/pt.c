@@ -127,7 +127,7 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
                                                   * carries further than its RMS says, err quiet) */
     {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
-    {ENGI_CHOIR, "SINGERS LEAD", "Singers", 1.677f},   /* (19 November 2026: the wordless oo/ah choir, eng_choir.c;
+    {ENGI_CHOIR, "SINGERS LEAD", "Singers", 1.641f},   /* (19 November 2026: the wordless oo/ah choir, eng_choir.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
 };
@@ -207,6 +207,9 @@ typedef struct {
     uint8_t gn[NGATE];               /* the notes that let go by themselves, and the samples left of each (0: free) */
     uint32_t gl[NGATE];
     float buf[CTL];
+#ifdef EN_DESKTOP
+    float side[CTL];                 /* (the Singers: left less right, beside buf; 0 for every other sound) */
+#endif
 } pt_layer_t;
 static pt_layer_t lay[PT_NPART];
 
@@ -319,6 +322,7 @@ void pt_clean_organ(int on)
 int pt_is(int layer) { return (unsigned)layer < PT_NPART ? lay[layer].snd : 0; }
 #ifdef EN_DESKTOP
 int pt_is_model(int layer) { return (unsigned)layer < PT_NPART && lay[layer].snd && trk[layer].eng_req == ENGI_MODEL; }
+int pt_is_singers(int layer) { return (unsigned)layer < PT_NPART && lay[layer].snd && trk[layer].eng_req == ENGI_CHOIR; }
 #endif
 
 /* Drone chords sit high in the composer: give the new lower instruments
@@ -436,10 +440,16 @@ static int block(int layer)                         /* the layer's next 32 sampl
     g = (float)LEVEL_Q12[t->p[P_LEVEL] ? clamp(t->p[P_LEVEL] + t->p[P_ED_FX], 1, 127) : 0] * (L->tg / (4096.0f * 32768.0f));
     for (i = 0; i < CTL; i++)
         L->buf[i] = (float)b[i] * g;
+#ifdef EN_DESKTOP
+    for (i = 0; i < CTL; i++)                       /* (the engine's side, at the same level; CHOIR's only) */
+        L->side[i] = t->engine == ENGI_CHOIR ? (float)cv_side[layer][i] * g : 0.0f;
+#endif
     return 1;
 }
 
-int pt_render(int layer, float *out, uint32_t n)
+/* the layer's next n samples into out; with side (NightClaw PC), its side too (left = out + side, right = out - side:
+ * the Singers' section across the stereo; 0 for every other sound) */
+int pt_render_st(int layer, float *out, float *side, uint32_t n)
 {
     pt_layer_t *L;
     int any = 0;
@@ -455,6 +465,10 @@ int pt_render(int layer, float *out, uint32_t n)
                 uint32_t i;
                 for (i = 0; i < CTL; i++)
                     L->buf[i] = 0.0f;
+#ifdef EN_DESKTOP
+                for (i = 0; i < CTL; i++)
+                    L->side[i] = 0.0f;
+#endif
             }
             L->pos = 0;
         }
@@ -462,10 +476,25 @@ int pt_render(int layer, float *out, uint32_t n)
         k = CTL - L->pos;
         if (k > n - j)
             k = n - j;
-        while (k--)
+        while (k--) {
+#ifdef EN_DESKTOP
+            if (side)
+                side[j] = L->side[L->pos];
+#endif
             out[j++] = L->buf[L->pos++];
+        }
     }
+#ifndef EN_DESKTOP
+    if (side)
+        for (j = 0; j < n; j++)
+            side[j] = 0.0f;
+#endif
     return any;
+}
+
+int pt_render(int layer, float *out, uint32_t n)
+{
+    return pt_render_st(layer, out, (float *)0, n);
 }
 
 /* Reuse Paleotone's exact TRIBE lane models without allocating a fifth

@@ -87,14 +87,15 @@ Release, Tone and Movement, reverb, echo, mute and the meters.
 Last on the Drone and the Lead are the **Singers**, a wordless choir singing "oo" and "ah", built rather than recorded
 from a small model of the voice: a breath-driven buzz like the vocal folds, shaped by five resonances like the throat
 and mouth. Each note is three singers a few cents apart, each with a vibrato of their own that comes in after about
-half a second, so a note sounds like a section rather than one voice. The register picks the voice: low notes sing
+half a second, so a note sounds like a section rather than one voice. The three stand left, middle and right, a
+quarter of the way out, as in the audition. The register picks the voice: low notes sing
 with a bass's vowels, higher ones with a tenor's, an alto's and a soprano's. On the Drone they hold the chord an octave
 under it, from a bass's low notes up to an alto's; on the Lead they sing the melody one note at a time, legato.
 
 - **The vowel** is the track's brightness knob: on the Lead, Tone at 25 sings "oo" and at 75 "ah", between them a
   blend; on the Drone, Colour at about -25 sings "oo" and at about +25 "ah". Movement (and the Drone's filter motion) glides the
-  vowel as it moves the knob. The Lead's Tone is also its 24 dB-per-octave low-pass, as on its other voices; the
-  Drone's Colour and Reso filter them as every Drone sound.
+  vowel as it moves the knob. The vowel is all the knob does to the Singers: no low-pass after it (one took the
+  "oo" singers' presence away), so the Drone's Reso does nothing on them.
 - **The level** holds whatever the note and the vowel, so "ah" is brighter, not louder.
 - **Velocity** (the Lead's key velocity too): a harder note is a little brighter, a softer one darker.
 - **Lead:** the Vibrato knob scales the vibrato (40 as designed, 0 none), Glide slides between held notes, and pitch
