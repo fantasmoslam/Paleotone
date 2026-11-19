@@ -83,6 +83,8 @@ static const pt_snd_t DRONE_SND[PT_NDRONE] = {
     {ENGI_MODEL, "MD TIMPANI ROLL", "Timp Roll", 2.087f}, {ENGI_MODEL, "MD GONG", "Gong", 8.000f},
     {ENGI_SAURUS2, "SAUROPOD BELLOW", "Sauropod", 1.184f},   /* (19 November 2026: the playable dinosaur Drone, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
+    {ENGI_CHOIR, "SINGERS", "Singers", 3.030f},   /* (19 November 2026: the wordless oo/ah choir, eng_choir.c;
+                                                  * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
 };
 static const pt_snd_t SEQ_SND[PT_NSEQ] = {
@@ -124,6 +126,8 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
                                                   * pt_levels.py --desktop's 0.977, then 3 dB under: a near-pure tone
                                                   * carries further than its RMS says, err quiet) */
     {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
+                                                  * pt_levels.py --desktop, 3 dB under the synth) */
+    {ENGI_CHOIR, "SINGERS LEAD", "Singers", 1.677f},   /* (19 November 2026: the wordless oo/ah choir, eng_choir.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
 };
@@ -326,6 +330,10 @@ static int instrument_note(int layer, int note)
         const int down = MD_DRONE_DOWN[(unsigned)trk[layer].p[P_E0] % MD_NMODEL];
         return note >= down ? note - down : 0;
     }
+    if (layer == PT_DRONE && trk[layer].engine == ENGI_CHOIR)   /* (the Singers: an octave down, the chord from a bass's
+                                                  * low notes to an alto's; two, as the voices before them, would put
+                                                  * the root under any bass) */
+        return note >= 12 ? note - 12 : 0;
 #endif
     if (layer == PT_DRONE && lay[layer].snd >= 27u) {
         int down = lay[layer].snd >= 29u ? 24 : 12;

@@ -7756,6 +7756,9 @@ static void render_drone(uint32_t n)
         float lvl = pt_dlvl, bp;
 
         ch_live = 0;
+#ifdef EN_DESKTOP   /* (the Singers' vowel: from Colour and the filter motion, 'oo' at -25, 'ah' at +25) */
+        pt_desktop_vowel(PT_DRONE, fm_log2f(fc * (1.0f / 1800.0f)));
+#endif
         if (!pt_render(PT_DRONE, drl, n)) {
             pt_dlvl = to > 0.0f ? pt_dlvl : 0.0f;
             return;
@@ -7954,6 +7957,8 @@ static void render_lead(uint32_t n)
 #ifdef EN_DESKTOP   /* (the modelled instruments take the Lead's Tone and Movement, its Vibrato knob, its glide (as the synth's:
                      * 1 .. 150 ms) and the key's velocity; the other Paleotone sounds ignore them, as before) */
         pt_desktop_expr(PT_LEAD, tone, (float)par[P_VIB], 1.0f + 1.5f * (float)par[P_GLIDE], desktop_vel);
+        pt_desktop_vowel(PT_LEAD, fm_log2f(tone));   /* (the Singers' vowel: 'oo' an octave under the Tone's middle,
+                                                  * 'ah' an octave over it) */
 #endif
         const int any = pt_render(PT_LEAD, pt_buf, n);
         for (j = 0; j < n; j++) {

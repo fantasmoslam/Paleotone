@@ -6,7 +6,7 @@ Runs build/host/twr_voice_test (tests/run_tests.sh builds it), reads each sound'
 voice (dB, by RMS, the layer alone) and writes each sound's g in pt.c so that it sits at 0 dB: g times 10^(-dB/20),
 within x1/8 .. x8. The Sequence's sounds are Sequence 2's too: their g from the Sequence's run.
   tools/pt_levels.py [SECS]      (twr_voice_test's seconds a sound; default 8)
-  tools/pt_levels.py --desktop [SECS]   NightClaw PC's own sounds only (ENGI_MODEL, ENGI_SAURUS2), from
+  tools/pt_levels.py --desktop [SECS]   NightClaw PC's own sounds only (ENGI_MODEL, ENGI_SAURUS2, ENGI_CHOIR), from
                                  build/host/twr_voice_desktop (twr_voice_test built with -DEN_DESKTOP), at -3 dB:
                                  recorded instruments sit a little under the synth (err quiet); the rest untouched"""
 import re
@@ -42,11 +42,11 @@ def main():
             g = float(m[4]) if m[4] else 1.0
             d = db.get((layer, k))
             k += 1
-            if d is None or desk != (m[1] in ("ENGI_MODEL", "ENGI_SAURUS2")):
+            if d is None or desk != (m[1] in ("ENGI_MODEL", "ENGI_SAURUS2", "ENGI_CHOIR")):
                 return m[0]
             g = min(max(g * 10 ** ((target - d) / 20), g / 8, 0.05), g * 8)
             return f'{{{m[1]}, "{m[2]}", "{m[3]}", {g:.3f}f}}'
-        body = re.sub(r'\{(\d+|ENGI_MODEL|ENGI_SAURUS2), "([^"]*)", "([^"]*)"(?:, ([0-9.]+)f)?\}', one, body)
+        body = re.sub(r'\{(\d+|ENGI_MODEL|ENGI_SAURUS2|ENGI_CHOIR), "([^"]*)", "([^"]*)"(?:, ([0-9.]+)f)?\}', one, body)
         src = src[:a] + body + src[b:]
     PT.write_text(src)
     for (l, k), d in sorted(db.items()):

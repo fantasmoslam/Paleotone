@@ -292,7 +292,7 @@ static void whole(void)
 }
 
 /* ---- the playable dinosaur voices (19 November 2026; Layered SAURUS 2, eng_saurus2.c): the Drone's Sauropod and the
- * Lead's Rex Roar, last on their lists, after the modelled sounds; synth voices (not modelled); every control of the
+ * Lead's Rex Roar, after the modelled sounds on their lists (the Singers after them); synth voices (not modelled); every control of the
  * instrument as its neighbours; the envelope; in tune, chords and melody; no brighter than their lists' synth voices
  * (err dark); the Drone holds, the Lead is mono */
 static void dino(void)
@@ -305,8 +305,8 @@ static void dino(void)
         int i, j, n;
         double cen, med[64], worst = 0.0;
         int nm = 0;
-        CHECK(k == PT_N[l] - 1 && !strcmp(pt_name(l, k), NM[d]), "%s: %s not last (%d of %d: %s)", LNAME[l], NM[d], k,
-              PT_N[l], pt_name(l, k));
+        CHECK(k == PT_N[l] - 2 && !strcmp(pt_name(l, k), NM[d]), "%s: %s not after the modelled sounds, before the "
+              "Singers (%d of %d: %s)", LNAME[l], NM[d], k, PT_N[l], pt_name(l, k));
         pt_sound(l, k);
         CHECK(pt_is(l) == k + 1 && !pt_is_model(l), "%s %s: loads as a modelled sound, or not at all", LNAME[l], NM[d]);
         CHECK(pt_mono(l, k) == (l == PT_LEAD), "%s %s: mono %d", LNAME[l], NM[d], pt_mono(l, k));
@@ -366,9 +366,276 @@ static void dino(void)
             one(l, k, &note, 1, 90, 9.0f, 8.0f);
             CHECK(rms(buf, SR * 7, SR * 8) > rms(buf, SR * 2, SR * 3) * 0.5, "%s %s: fades while held", LNAME[l], NM[d]);
         }
-        printf("ok: %s's %s: last, a synth voice, %s; every control in the instrument; in tune (worst %.1f cents); "
+        printf("ok: %s's %s: after the modelled sounds, a synth voice, %s; every control in the instrument; in tune (worst %.1f cents); "
                "centroid %.0f Hz under its list's median %.0f; Attack and Release reach it%s\n", LNAME[l], NM[d],
                l == PT_LEAD ? "mono" : "poly", worst, cen, med[nm / 2], l == PT_DRONE ? "; it holds" : "");
+    }
+}
+/* ---- the Singers (19 November 2026; CHOIR, eng_choir.c): the wordless oo/ah choir, last on the Drone's and the Lead's
+ * lists; a synth voice (not modelled); every control of the instrument as its neighbours; the vowel from the Drone's
+ * Colour and the Lead's Tone (each moved by its Movement), its level held whatever the note and the vowel; in tune;
+ * three singers a note; the Lead's Vibrato, Glide and key velocity; the envelope; no brighter than its list's other
+ * sung voices; the Drone holds, the Lead is mono; band-limited high up; projects keep it */
+extern volatile float cv_heard[5];
+void cv_source(float f0, float oq, float cf, int blamp, float *out, int n);
+static double band(const float *x, int a, int N, double lo, double hi)   /* the share of the power in lo .. hi Hz, dB */
+{
+    double in = 0.0, all = 1e-30;
+    int i;
+    spec(x, a, N);
+    for (i = 1; i < N / 2; i++) {
+        const double p = (double)re[i] * re[i], f = i * (double)SR / N;
+        all += p;
+        if (f >= lo && f < hi)
+            in += p;
+    }
+    return 10.0 * log10(in / all + 1e-30);
+}
+/* one Singers note straight on pt.c, the vowel set (-1 'oo' .. 1 'ah'), the Lead's expression as given */
+static int sing(int l, int note, int vel, float vowel, float vib, float glide, float gate, float secs)
+{
+    pt_desktop_expr(l, 0.0f, vib, glide, 1.0f);
+    pt_desktop_vowel(l, vowel);
+    return one(l, PT_N[l] - 1, &note, 1, vel, gate, secs);
+}
+static double cents_sd(const float *x, int a, int b, double f)   /* the pitch's spread (cents) over 46 ms frames */
+{
+    double s = 0.0, s2 = 0.0;
+    int i, m = 0;
+    for (i = a; i + 2048 + 2100 < b; i += 2048) {
+        const double c = cents(f0_auto(x, i, 2048, f * 0.8, f * 1.25), f);
+        s += c, s2 += c * c, m++;
+    }
+    return m > 1 ? sqrt(s2 / m - (s / m) * (s / m)) : 0.0;
+}
+static void singers(void)
+{
+    static const int L2[2] = {PT_DRONE, PT_LEAD};
+    static const struct { int lo, hi; } VOX[2] = {{6, 11}, {6, 7}};   /* (each list's other sung voices: Chant .. Dino Vox,
+                                                  * Shaman and Vox Lead) */
+    int d;
+    for (d = 0; d < 2; d++) {
+        const int l = L2[d], k = PT_N[l] - 1;
+        const int dn = l == PT_DRONE ? 12 : 0;   /* (the Drone's Singers sing an octave under the chord's notes) */
+        int i, j, n;
+        double worst = 0.0, lmin = 1e9, lmax = -1e9, cen, med[16];
+        int nm = 0;
+        CHECK(!strcmp(pt_name(l, k), "Singers"), "%s: the Singers not last (%s)", LNAME[l], pt_name(l, k));
+        pt_sound(l, k);
+        CHECK(pt_is(l) == k + 1 && !pt_is_model(l), "%s Singers: loads as a modelled sound, or not at all", LNAME[l]);
+        CHECK(pt_mono(l, k) == (l == PT_LEAD), "%s Singers: mono %d", LNAME[l], pt_mono(l, k));
+        whole_one(l, k);
+        /* in tune: notes across the part's range, the pitch after the scoop (0.3 .. 1.0 s) */
+        for (i = 0; i < 6; i++) {
+            const int note = (l == PT_LEAD ? 45 : 48) + i * 5;
+            double f, c;
+            sing(l, note, 90, 0.0f, -1.0f, 0.0f, 3.0f, 1.3f);
+            f = f0_near(buf, SR * 3 / 10, 32768, hz(note - dn));
+            c = cents(f, hz(note - dn));
+            CHECK(fabs(c) < 12.0, "%s Singers: note %d at %.2f Hz, %+.1f cents", LNAME[l], note, f, c);
+            worst = fabs(c) > worst ? fabs(c) : worst;
+        }
+        /* the vowel: 'ah' puts far more into F1 and F2's band (900 Hz .. 1.4 kHz, a tenor's A3) than 'oo' */
+        {
+            const int note = 57 + dn;
+            double oo, ah;
+            sing(l, note, 90, -1.0f, -1.0f, 0.0f, 3.0f, 2.5f);
+            oo = band(buf, SR, 65536, 900.0, 1400.0);
+            sing(l, note, 90, 1.0f, -1.0f, 0.0f, 3.0f, 2.5f);
+            ah = band(buf, SR, 65536, 900.0, 1400.0);
+            CHECK(ah > oo + 20.0, "%s Singers: 'ah' no more open than 'oo' (%.1f vs %.1f dB at 0.9 .. 1.4 kHz)", LNAME[l],
+                  ah, oo);
+            printf("ok: %s Singers: 'oo' %.1f dB, 'ah' %.1f dB of the power at 0.9 .. 1.4 kHz\n", LNAME[l], oo, ah);
+        }
+        /* its level held whatever the note and the vowel: notes 36 .. 84 (sung), 'oo', between, 'ah', within 3 dB */
+        for (i = 36; i <= 84; i += 6)
+            for (j = -1; j <= 1; j++) {
+                double r;
+                sing(l, i + dn, 90, (float)j, -1.0f, 0.0f, 4.0f, 4.0f);
+                r = 20.0 * log10(rms(buf, SR * 2, SR * 4) + 1e-30);   /* (after the Drone's slow attack) */
+                lmin = r < lmin ? r : lmin, lmax = r > lmax ? r : lmax;
+            }
+        CHECK(lmax - lmin < 3.0, "%s Singers: its level moves %.1f dB over the notes and vowels", LNAME[l], lmax - lmin);
+        /* three singers a note, a few cents apart: the 4th harmonic of C5 (2.1 kHz) spread over more than +-1.5 Hz
+         * (vibrato off: the Lead's knob at 0, the Drone's by the Lead's knob as none, so its own depth: measured
+         * before the vibrato comes in, 0 .. 0.45 s, at 4 s resolution would be too short; the Lead alone) */
+        if (l == PT_LEAD) {
+            const int note = 72;
+            const double f4 = 4.0 * hz(note);
+            double nar = 0.0, wid = 0.0;
+            sing(l, note, 90, 0.0f, 0.0f, 0.0f, 5.0f, 4.2f);
+            spec(buf, SR * 1, 131072 / 2);
+            for (i = 1; i < 32768; i++) {
+                const double f = i * (double)SR / 65536.0, p = (double)re[i] * re[i];
+                if (fabs(f - f4) < 1.5)
+                    nar += p;
+                if (fabs(f - f4) < 12.0)
+                    wid += p;
+            }
+            CHECK(nar < wid * 0.75, "%s Singers: one voice, not a section (%.2f of the 4th harmonic within 1.5 Hz)",
+                  LNAME[l], nar / wid);
+            printf("ok: Lead Singers: a section (%.2f of the 4th harmonic within 1.5 Hz of it)\n", nar / wid);
+        }
+        /* the Lead's Vibrato knob: 0 none, 100 wide (the pitch's spread over 1.6 .. 2.8 s); its Glide; its key */
+        if (l == PT_LEAD) {
+            const int note = 57;
+            double v0, v1, b0, b1, g0, g1;
+            int a, b2;
+            sing(l, note, 90, 0.0f, 0.0f, 0.0f, 3.0f, 3.0f);
+            v0 = cents_sd(buf, SR * 16 / 10, SR * 28 / 10, hz(note));
+            sing(l, note, 90, 0.0f, 100.0f, 0.0f, 3.0f, 3.0f);
+            v1 = cents_sd(buf, SR * 16 / 10, SR * 28 / 10, hz(note));
+            CHECK(v0 < 4.0 && v1 > v0 * 3.0, "%s Singers: Vibrato does nothing (%.1f vs %.1f cents)", LNAME[l], v0, v1);
+            /* glide: a legato step from A3 up to E4, its pitch 25 ms on, Glide 0 against 150 ms */
+            for (a = 0; a < 2; a++) {
+                const int n2 = 64;
+                pt_desktop_expr(l, 0.0f, 0.0f, a ? 150.0f : 0.0f, 1.0f);
+                pt_desktop_vowel(l, 0.0f);
+                pt_quiet(l);
+                pt_sound(l, k);
+                pt_note_on(l, note, 90, 0);
+                n = SR * 2;
+                for (i = 0; i < n; i += 32)
+                    pt_render(l, buf + i, 32);
+                pt_note_on(l, n2, 90, 0);   /* (legato: the first still held) */
+                for (i = 0; i < SR / 2; i += 32)
+                    pt_render(l, buf + i, 32);
+                b2 = SR * 25 / 1000;
+                if (a)
+                    g1 = f0_auto(buf, b2, 1024, 150.0, 400.0);
+                else
+                    g0 = f0_auto(buf, b2, 1024, 150.0, 400.0);
+                pt_notes_off(l);
+            }
+            CHECK(fabs(cents(g0, hz(64))) < 40.0 && cents(g1, hz(64)) < -150.0, "%s Singers: Glide does nothing (%.0f, %.0f "
+                  "cents from E4 25 ms on)", LNAME[l], cents(g0, hz(64)), cents(g1, hz(64)));
+            /* the key's velocity (the Lead's, pt_desktop_expr): harder a little brighter */
+            pt_desktop_vowel(l, 0.0f);
+            pt_desktop_expr(l, 0.0f, 40.0f, 0.0f, 0.3f);
+            one(l, k, &note, 1, 127, 3.0f, 2.5f);
+            b0 = bright(buf, SR, 65536);
+            pt_desktop_expr(l, 0.0f, 40.0f, 0.0f, 1.0f);
+            one(l, k, &note, 1, 127, 3.0f, 2.5f);
+            b1 = bright(buf, SR, 65536);
+            CHECK(b1 > b0 + 1.0, "%s Singers: a harder key no brighter (%.1f vs %.1f dB above 1 kHz)", LNAME[l], b1, b0);
+            printf("ok: Lead Singers: Vibrato (%.1f -> %.1f cents), Glide (%.0f -> %.0f cents 25 ms on), key (%.1f -> %.1f "
+                   "dB above 1 kHz)\n", v0, v1, cents(g0, hz(64)), cents(g1, hz(64)), b0, b1);
+            pt_desktop_expr(l, 0.0f, -1.0f, 0.0f, 1.0f);
+        }
+        /* dark: its centroid (note 57, the knob's middle) no higher than the median of its list's other sung voices */
+        {
+            static const int note = 57;
+            for (j = VOX[d].lo; j <= VOX[d].hi; j++) {
+                one(l, j, &note, 1, 90, 3.0f, 3.0f);
+                med[nm++] = centroid(buf, SR, 65536);
+            }
+            for (i = 0; i < nm; i++)
+                for (j = i + 1; j < nm; j++)
+                    if (med[j] < med[i]) { double t = med[i]; med[i] = med[j]; med[j] = t; }
+            sing(l, note, 90, 0.0f, -1.0f, 0.0f, 3.0f, 3.0f);
+            cen = centroid(buf, SR, 65536);
+            CHECK(cen <= med[nm / 2], "%s Singers: centroid %.0f Hz, brighter than its list's sung voices' median %.0f",
+                  LNAME[l], cen, med[nm / 2]);
+        }
+        /* the envelope reaches it: a slow attack against a fast one, a short release against a long one */
+        {
+            static const int note = 57;
+            double fast, slow, rs, rl;
+            pt_desktop_vowel(l, 0.0f);
+            pt_envelope(l, 0, 0);
+            one(l, k, &note, 1, 90, 2.0f, 2.0f);
+            fast = rms(buf, 0, SR * 15 / 100);
+            pt_envelope(l, 0, 100);
+            one(l, k, &note, 1, 90, 2.0f, 2.0f);
+            slow = rms(buf, 0, SR * 15 / 100);
+            pt_envelope(l, 0, -1);
+            pt_envelope(l, 3, 10);
+            one(l, k, &note, 1, 90, 1.5f, 2.5f);
+            rs = rms(buf, SR * 19 / 10, SR * 24 / 10);
+            pt_envelope(l, 3, 110);
+            one(l, k, &note, 1, 90, 1.5f, 2.5f);
+            rl = rms(buf, SR * 19 / 10, SR * 24 / 10);
+            for (i = 0; i < 4; i++)
+                pt_envelope(l, i, -1);
+            CHECK(slow < fast * 0.5, "%s Singers: Attack does nothing (%g vs %g)", LNAME[l], slow, fast);
+            CHECK(rs < rl * 0.5, "%s Singers: Release does nothing (%g vs %g)", LNAME[l], rs, rl);
+        }
+        if (l == PT_DRONE) {   /* (a drone: a chord held 8 s, as loud at the end as at 2 s, within 6 dB) */
+            static const int chord[4] = {50, 57, 62, 65};
+            one(l, k, chord, 4, 90, 9.0f, 8.0f);
+            CHECK(rms(buf, SR * 7, SR * 8) > rms(buf, SR * 2, SR * 3) * 0.5, "%s Singers: fades while held", LNAME[l]);
+        }
+        printf("ok: %s's Singers: last, a synth voice, %s; every control in the instrument; in tune (worst %.1f cents); "
+               "level within %.1f dB over notes 36 .. 84 and the vowels; centroid %.0f Hz under its list's sung voices' "
+               "median %.0f; Attack and Release reach it%s\n", LNAME[l], l == PT_LEAD ? "mono" : "poly", worst,
+               lmax - lmin, cen, med[nm / 2], l == PT_DRONE ? "; it holds" : "");
+    }
+    /* band-limited: the source alone at C6 (the closing's corner through the polyBLAMP), its power away from the
+     * harmonics (+-20 Hz) under -45 dB and under the naive pulse's */
+    {
+        static float src[32768];
+        double off[2];
+        int b, i;
+        for (b = 0; b < 2; b++) {
+            double h = 0.0, all = 1e-30;
+            const double f = hz(84);
+            cv_source((float)f, 0.58f, 0.30f, b, src, 32768);
+            spec(src, 0, 32768);
+            for (i = 1; i < 16384; i++) {
+                const double fr = i * (double)SR / 32768, p = (double)re[i] * re[i];
+                all += p;
+                if (fabs(fr - floor(fr / f + 0.5) * f) > 20.0 && fr > 60.0)
+                    h += p;
+            }
+            off[b] = 10.0 * log10(h / all);
+        }
+        CHECK(off[1] < -45.0 && off[1] < off[0] - 2.0, "the Singers' source at C6: %.1f dB off the harmonics (naive %.1f)",
+              off[1], off[0]);
+        printf("ok: the Singers' source at C6: %.1f dB of its power off the harmonics (the naive pulse's %.1f)\n", off[1],
+               off[0]);
+    }
+    /* the vowel through the whole instrument: the Lead's Tone, the Drone's Colour, from 'oo' to 'ah'; their Movement
+     * glides it */
+    {
+        static const struct { int l, p, lo, hi; } V[2] = {{PT_LEAD, P_LTONE, 25, 75}, {PT_DRONE, P_CCOL, -35, 35}};
+        for (d = 0; d < 2; d++) {
+            const int l = V[d].l;
+            float h0, h1;
+            inst(l, PT_N[l] - 1, V[d].p, V[d].lo, 0, 0);
+            h0 = cv_heard[l];
+            inst(l, PT_N[l] - 1, V[d].p, V[d].hi, 0, 0);
+            h1 = cv_heard[l];
+            CHECK(h0 < 0.05f && h1 > 0.95f, "%s Singers: the knob doesn't move the vowel ('oo' %.2f, 'ah' %.2f)", LNAME[l],
+                  h0, h1);
+            printf("ok: %s Singers: its %s at %d sings 'oo' (%.2f), at %d 'ah' (%.2f)\n", LNAME[l],
+                   l == PT_LEAD ? "Tone" : "Colour", V[d].lo, h0, V[d].hi, h1);
+        }
+    }
+    /* projects keep it, on the Drone and the Lead */
+    {
+        static uint8_t data[1 << 20];
+        const int pd = pc_voice_param(0), pl = pc_voice_param(2), vd = EN_NCV + PT_NDRONE - 1, vl = EN_NBV + PT_NLEAD - 1;
+        int n2;
+        pc_init();
+        pc_scene(2);
+        pc_set(pd, vd);
+        pc_set(pl, vl);
+        n2 = pc_save(data, sizeof data);
+        pc_init();
+        CHECK(pc_load(data, n2) == 0 && pc_get(pd) == vd && pc_get(pl) == vl, "the Singers not kept (%d %d)", pc_get(pd),
+              pc_get(pl));
+        printf("ok: projects keep the Singers on the Drone and the Lead\n");
+    }
+    /* the cost: a four-note Drone chord and a Lead note, 10 s */
+    {
+        static const int chord[4] = {50, 57, 62, 65};
+        clock_t c0 = clock();
+        double tm;
+        one(PT_DRONE, PT_N[PT_DRONE] - 1, chord, 4, 90, 9.0f, 10.0f);
+        sing(PT_LEAD, 60, 90, 0.0f, 40.0f, 0.0f, 9.0f, 10.0f);
+        tm = (double)(clock() - c0) / CLOCKS_PER_SEC;
+        CHECK(tm < 3.0, "the Singers: %.2f s CPU for 10 s of five notes", tm);
+        printf("ok: the Singers, five notes at once: %.2f s CPU for 10 s of sound\n", tm);
     }
 }
 /* ---- projects: a modelled voice is kept; v7 keeps every scene (the ten desktop scenes too) and each part's Bank; the
@@ -805,6 +1072,11 @@ int main(int argc, char **argv)
     if (argc > 7 && !strcmp(argv[1], "--render"))
         return render_mode(argc, argv);
     en_init();
+    if (argc > 1 && !strcmp(argv[1], "--singers")) {   /* (the Singers' checks alone) */
+        singers();
+        printf("%s: the Singers\n", fails ? "FAIL" : "PASS");
+        return fails != 0;
+    }
     /* every list: its modelled sounds load as modelled sounds, play, stay finite and in range, and let go */
     for (l = 0; l < 4; l++) {
         int nm = 0;
@@ -1034,6 +1306,7 @@ int main(int argc, char **argv)
     }
     whole();
     dino();
+    singers();
     files();
     legato();
     breath_bow();

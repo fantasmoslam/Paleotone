@@ -102,6 +102,7 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
 #ifdef EN_DESKTOP
 #include "eng_model.c"          /* MODEL: NightClaw PC's instruments modelled on recordings (desktop only) */
 #include "eng_saurus2.c"        /* SAURUS2: Layered SAURUS 2 beside Classic, for the creature calls (desktop only) */
+#include "eng_choir.c"          /* CHOIR: the Singers, a wordless oo/ah choir (desktop only) */
 #endif
 
 #if !FELUCCA_DIGITAL
@@ -122,6 +123,7 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &EN
 #ifdef EN_DESKTOP
                                                     &ENG_MODEL,  /* ENGI_MODEL: NightClaw PC only */
                                                     &ENG_SAURUS2,   /* ENGI_SAURUS2: NightClaw PC only */
+                                                    &ENG_CHOIR,  /* ENGI_CHOIR: NightClaw PC only */
 #endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");

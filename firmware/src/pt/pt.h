@@ -30,9 +30,16 @@ enum { PT_CALLS = PT_NLAYER, PT_NPART };
 #define PT_NDN_DRONE 0
 #define PT_NDN_LEAD 0
 #endif
-#define PT_NDRONE (30 + PT_NMD_DRONE + PT_NDN_DRONE)
+#ifdef EN_DESKTOP                               /* NightClaw PC: the Singers (CHOIR), after the dinosaur voices, last */
+#define PT_NSG_DRONE 1
+#define PT_NSG_LEAD 1
+#else
+#define PT_NSG_DRONE 0
+#define PT_NSG_LEAD 0
+#endif
+#define PT_NDRONE (30 + PT_NMD_DRONE + PT_NDN_DRONE + PT_NSG_DRONE)
 #define PT_NSEQ (26 + PT_NMD_SEQ)
-#define PT_NLEAD (22 + PT_NMD_LEAD + PT_NDN_LEAD)
+#define PT_NLEAD (22 + PT_NMD_LEAD + PT_NDN_LEAD + PT_NSG_LEAD)
 #define PT_NSEQ2 (38 + PT_NMD_SEQ)
 extern const uint8_t PT_N[PT_NPART];
 
@@ -52,6 +59,9 @@ void pt_bend(int layer, float semis);            /* NightClaw PC: pitch bend, se
  * glide (ms), its key velocity (0..1). Other sounds ignore it */
 void pt_desktop_expr(int layer, float tone, float vib, float glide_ms, float vel);
 int pt_is_model(int layer);                     /* 1: the layer plays a modelled instrument */
+/* NightClaw PC: the Singers' vowel (eng_choir.c) from the layer's brightness, in octaves from its knob's middle (the
+ * Drone's Colour, the Lead's Tone, each with its Movement): -1 'oo' .. +1 'ah'. Other sounds ignore it */
+void pt_desktop_vowel(int layer, float oct);
 #endif
 void pt_notes_off(int layer);                   /* everything it holds let go (its tails ring on) */
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */

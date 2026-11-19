@@ -73,12 +73,12 @@ static class Tests {
   Engine.pc_cast_clear();Check(Engine.pc_cast_get(1)==-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==0,"Return to classic clears the cast");Engine.pc_scene(0);Check(Engine.pc_cast_get(1)==-1,"Return to classic clears every scene's cast");
   log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists; on the
-  // Drone and the Lead, the dinosaur voice after them): each track on its last three plays audibly, finite and bounded,
-  // and a project keeps the choice.
+  // Drone and the Lead, the dinosaur voice and the Singers after them): each track on its last three plays audibly,
+  // finite and bounded, and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);
   for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p);for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"last voices audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
    var md=new byte[Engine.pc_save_size()];Check(Engine.pc_save(md,md.Length)==md.Length,"save a last voice");Engine.pc_set(p,0);Check(Engine.pc_load(md,md.Length)==0&&Engine.pc_get(p)==top-2,"last voice persisted: "+Engine.ValueText(p,top-2));Engine.pc_set(p,0);}
-  log.AppendLine("PASS: the modelled instruments and the dinosaur voices play on the Drone, Sequence, Lead and Sequence 2 and are saved.");
+  log.AppendLine("PASS: the modelled instruments, the dinosaur voices and the Singers play on the Drone, Sequence, Lead and Sequence 2 and are saved.");
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}
