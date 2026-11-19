@@ -435,3 +435,7 @@ int en_worker_wait(void);
 void en_envelope(int layer,int stage,int value);
 int en_envelope_value(int layer,int stage);
 int en_envelope_custom(int layer);
+#ifdef EN_DESKTOP
+void en_saurus(int layer, int k, int value); /* NightClaw PC: SAURUS's control k on the layer's SAURUS voice (pt.h) */
+void en_saurus_call(int slot, int k, int value); /* and on the creature calls: the scene's cast's slot (0 its own, 1, 2) */
+#endif

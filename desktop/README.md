@@ -84,6 +84,20 @@ playing chords like the other Drone voices) and **Rex Roar** on the Lead (a roug
 Both are dark and quiet to start with, and take the track's controls and effects like their neighbours: Attack and
 Release, Tone and Movement, reverb, echo, mute and the meters.
 
+The **SAURUS** page (the last page) holds SAURUS's own controls for them and for the creature calls: pick **Drone**,
+**Lead** or **Creature calls** at the top (for the calls, then which of the scene's cast: its own creature, Creature 2
+or Creature 3, each with its own settings; a pad of a creature in the cast plays that slot's, a creature not in the
+cast its own). On
+the left is the throat: **Call** (Tuned holds steady and in tune; the others are SAURUS's call shapes, which rise and
+fall over each note), **Body size**, **Swoop** and **Call length** (how a call's pitch moves and how long it takes:
+nothing on Tuned), **Growl**, **Breath**, **Mouth** and **Wild**. On the right is its motion: an LFO with its **rate**,
+**wave**, **sync** to the scene's tempo and **fade in**, sent to the **pitch**, the **mouth** and the **level**, and
+the envelope to the mouth. Each starts at the voice's own; a change reaches the notes as they play, is kept with the
+scene in the project, and **Voice's own** (or Reset scene) brings the voice's settings back; a creature's take effect
+from its next call, and putting another creature in a slot starts it at its own. A Classic creature's Call goes up to
+Keys (its kit), a SAURUS 2 creature's up to Tuned. Every control is a MIDI Learn target (Parts → Drone, Lead or
+Creature calls → SAURUS), and Open SAURUS is a page target.
+
 They behave like the track's other voices:
 
 - **ADSR.** The track's envelope shapes them; *Voice* is the instrument's own. On a bowed or blown instrument the

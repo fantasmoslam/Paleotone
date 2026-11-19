@@ -51,7 +51,11 @@ static const uint16_t LSYNC_PULSES[11] = {0, 384, 192, 96, 48, 24, 12, 8, 6, 4, 
 static __attribute__((noinline)) uint32_t lfo_sync_inc(const int16_t *p)   /* (not inlined: its divides stay out of
                                                                            * the audio ISR's loop over the tracks) */
 {
+#ifdef EN_DESKTOP
+    uint32_t beat = (uint32_t)FS * 60u / (uint32_t)pt_lfo_bpm, cyc, q, r;   /* (NightClaw PC: the scene's tempo, pt.c) */
+#else
     uint32_t beat = (uint32_t)FS * 60u / (uint32_t)clamp(song.g[G_BPM], 20, 300), cyc, q, r;
+#endif
     cyc = beat * LSYNC_PULSES[(uint32_t)p[P_LSYNC] % NELEM(LSYNC_PULSES)] / 24u;   /* (p: fx.c units_split asks too) */
     cyc = cyc ? cyc : 1u;
     q = 0xFFFFFFFFu / cyc;

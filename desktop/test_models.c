@@ -377,6 +377,14 @@ static void dino(void)
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
+/* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
+static int as_v8(const uint8_t *v9, int n9, uint8_t *out)
+{
+    const int n8 = n9 - EN_NPIECES * 7 * PT_NSAU * 2;
+    memmove(out, v9, (size_t)n8);
+    seal(out, 8u, n8);
+    return n8;
+}
 /* a v8 file as v7: the creatures (each scene's cast, 2 bytes, and Answers, 4) left out */
 static int as_v7(const uint8_t *v8, int n8, uint8_t *out)
 {
@@ -437,7 +445,7 @@ static void files(void)
         pc_answers_set(73);
         pc_scene(3);
         pc_cast_set(2, 8);
-        n8 = pc_save(d8, sizeof d8);
+        n8 = as_v8(d8, pc_save(d8, sizeof d8), d8);   /* (v9's SAURUS controls: test_saurus.c) */
         pc_init();
         CHECK(pc_load(d8, n8) == 0 && pc_answers_get() == 73, "v8: Answers not kept (%d)", pc_answers_get());
         CHECK(pc_cast_get(2) == 8, "v8: scene 3's Creature 3 not kept (%d)", pc_cast_get(2));
@@ -460,6 +468,7 @@ static void files(void)
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: a creature past the list opens");
         CHECK(pc_load(d8, n8 - 1) != 0, "a short v8 project opens");
+        n = as_v8(data, n, data);
         n = as_v7(data, n, old);                 /* (v7: no cast, no answers, as it sounded) */
         memcpy(data, old, (size_t)n);
         pc_init();

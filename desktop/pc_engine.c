@@ -42,6 +42,9 @@ static int bank_share[4];
  * often a call is answered (0..100). A new project starts with every scene's factory cast and Answers at 40; a
  * project saved before v8 opens with none and 0, as it sounded; Reset scene brings the scene's cast back */
 static int8_t cast[NPIECES][2];
+#define SAU_SETS 7                                /* (the SAURUS controls' sets, below: four tracks, the cast's three) */
+static int16_t saurus[NPIECES][SAU_SETS][PT_NSAU];
+static void saurus_set_own(int set);
 static int answers;
 extern void en_desktop_cast(int,int);
 extern void en_desktop_answers(int);
@@ -49,7 +52,7 @@ static void apply_cast(void){en_desktop_cast(cast[proj.piece][0],cast[proj.piece
 static void cast_factory(int i){cast[i][0]=(int8_t)en_piece_cast(i,1);cast[i][1]=(int8_t)en_piece_cast(i,2);}
 static void cast_all_factory(void){int i;for(i=0;i<NPIECES;i++)cast_factory(i);answers=40;}
 API int pc_cast_get(int slot){return slot==1||slot==2?cast[proj.piece][slot-1]:-1;}
-API void pc_cast_set(int slot,int v){if(slot!=1&&slot!=2)return;pc_lock();cast[proj.piece][slot-1]=(int8_t)(v<0||v>=PT_NCALL?-1:v);apply_cast();pc_unlock();}
+API void pc_cast_set(int slot,int v){if(slot!=1&&slot!=2)return;pc_lock();v=v<0||v>=PT_NCALL?-1:v;if(cast[proj.piece][slot-1]!=v)saurus_set_own(4+slot);cast[proj.piece][slot-1]=(int8_t)v;apply_cast();pc_unlock();}   /* (another creature: its own SAURUS controls) */
 API int pc_answers_get(void){return answers;}
 API void pc_answers_set(int v){pc_lock();answers=v<0?0:v>100?100:v;apply_cast();pc_unlock();}
 API int pc_creature_count(void){return PT_NCALL;}
@@ -89,23 +92,51 @@ static int env_layer(int tr){return tr==4?EN_ENV_ATMOS:tr==6?PT_CALLS:tr<4?tr:-1
 static void release_note(void){if(note>=0)en_lead_midi(note,0);note=-1;off_tick=-1;}
 static void reset_clock(void){wait_bar=0;release_note();clock_samples=0;tick_index=0;event_index=0;}
 static void flush(void){int32_t b[2];en_render(b,1,0);}
+/* SAURUS's controls (19 November 2026) on a SAURUS voice: pt.h's sixteen, each scene's own for each of seven sets: the
+ * four melodic tracks (0-3: the Drone's Sauropod, the Lead's Rex Roar) and the creature calls' cast (4-6: the scene's own
+ * creature, Creature 2, Creature 3, each a SAURUS creature, Classic or SAURUS 2). PT_SAU_OWN the voice's own (a new
+ * project, and a project saved before v9: all the voices' own). Saved with the project (v9); Reset scene, and a cast
+ * slot given another creature, bring the voice's own back */
+static int saurus_sound(int set){static const int own[4]={EN_NCV,EN_NSV,EN_NBV,EN_NS2V};return set>=0&&set<4?proj.par[voices[set]]-own[set]:set==4?proj.par[P_CLVOICE]:set==5||set==6?cast[proj.piece][set-5]:-1;}
+static int saurus_layer(int set){return set<4?set:PT_CALLS;}
+static void saurus_clear(int piece){int l,k;for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)saurus[piece][l][k]=PT_SAU_OWN;}
+static void saurus_all_clear(void){int i;for(i=0;i<NPIECES;i++)saurus_clear(i);}
+static void saurus_send(int set,int k,int v){if(set<4)en_saurus(set,k,v);else en_saurus_call(set-4,k,v);}
+static void apply_saurus(void){int l,k;for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)saurus_send(l,k,saurus[proj.piece][l][k]);}
+static void saurus_set_own(int set){int k;for(k=0;k<PT_NSAU;k++){saurus[proj.piece][set][k]=PT_SAU_OWN;saurus_send(set,k,PT_SAU_OWN);}}
+static void saurus_range(int set,int k,int *lo,int *hi){pt_saurus_range(saurus_layer(set),saurus_sound(set),k,lo,hi);}
+API int pc_saurus_count(void){return PT_NSAU;}
+API int pc_saurus_sets(void){return SAU_SETS;}
+API int pc_saurus_active(int set){return set>=0&&set<SAU_SETS&&saurus_sound(set)>=0&&pt_saurus_preset(saurus_layer(set),saurus_sound(set),0)!=PT_SAU_OWN;}
+static void saurus_span(int k,int *lo,int *hi){int lo2,hi2;pt_saurus_range(PT_CALLS,0,k,lo,hi);pt_saurus_range(PT_CALLS,PT_NCALL-1,k,&lo2,&hi2);if(lo2<*lo)*lo=lo2;if(hi2>*hi)*hi=hi2;}   /* (any creature's: Classic's and SAURUS 2's) */
+static int saurus_valid(int k,int v){int lo,hi;if(v==PT_SAU_OWN)return 1;saurus_span(k,&lo,&hi);return v>=lo&&v<=hi;}   /* (a file's) */
+/* control k's range for the set's sound now; set -1: any creature's (a MIDI target's for a cast slot) */
+API int pc_saurus_min(int set,int k){int lo,hi;if(set==-1){saurus_span(k,&lo,&hi);return lo;}if(set<0||set>=SAU_SETS)return 0;saurus_range(set,k,&lo,&hi);return lo;}
+API int pc_saurus_max(int set,int k){int lo,hi;if(set==-1){saurus_span(k,&lo,&hi);return hi;}if(set<0||set>=SAU_SETS)return 0;saurus_range(set,k,&lo,&hi);return hi;}
+/* the set's sound: a track's voice in its own list, a cast slot's creature; -1 none */
+API int pc_saurus_sound(int set){return set>=0&&set<SAU_SETS?saurus_sound(set):-1;}
+API int pc_saurus_custom(int set,int k){return set>=0&&set<SAU_SETS&&k>=0&&k<PT_NSAU&&saurus[proj.piece][set][k]!=PT_SAU_OWN;}
+API int pc_saurus_get(int set,int k){int v,lo,hi;if(set<0||set>=SAU_SETS||k<0||k>=PT_NSAU)return 0;v=saurus[proj.piece][set][k];if(v==PT_SAU_OWN){v=pt_saurus_preset(saurus_layer(set),saurus_sound(set),k);return v==PT_SAU_OWN?0:v;}saurus_range(set,k,&lo,&hi);return v<lo?lo:v>hi?hi:v;}
+API void pc_saurus_set(int set,int k,int v){int lo,hi;if(set<0||set>=SAU_SETS||k<0||k>=PT_NSAU)return;saurus_range(set,k,&lo,&hi);v=v<lo?lo:v>hi?hi:v;pc_lock();saurus[proj.piece][set][k]=(int16_t)v;saurus_send(set,k,v);pc_unlock();}
+API void pc_saurus_reset(int set){if(set<0||set>=SAU_SETS)return;pc_lock();saurus_set_own(set);pc_unlock();}
+API void pc_saurus_text(int set,int k,int v,char *out){if(set<0||set>=SAU_SETS){out[0]=0;return;}pt_saurus_text(saurus_layer(set),saurus_sound(set),k,v,out);}
 API void pc_init(void){
 #ifdef _WIN32
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
  pc_lock();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
- pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();memset(bank_share,0,sizeof bank_share);apply_bank();cast_all_factory();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();apply_cast();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
+ pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();memset(bank_share,0,sizeof bank_share);apply_bank();cast_all_factory();saurus_all_clear();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();apply_cast();apply_saurus();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}
 API const char *pc_scene_name(int i){return en_piece_name(i);}
 API int pc_scene_current(void){return proj.piece;}
-API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();tools_release();release_note();project_piece(i);project_apply();apply_cast();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
+API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();tools_release();release_note();project_piece(i);project_apply();apply_cast();apply_saurus();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
 API int pc_param_count(void){return P_NPARAMS;}
 API const char *pc_param_name(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->name:"";}
 API int pc_get(int p){return p>=0&&p<P_NPARAMS?proj.par[p]:0;}
 API int pc_min(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->lo:0;}
 API int pc_max(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->hi:0;}
-API void pc_set(int p,int v){if(p<0||p>=P_NPARAMS)return;pc_lock();const en_param_t *q=en_param_info(p);v=v<q->lo?q->lo:v>q->hi?q->hi:v;proj.par[p]=(int16_t)v;en_set(p,v);if(p==P_MODE){proj.pool=EN_MODE_POOL[v];en_pool(proj.pool);}pc_unlock();}
+API void pc_set(int p,int v){if(p<0||p>=P_NPARAMS)return;pc_lock();const en_param_t *q=en_param_info(p);v=v<q->lo?q->lo:v>q->hi?q->hi:v;if(p==P_CLVOICE&&proj.par[p]!=v)saurus_set_own(4);proj.par[p]=(int16_t)v;en_set(p,v);if(p==P_MODE){proj.pool=EN_MODE_POOL[v];en_pool(proj.pool);}pc_unlock();}
 API int pc_track_param(int tr,int col){return tr>=0&&tr<7&&col>=0&&col<4?controls[tr][col]:-1;}
 API int pc_voice_param(int tr){return tr>=0&&tr<7?voices[tr]:-1;}
 API void pc_value_text(int p,int v,char *out){if(p>=0&&p<P_NPARAMS)en_param_text(p,v,out);else out[0]=0;}
@@ -191,8 +222,10 @@ typedef struct {pc_saved_v3 v3;int32_t bank[4];} pc_saved_v6;
 typedef struct {pc_saved legacy;pc_direction direction;int32_t bank[4];} pc_saved_v7;
 /* v8 (18 November 2026): v7's and the creatures: each scene's cast and Answers. New saves are v8 */
 typedef struct {pc_saved_v7 v7;int8_t cast[NPIECES][2];int32_t answers;} pc_saved_v8;
-API int pc_save_size(void){return sizeof(pc_saved_v8);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v8 v;pc_saved *s=&v.v7.legacy;int i;if(cap<(int)sizeof v)return -1;pc_lock();keep();memset(&v,0,sizeof v);s->head.magic=0x3150434e;s->head.version=8;s->head.size=sizeof v;s->project=proj;s->plan=planner;s->gain=master_gain;v.v7.direction=direction;for(i=0;i<4;i++)v.v7.bank[i]=bank_share[i];memcpy(v.cast,cast,sizeof cast);v.answers=answers;s->head.hash=checksum((uint8_t*)&v+16,sizeof v-16);memcpy(out,&v,sizeof v);pc_unlock();return sizeof v;}
+/* v9 (19 November 2026): v8's and SAURUS's controls, each scene's for each melodic track. New saves are v9 */
+typedef struct {pc_saved_v8 v8;int16_t saurus[NPIECES][SAU_SETS][PT_NSAU];} pc_saved_v9;
+API int pc_save_size(void){return sizeof(pc_saved_v9);}
+API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i;if(cap<(int)sizeof w)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=9;s->head.size=sizeof w;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);s->head.hash=checksum((uint8_t*)&w+16,sizeof w-16);memcpy(out,&w,sizeof w);pc_unlock();return sizeof w;}
 /* a 20-scene project as today's: the ten desktop scenes at their recipes and their beats (proj: the defaults, already) */
 static void project_from20(const project20_t *o){
  int i,piece;
@@ -203,8 +236,8 @@ static void project_from20(const project20_t *o){
  piece=proj.piece;for(i=PROJECT20_N;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(en_piece_beat(i));}proj.piece=(uint8_t)piece;
 }
 API int pc_load(const uint8_t *data,int len){
- static pc_saved20 s20;static pc_saved_v8 s8;static project_t prior;
- pc_saved_v7 *const s7p=&s8.v7;
+ static pc_saved20 s20;static pc_saved_v9 s9;static project_t prior;
+ pc_saved_v8 *const s8p=&s9.v8;pc_saved_v7 *const s7p=&s9.v8.v7;
  pc_head h;pc_direction d={0,70,85,7391,70};const pc_planner *plan;int32_t gain,ans=0;int i,l,k,n;int32_t bank[4]={0,0,0,0};
  static int8_t cs[NPIECES][2];
  if(len<(int)sizeof h)return -1;
@@ -220,19 +253,21 @@ API int pc_load(const uint8_t *data,int len){
   plan=&s20.plan;gain=s20.gain;n=PROJECT20_N;
   for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s20.project.envelope[i][l][k]>128)return -1;
  }
- else if(h.version==7||h.version==8){
-  if(len!=(int)(h.version==7?sizeof(pc_saved_v7):sizeof s8))return -1;
-  memset(&s8,0,sizeof s8);memcpy(&s8,data,(size_t)len);
+ else if(h.version>=7&&h.version<=9){
+  if(len!=(int)(h.version==7?sizeof(pc_saved_v7):h.version==8?sizeof(pc_saved_v8):sizeof s9))return -1;
+  memset(&s9,0,sizeof s9);memcpy(&s9,data,(size_t)len);
   d=s7p->direction;memcpy(bank,s7p->bank,sizeof bank);plan=&s7p->legacy.plan;gain=s7p->legacy.gain;n=NPIECES;
   for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s7p->legacy.project.envelope[i][l][k]>128)return -1;
  }
  else return -1;
  memset(cs,-1,sizeof cs);                         /* (before v8: no cast, no answers: as it sounded) */
- if(h.version==8){
-  memcpy(cs,s8.cast,sizeof cs);ans=s8.answers;
+ if(h.version>=8){
+  memcpy(cs,s8p->cast,sizeof cs);ans=s8p->answers;
   if(ans<0||ans>100)return -1;
   for(i=0;i<NPIECES;i++)for(k=0;k<2;k++)if(cs[i][k]<-1||cs[i][k]>=PT_NCALL)return -1;
  }
+ if(h.version>=9){for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)if(!saurus_valid(k,s9.saurus[i][l][k]))return -1;}
+ else for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)s9.saurus[i][l][k]=PT_SAU_OWN;   /* (before v9: the voices' own) */
  for(i=0;i<4;i++)if(bank[i]<0||bank[i]>100)return -1;
  if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&plan->enabled))return -1;
  if(plan->count<0||plan->count>PC_PLAN_EVENTS||plan->theme_count>8||plan->theme_next>=8||plan->enabled<0||plan->enabled>1||plan->variation<0||plan->variation>100||plan->space<0||plan->space>100||plan->memory<0||plan->memory>100||plan->register_oct<-2||plan->register_oct>2||gain<0||gain>4096)return -1;
@@ -241,7 +276,7 @@ API int pc_load(const uint8_t *data,int len){
  if(h.version>=7)proj=s7p->legacy.project;
  else{if(s20.project.piece>=PROJECT20_N){pc_unlock();return -1;}project_defaults();project_from20(&s20.project);}
  if(!project_valid()){proj=prior;pc_unlock();return -1;}
- tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();apply_cast();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
+ tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;memcpy(saurus,s9.saurus,sizeof saurus);en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();apply_cast();apply_saurus();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }
 
 #include "tool_groups.h"
@@ -271,7 +306,7 @@ API void pc_tool_action(int action){
  else if(action==1){tools_release();en_seq(0);proj.slot[proj.piece].pings_ok=0;en_regrow();}
  else if(action==2)en_lead_forget();
  else if(action==3)en_prog_rewalk();
- else if(action==4){tools_release();project_piece_reset();project_apply();cast_factory(proj.piece);apply_cast();en_regrow();}
+ else if(action==4){tools_release();project_piece_reset();project_apply();cast_factory(proj.piece);apply_cast();saurus_clear(proj.piece);apply_saurus();en_regrow();}
  else if(action==5)en_call(-1);
  flush();pc_unlock();
 }

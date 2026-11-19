@@ -13,11 +13,11 @@ The selected control's name, assigned function, response and MIDI source appear 
 
 ## What can be mapped
 
-The catalog currently lists 457 destinations. This count includes unavailable entries with explanations; it is not a preset or instrument count. All 141 native engine parameters are represented. The additional destinations expose controls that do not live in that parameter array.
+The catalog currently lists 554 destinations. This count includes unavailable entries with explanations; it is not a preset or instrument count. All 141 native engine parameters are represented. The additional destinations expose controls that do not live in that parameter array.
 
 | Category | Examples |
 | --- | --- |
-| Parts | Instruments, levels, sound and movement controls, reverb, envelopes, drum beat, creature calls |
+| Parts | Instruments, levels, sound and movement controls, reverb, envelopes, drum beat, creature calls, the SAURUS controls of the Drone's and the Lead's dinosaur voices and of each creature in the scene's cast |
 | Composition | Conductor controls and seed, Lead phrase-bank share, harmony, rhythms, patterns, each individual pattern step, custom scale, scene selection and actions |
 | Space & effects | Space settings and all sixteen performance effects |
 | Performance | Macros, held Lead pads, moves, mutes, solos, transport and release actions |

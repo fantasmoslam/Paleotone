@@ -43,6 +43,9 @@ static uint32_t cpu1_ticks(void) { return 0; }
 static uint8_t pt_env_custom[PT_NPART],pt_env_base[PT_NPART][4],pt_env_override[PT_NPART][4];
 #ifdef EN_DESKTOP
 static int pt_desktop_bend_range;                /* NightClaw PC: pt_bend's fixed range (12), 0 until it is used */
+static int pt_lfo_bpm = 120;                     /* NightClaw PC: the scene's tempo, for an LFO's SYNC (voice.c; G_BPM
+                                                  * stays as it was, for the delays' note values) */
+static int16_t pt_sau_over[PT_NPART][PT_NSAU];   /* (pt_saurus: each layer's SAURUS controls; PT_SAU_OWN: the voice's) */
 #endif
 #include "voice.c"
 #ifdef EN_DESKTOP
@@ -215,6 +218,12 @@ void pt_init(void)
         for (k = 0; k < P_E0; k++)
             trk[i].p[k] = TP[k].def;
     memset(pt_env_custom,0,sizeof pt_env_custom);memset(pt_env_override,0,sizeof pt_env_override);
+#ifdef EN_DESKTOP
+    for (i = 0; i < PT_NPART; i++)
+        for (k = 0; k < PT_NSAU; k++)
+            pt_sau_over[i][k] = PT_SAU_OWN;
+    pt_lfo_bpm = 120;
+#endif
     fm6_init();
     for (i = 0; i < PT_NPART; i++) {
         lay[i].snd = 0;
@@ -280,6 +289,111 @@ int pt_envelope_value(int layer,int stage){
 }
 uint32_t pt_envelope_ms10(int value){return TIME_MS_X10[(unsigned)value<128?value:0];}
 
+#ifdef EN_DESKTOP
+/* NightClaw PC (19 November 2026): SAURUS's own controls on a layer playing a SAURUS voice (the dinosaur voices, Layered
+ * SAURUS 2's; the creature calls, Classic's and SAURUS 2's): its eight (CALL .. WILD), its LFO (RATE, WAVE, SYNC, FADE;
+ * to the pitch, the mouth, the level) and its envelope to the mouth, each the voice's own until it is set (PT_SAU_OWN).
+ * Kept per layer whatever it plays, applied only while it plays a SAURUS voice: on the change, and again whenever such
+ * a voice is loaded. (The calls' layer: amb.c sets the calling creature's before each call) */
+static const uint8_t PT_SAU_ID[PT_NSAU] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
+                                           P_LRATE, P_LWAVE, P_LSYNC, P_LFADE, P_LD_PIT, P_LD_FLT, P_LD_AMP, P_ED_FLT};
+static int16_t pt_sau_base[PT_NPART][PT_NSAU];   /* the loaded voice's own */
+static int pt_sau_engine(int e) { return e == ENGI_SAURUS2 || e == ENGI_SAURUS; }
+static int pt_sau_on(int layer) { return lay[layer].snd && pt_sau_engine(trk[layer].eng_req); }
+static const param_desc_t *pt_sau_desc_of(int layer, int snd, int k)   /* control k's range and names for sound snd of the
+                                                  * layer's list (SAURUS 2's when it isn't a SAURUS voice) */
+{
+    const pt_snd_t *s = snd_of(layer, snd);
+    const engine_t *e = s && pt_sau_engine(s->e) ? ENGINES[s->e] : &ENG_SAURUS2;
+    return PT_SAU_ID[k] >= P_E0 ? &e->edit[PT_SAU_ID[k] - P_E0] : &TP[PT_SAU_ID[k]];
+}
+static const param_desc_t *pt_sau_desc(int layer, int k) { return track_desc(&trk[layer], PT_SAU_ID[k]); }
+static void pt_sau_apply(int layer)
+{
+    int k;
+    if (!pt_sau_on(layer))
+        return;
+    for (k = 0; k < PT_NSAU; k++) {
+        const param_desc_t *d = pt_sau_desc(layer, k);
+        const int v = pt_sau_over[layer][k];
+        trk[layer].p[PT_SAU_ID[k]] = (int16_t)(v == PT_SAU_OWN ? pt_sau_base[layer][k] : clamp(v, d->min, d->max));
+    }
+}
+int pt_is_saurus(int layer) { return (unsigned)layer < PT_NPART && pt_sau_on(layer); }
+void pt_saurus(int layer, int k, int value)
+{
+    if ((unsigned)layer >= PT_NPART || (unsigned)k >= PT_NSAU)
+        return;
+    pt_sau_over[layer][k] = (int16_t)(value == PT_SAU_OWN ? PT_SAU_OWN : clamp(value, -64, 127));
+    pt_sau_apply(layer);
+}
+int pt_saurus_value(int layer, int k)            /* what it plays now: the set value, else the voice's own */
+{
+    if ((unsigned)layer >= PT_NPART || (unsigned)k >= PT_NSAU || !pt_sau_on(layer))
+        return 0;
+    return trk[layer].p[PT_SAU_ID[k]];
+}
+int pt_saurus_own(int layer, int k)              /* the voice's own (0: none on the layer) */
+{
+    return (unsigned)layer < PT_NPART && (unsigned)k < PT_NSAU && pt_sau_on(layer) ? pt_sau_base[layer][k] : 0;
+}
+void pt_saurus_range(int layer, int snd, int k, int *lo, int *hi)   /* (CALL's: Classic's or SAURUS 2's) */
+{
+    const param_desc_t *d;
+    *lo = *hi = 0;
+    if ((unsigned)k >= PT_NSAU)
+        return;
+    d = pt_sau_desc_of(layer, snd, k);
+    *lo = d->min, *hi = d->max;
+}
+void pt_saurus_text(int layer, int snd, int k, int value, char *out)   /* as the SAURUS screen shows it, its unit after a
+                                                  * space (<= 11 bytes) */
+{
+    const param_desc_t *d;
+    const char *unit;
+    char v[12];
+    out[0] = 0;
+    if ((unsigned)k >= PT_NSAU)
+        return;
+    d = pt_sau_desc_of(layer, snd, k);
+    param_format(d, clamp(value, d->min, d->max), v, &unit);
+    str_cpy(out, v, 7);
+    if (unit[0]) {
+        int n = 0;
+        while (out[n])
+            n++;
+        out[n] = ' ';
+        str_cpy(out + n + 1, unit, 4);
+    }
+}
+int pt_saurus_preset(int layer, int k, int ctl)   /* sound k of the layer's list: control ctl as its preset sets it,
+                                                  * PT_SAU_OWN when it isn't a SAURUS voice (load's, without loading) */
+{
+    const pt_snd_t *s = snd_of(layer, k);
+    const preset_t *pr;
+    int16_t p[P_COUNT];
+    int pi, i;
+    if (!s || !pt_sau_engine(s->e) || (unsigned)ctl >= PT_NSAU || (pi = preset_of(s)) < 0)
+        return PT_SAU_OWN;
+    pr = &ENGINES[s->e]->presets[pi];
+    for (i = 0; i < P_E0; i++)
+        p[i] = TP[i].def;
+    for (i = 0; i < 8; i++)
+        p[P_E0 + i] = (int16_t)pr->e[i];
+    p[P_ED_FLT] = pr->fenv;
+    preset_extras(p, pr);
+    return p[PT_SAU_ID[ctl]];
+}
+#ifdef EN_HOST
+int pt_host_param(int layer, int id)             /* (a test's: the layer's sound's parameter as it plays) */
+{
+    return (unsigned)layer < PT_NPART && (unsigned)id < P_COUNT ? trk[layer].p[id] : 0;
+}
+int pt_host_nparam(void) { return P_COUNT; }
+#endif
+void pt_lfo_tempo(int bpm) { pt_lfo_bpm = bpm < 20 ? 20 : bpm > 300 ? 300 : bpm; }
+#endif
+
 void pt_sound(int layer, int k)
 {
     const pt_snd_t *s;
@@ -305,6 +419,14 @@ void pt_sound(int layer, int k)
                                                      * there; tools/pt_levels.py levels them on the Sequence) */
     memset(lay[layer].gl, 0, sizeof lay[layer].gl);
     lay[layer].snd = (uint8_t)(k + 1);
+#ifdef EN_DESKTOP
+    if (pt_sau_on(layer)) {                       /* (a SAURUS voice: its own, then what was set) */
+        int j;
+        for (j = 0; j < PT_NSAU; j++)
+            pt_sau_base[layer][j] = trk[layer].p[PT_SAU_ID[j]];
+        pt_sau_apply(layer);
+    }
+#endif
 }
 void pt_clean_organ(int on)
 {

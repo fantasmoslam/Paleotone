@@ -72,6 +72,11 @@ static class Tests {
   for(int k=0;k<Engine.pc_creature_count();k++)Check(!string.IsNullOrEmpty(Engine.CreatureName(k))&&Engine.CreatureName(k).Length<=9,"creature name "+k);Check(Engine.pc_creature_count()==42,"42 creatures: Classic's 20, then Layered SAURUS 2's 22");
   Engine.pc_cast_clear();Check(Engine.pc_cast_get(1)==-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==0,"Return to classic clears the cast");Engine.pc_scene(0);Check(Engine.pc_cast_get(1)==-1,"Return to classic clears every scene's cast");
   log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
+  // SAURUS's controls: the voice's own in a new project; a project keeps each scene's (v9), the scene's creature's with
+  // the Drone's; Reset scene brings the voice's own back.
+  {Engine.pc_init();int dv=Engine.pc_voice_param(0);Engine.pc_scene(5);Engine.pc_set(dv,Engine.pc_max(dv));Check(Engine.pc_saurus_active(0)!=0&&Engine.pc_saurus_custom(0,1)==0&&Engine.pc_saurus_get(0,0)==14,"Sauropod's own SAURUS controls");Engine.pc_saurus_set(0,1,20);Engine.pc_saurus_set(0,12,-30);Engine.pc_saurus_set(4,6,9);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==9,"save SAURUS");
+   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_scene_current()==5&&Engine.pc_saurus_get(0,1)==20&&Engine.pc_saurus_get(0,12)==-30&&Engine.pc_saurus_get(4,6)==9&&Engine.pc_saurus_custom(5,6)==0,"SAURUS persisted");Engine.pc_scene(6);Check(Engine.pc_saurus_custom(0,1)==0,"SAURUS kept per scene");Engine.pc_scene(5);Engine.pc_tool_action(4);Check(Engine.pc_saurus_custom(0,1)==0,"Reset scene did not bring the voice's own SAURUS controls back");Check(Engine.SaurusText(0,0,14)=="TUNED"&&Engine.SaurusText(0,10,5)=="1/4","SAURUS value text");
+   log.AppendLine("PASS: SAURUS's controls: the voice's own, kept per scene in the project (the creatures' too), back to the voice's own on Reset scene.");}
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists; on the
   // Drone and the Lead, the dinosaur voice after them): each track on its last three plays audibly, finite and bounded,
   // and a project keeps the choice.

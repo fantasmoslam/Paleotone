@@ -67,3 +67,16 @@ void pt_skin_quiet(void);
 void pt_envelope(int layer,int stage,int value);
 int pt_envelope_value(int layer,int stage);
 uint32_t pt_envelope_ms10(int value);
+#ifdef EN_DESKTOP
+/* NightClaw PC: SAURUS's controls on a layer playing a SAURUS voice (pt.c): CALL SIZE SWOOP LEN GROWL BRTH MOUTH WILD,
+ * the LFO's RATE WAVE SYNC FADE, its depth to the pitch, the mouth and the level, the envelope's to the mouth */
+enum { PT_NSAU = 16, PT_SAU_OWN = -32768 };
+int pt_is_saurus(int layer);                    /* 1: it plays a SAURUS voice (Classic or SAURUS 2) */
+void pt_saurus(int layer, int k, int value);    /* set control k (PT_SAU_OWN: the voice's own again) */
+int pt_saurus_value(int layer, int k);          /* what it plays now */
+int pt_saurus_own(int layer, int k);            /* the voice's own */
+void pt_saurus_range(int layer, int snd, int k, int *lo, int *hi);   /* for sound snd of the layer's list */
+void pt_saurus_text(int layer, int snd, int k, int value, char *out);   /* as SAURUS shows it (12 bytes) */
+int pt_saurus_preset(int layer, int k, int ctl); /* sound k's own control ctl, PT_SAU_OWN: not a SAURUS voice */
+void pt_lfo_tempo(int bpm);                     /* the scene's tempo, for an LFO's SYNC */
+#endif

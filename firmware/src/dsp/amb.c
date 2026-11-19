@@ -593,9 +593,16 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE, C_SAURUS };
+#ifdef EN_DESKTOP
+#define QN 1024u                                /* (NightClaw PC: and the SAURUS controls, 112 more a scene) */
+#else
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
+#endif
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
+#ifdef EN_DESKTOP
+_Static_assert(QN >= 2u * (P_NPARAMS + 8 + 7 * PT_NSAU), "nor with the SAURUS controls (NightClaw PC: a scene posts them all)");
+#endif
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
 static void post(uint32_t c, int a, int b)
@@ -609,6 +616,13 @@ static void post(uint32_t c, int a, int b)
 }
 void en_set(int p, int v) { post(C_SET, p, v); }
 void en_envelope(int l,int s,int v){if((unsigned)l<EN_ENV_LAYERS&&(unsigned)s<4)post(C_ENVELOPE,l*4+s,v<-1?-1:v>127?127:v); }
+#ifdef EN_DESKTOP
+/* NightClaw PC: SAURUS's controls on a layer's SAURUS 2 voice (pt.c pt_saurus; PT_SAU_OWN: the voice's own) */
+void en_saurus(int l, int k, int v) { if ((unsigned)l < PT_NLAYER && (unsigned)k < PT_NSAU) post(C_SAURUS, l * PT_NSAU + k, v); }
+/* the creature calls': each slot of the scene's cast its own (0 the scene's creature, 1 and 2 Creature 2 and 3; a pad's
+ * creature takes the slot it has in the cast, none: its own), set on the calls' layer as that slot calls */
+void en_saurus_call(int slot, int k, int v) { if ((unsigned)slot < 3u && (unsigned)k < PT_NSAU) post(C_SAURUS, 64 + slot * PT_NSAU + k, v); }
+#endif
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_play(int on) { post(C_PLAY, on, 0); }
 void en_next(void) { post(C_NEXT, 0, 0); }
@@ -4763,6 +4777,25 @@ volatile int16_t en_crt_creature = -1;
 #endif
 static int crt_on(void) { return crt_answers || crt_cast[1] >= 0 || crt_cast[2] >= 0; }
 static int crt_creature(int slot) { return slot == 0 ? par[P_CLVOICE] : crt_cast[slot]; }
+static int16_t crt_sau[3][PT_NSAU];               /* each cast slot's SAURUS controls (en_saurus_call; PT_SAU_OWN) */
+static int8_t crt_sau_cur = -1;                   /* the slot whose are on the calls' layer, -1 none: the creature's own */
+static void crt_sau_use(int slot)                 /* (after the calls' layer's pt_sound: a SAURUS creature takes them) */
+{
+    int k;
+    crt_sau_cur = (int8_t)((unsigned)slot < 3u ? slot : -1);
+    for (k = 0; k < PT_NSAU; k++)
+        pt_saurus(PT_CALLS, k, crt_sau_cur >= 0 ? crt_sau[crt_sau_cur][k] : PT_SAU_OWN);
+}
+static int crt_sau_slot(int creature, int slot)   /* a call's slot for its controls: the cast's own, or a pad's creature's */
+{
+    int i;
+    if ((unsigned)slot < 3u)
+        return slot;
+    for (i = 0; i < 3; i++)
+        if (crt_creature(i) == creature % PT_NCALL)
+            return i;
+    return -1;
+}
 static int crt_lead_busy(void) { return (ld_n || lead.on) && ld_audible() && par[P_LEAD]; }
 static int crt_can(void) { return par[P_CLLEVEL] && !(mutes & EN_M_WILD) && !en_frozen && en_load <= 75u; }
 static void crt_start(int creature, int slot, int dist)
@@ -4779,6 +4812,7 @@ static void crt_start(int creature, int slot, int dist)
     en_crt_dist = (int8_t)dist;
 #endif
     pt_sound(PT_CALLS, creature % PT_NCALL);
+    crt_sau_use(crt_sau_slot(creature, slot));
     pt_notes_off(PT_CALLS);
     pt_note_on(PT_CALLS, note, 75 + (int)(seq_rand(&wild_rng) % 25u), 3u * 44100u);
     crt_who = (int8_t)slot;
@@ -4908,6 +4942,9 @@ static void call_trigger(int voice)
     }
 #endif
     pt_sound(PT_CALLS, voice % PT_NCALL);
+#ifdef EN_DESKTOP
+    crt_sau_use(crt_sau_slot(voice, 3));          /* (a pad: its creature's slot in the scene's cast, if it has one) */
+#endif
     pt_notes_off(PT_CALLS);
     pt_note_on(PT_CALLS, 36+par[P_ROOT], 100, 3u*44100u);
     call_wait=4u+(seq_rand(&wild_rng)%5u);
@@ -4982,6 +5019,9 @@ static void wild_tick(int st)
         seq_rand(&wild_rng)%100u < (uint32_t)par[P_CLCHANCE]) {
         const int note=36+par[P_ROOT]+(int)(seq_rand(&wild_rng)%2u)*12;
         pt_sound(PT_CALLS, par[P_CLVOICE]);
+#ifdef EN_DESKTOP
+        crt_sau_use(0);                           /* (the scene's creature: its slot's) */
+#endif
         pt_notes_off(PT_CALLS);
         pt_note_on(PT_CALLS, note, 75+(int)(seq_rand(&wild_rng)%25u), 3u*44100u);
         call_wait=4u+(seq_rand(&wild_rng)%5u);
@@ -5521,7 +5561,13 @@ static void lfo_step(void)
 }
 static uint32_t ext_age;
 
-static void tempo_set(void) { step_len = EN_SR * 60.0f / ((float)par[P_TEMPO] * 4.0f); }
+static void tempo_set(void)
+{
+    step_len = EN_SR * 60.0f / ((float)par[P_TEMPO] * 4.0f);
+#ifdef EN_DESKTOP
+    pt_lfo_tempo(par[P_TEMPO]);                   /* (a SAURUS voice's LFO on SYNC: the scene's tempo) */
+#endif
+}
 
 static void apply(int p, int v)
 {
@@ -5539,7 +5585,12 @@ static void apply(int p, int v)
 #endif
     } break;
     case P_CLLEVEL: if (!v) pt_quiet(PT_CALLS); break;
-    case P_CLVOICE: pt_sound(PT_CALLS, v); break;
+    case P_CLVOICE:
+        pt_sound(PT_CALLS, v);
+#ifdef EN_DESKTOP
+        crt_sau_use(0);                           /* (the scene's creature: its slot's SAURUS controls) */
+#endif
+        break;
     case P_CHORD:
         chord_vol = (float)(v * v) * 0.0001f;
         if (!v)                                  /* (at 0, as muted: its MIDI notes let go) */
@@ -5785,6 +5836,9 @@ void en_init(void)
     wild_rng=0xA54FF53Au; call_wait=0; call_lp=0.0f; en_call_auto=0; en_beat=0; heavy_hp=0.0f;
 #ifdef EN_DESKTOP
     crt_reset();
+    for (i = 0; i < 3 * PT_NSAU; i++)             /* (the cast's SAURUS controls: the creatures' own) */
+        crt_sau[i / PT_NSAU][i % PT_NSAU] = PT_SAU_OWN;
+    crt_sau_cur = -1;
 #endif
 #ifdef EN_HOST
     en_skin_hits=en_call_hits=0;
@@ -6095,6 +6149,18 @@ static void drain(void)
             break;
         case C_BEAT: en_beat=(uint8_t)(a%EN_NBEAT); break;
         case C_ENVELOPE: {int l=a/4,s=a%4;if(l<EN_ENV_LAYERS){env_override[l][s]=(int8_t)b;pt_envelope(l,s,b);envelope_refresh();}} break;
+#ifdef EN_DESKTOP
+        case C_SAURUS:
+            if (a < 64)
+                pt_saurus(a / PT_NSAU, a % PT_NSAU, b);
+            else if (a < 64 + 3 * PT_NSAU) {      /* (a slot of the cast: now, if it is the one calling) */
+                const int sl = (a - 64) / PT_NSAU, k = (a - 64) % PT_NSAU;
+                crt_sau[sl][k] = (int16_t)b;
+                if (crt_sau_cur == sl)
+                    pt_saurus(PT_CALLS, k, b);
+            }
+            break;
+#endif
         case C_THEME:
             theme_pc = (int8_t)a;
             pt_clean_organ(heavy_profile());

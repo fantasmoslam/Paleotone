@@ -50,6 +50,21 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_voice_param(int t);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern void pc_value_text(int p,int v,StringBuilder s);
  public static string ValueText(int p,int v){var s=new StringBuilder(128);pc_value_text(p,v,s);return s.ToString();}
+ // SAURUS's controls on a dinosaur voice (pc_engine.c pc_saurus_*), by set: 0-3 the tracks (the Drone's Sauropod, the
+ // Lead's Rex Roar), 4-6 the creature calls' cast slots (the scene's creature, Creature 2, Creature 3). min/max with set -1:
+ // any creature's range. pc_saurus_sound: the set's voice in its track's list, or its creature; -1 none.
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_count();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_sets();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_active(int set);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_sound(int set);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_min(int set,int k);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_max(int set,int k);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_custom(int set,int k);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_saurus_get(int set,int k);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_saurus_set(int set,int k,int v);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_saurus_reset(int set);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern void pc_saurus_text(int set,int k,int v,StringBuilder s);
+ public static string SaurusText(int set,int k,int v){var s=new StringBuilder(64);pc_saurus_text(set,k,v,s);return s.ToString();}
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern uint pc_envelope_ms10(int value);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_master_get();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_envelope_get(int t,int s);
