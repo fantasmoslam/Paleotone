@@ -520,6 +520,8 @@ int main(void)
         forms(s, -1);
     forms(0, MODE_PENT_MAJ);                     /* (no factory scene is in the major pentatonic) */
     forms(0, MODE_LYDIAN);
+    forms(0, MODE_HARM_MIN);                     /* (the desktop's two scales, 19 November 2026) */
+    forms(0, MODE_PHRYG_DOM);
     {
         unsigned mk[6] = {0}, mp[6] = {0}, mh[6] = {0}, m0[6] = {0};
         int an = 0, ex = 0, st = 0, sev = 0, d0 = 0, pluck = -1, harm = -1, v, k;

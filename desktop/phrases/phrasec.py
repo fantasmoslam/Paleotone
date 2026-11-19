@@ -35,6 +35,7 @@ CHORD = {0, 2, 4}
 MODES = {
     "Ionian": [0, 2, 4, 5, 7, 9, 11], "Dorian": [0, 2, 3, 5, 7, 9, 10], "Phrygian": [0, 1, 3, 5, 7, 8, 10],
     "Lydian": [0, 2, 4, 6, 7, 9, 11], "Mixolydian": [0, 2, 4, 5, 7, 9, 10], "Aeolian": [0, 2, 3, 5, 7, 8, 10],
+    "Harmonic minor": [0, 2, 3, 5, 7, 8, 11], "Phrygian dominant": [0, 1, 4, 5, 7, 8, 10],   # (desktop only)
 }
 PENTS = {"Major pent.": ([0, 2, 4, 7, 9], MODES["Ionian"]), "Minor pent.": ([0, 3, 5, 7, 10], MODES["Aeolian"])}
 

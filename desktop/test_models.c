@@ -417,7 +417,9 @@ static void files(void)
     pc_init();
     pc_scene(25);                                /* (a desktop scene, as left: its tempo moved) */
     pc_set(P_TEMPO, 77);
+    pc_set(P_MODE, MODE_HARM_MIN);               /* (the desktop's two scales, 19 November 2026: kept like the eight) */
     pc_scene(2);
+    pc_set(P_MODE, MODE_PHRYG_DOM);
     pc_set(p, v);
     pc_bank_set(0, 60);
     pc_bank_set(3, 100);
@@ -425,10 +427,12 @@ static void files(void)
     CHECK(n == pc_save_size(), "save: %d bytes", n);
     pc_init();
     CHECK(pc_load(data, n) == 0 && pc_get(p) == v, "a modelled Lead voice not kept (%d)", pc_get(p));
+    CHECK(pc_get(P_MODE) == MODE_PHRYG_DOM, "Phrygian dominant not kept (mode %d)", pc_get(P_MODE));
     CHECK(pc_bank_get(0) == 60 && pc_bank_get(1) == 0 && pc_bank_get(3) == 100, "the Bank not kept (%d %d %d)",
           pc_bank_get(0), pc_bank_get(1), pc_bank_get(3));
     pc_scene(25);
     CHECK(pc_get(P_TEMPO) == 77, "v8: a desktop scene's change not kept (%d)", pc_get(P_TEMPO));
+    CHECK(pc_get(P_MODE) == MODE_HARM_MIN, "harmonic minor not kept (mode %d)", pc_get(P_MODE));
     {                                            /* (v8: the creatures) */
         static uint8_t d8[1 << 20];
         int n8;

@@ -76,11 +76,19 @@ static int pt_own_n(int p)                     /* its own voices' count */
 const char *const EN_NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 /* (Ionian and Aeolian shown as Major and Minor) */
 const char *const EN_MODE_NAME[EN_NMODES] = {"Major", "Dorian", "Phrygian", "Lydian", "Mixolyd.", "Minor",
-                                             "Pent maj", "Pent min"};
+                                             "Pent maj", "Pent min"
+#ifdef EN_DESKTOP
+                                             , "Harm min", "Phryg dom"
+#endif
+};
 #define B(a, b, c, d, e, f, g) (1u << (a) | 1u << (b) | 1u << (c) | 1u << (d) | 1u << (e) | 1u << (f) | 1u << (g))
 const uint16_t EN_MODE_POOL[EN_NMODES] = {
     B(0, 2, 4, 5, 7, 9, 11), B(0, 2, 3, 5, 7, 9, 10), B(0, 1, 3, 5, 7, 8, 10), B(0, 2, 4, 6, 7, 9, 11),
-    B(0, 2, 4, 5, 7, 9, 10), B(0, 2, 3, 5, 7, 8, 10), B(0, 2, 4, 7, 9, 9, 9),  B(0, 3, 5, 7, 10, 10, 10)};
+    B(0, 2, 4, 5, 7, 9, 10), B(0, 2, 3, 5, 7, 8, 10), B(0, 2, 4, 7, 9, 9, 9),  B(0, 3, 5, 7, 10, 10, 10)
+#ifdef EN_DESKTOP
+    , B(0, 2, 3, 5, 7, 8, 11), B(0, 1, 4, 5, 7, 8, 10)   /* harmonic minor; Phrygian dominant (its fifth mode) */
+#endif
+};
 #undef B
 const uint8_t EN_LOOP_LEN[EN_NLOOP] = {13, 17, 23, 29};
 const uint8_t EN_DRUM_N[EN_NDRUM] = {16, 16, 16, 16, 16};
@@ -1195,10 +1203,18 @@ static int prog_pos = -1;
  * home again more often than not. Never a diminished fifth (a half-diminished chord is no dub chord) */
 /* the walk: the next degree after d (and before it, d2), in Play's character (0 Home, 1 Wander, 2 Free; Loop: as
  * Home). Away from home, back (Home 65%, Wander 35%, Free 15%); else a weighted choice, never the same degree,
- * never a diminished one: Home leans on the IV, then the VII and the V; Wander spreads wider; Free is even. Wander
+ * never a diminished or augmented one: Home leans on the IV, then the VII and the V; Wander spreads wider; Free is even. Wander
  * and Free rarely step straight back to d2 (no ping-pong) */
 const char *const EN_WALK_NAME[EN_NWALK] = {"Home", "Wander", "Free"};
 #define PLAY_LOOP (par[P_PMODE] & EN_PLOOP)
+/* the scale's chord on degree d is one the walk never plays: a diminished fifth (a half-diminished chord is no dub
+ * chord), or an augmented one (harmonic minor's III+ and Phrygian dominant's bVI+, desktop; no other mode stacks one) */
+static int deg_odd(int d)
+{
+    int t[3], n = stack(pool, 0, d, t, 3), f;
+    f = (t[2] - t[0] + 12) % 12;
+    return n >= 3 && (f == 6 || f == 8);
+}
 static int walk_shape;                          /* the walk's voicing, now and then the other (Evolve) */
 static int walk_prev;                           /* the degree before the walk's last */
 static int walk_from(int d)
@@ -1215,12 +1231,9 @@ static int walk_from(int d)
         i = 0;
     } else {
         for (i = 0; i < nsteps; i++) {
-            int t[3], n = stack(pool, 0, i, t, 3);
-            w[i] = i == d || i == 0 ? 0.0f : nsteps == 7 ? W7[st][i] : 1.0f;
+            w[i] = i == d || i == 0 || deg_odd(i) ? 0.0f : nsteps == 7 ? W7[st][i] : 1.0f;
             if (i == d2)
                 w[i] *= BACK[st];
-            if (n >= 3 && (t[2] - t[0] + 12) % 12 == 6)
-                w[i] = 0.0f;
             sum += w[i];
         }
         r = frand() * sum;
@@ -3018,7 +3031,11 @@ static int ld_pb_moods(void)
 {
     static const uint8_t M[EN_NMODES] = {
         PB_M_GRAND | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_DARK | PB_M_TENSE, PB_M_GRAND | PB_M_SEARCHING,
-        PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING};
+        PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING
+#ifdef EN_DESKTOP
+        , PB_M_DARK | PB_M_GRAND, PB_M_TENSE | PB_M_GRAND   /* harmonic minor; Phrygian dominant */
+#endif
+    };
     /* the ten desktop scenes' palettes (DINO): their own moods in place of the mode's, whatever the mode is turned to */
     static const uint8_t SCENE_MOODS[EN_NPIECES > 20 ? EN_NPIECES - 20 : 1] = {
         PB_M_STILL | PB_M_SEARCHING,             /* FIRST LIGHT */
@@ -5753,11 +5770,7 @@ static void apply(int p, int v)
     }
 }
 
-static int deg_dim(int d)                       /* the scale's chord on degree d has a diminished fifth */
-{
-    int t[3], n = stack(pool, 0, d, t, 3);
-    return n >= 3 && (t[2] - t[0] + 12) % 12 == 6;
-}
+
 static void pool_set(uint32_t p)
 {
     int k, prev = 0, moved = 0;
@@ -5765,11 +5778,12 @@ static void pool_set(uint32_t p)
     scale_set();
     ld_cut();                                    /* (the Lead's phrase in flight was in the old scale) */
     /* the walk's slots follow the scale, as degrees; one the new scale has no room for, or that lands on a
-     * diminished chord (which the walk never plays), or repeats the slot before, is walked again from that one */
+     * diminished or augmented chord (which the walk never plays), or repeats the slot before, is walked again from
+     * that one */
     for (k = 0; k < EN_NPROG && nsteps; k++)
         if (slot_walk(k)) {
             int raw = par[P_CR0 + k] - 1, d = raw % nsteps;
-            if (raw >= nsteps || deg_dim(d) || (k > 0 && slot_walk(k - 1) && d == prev)) {
+            if (raw >= nsteps || deg_odd(d) || (k > 0 && slot_walk(k - 1) && d == prev)) {
                 d = walk_from(prev);
                 slot_walk_set(k, d);
                 moved = 1;
