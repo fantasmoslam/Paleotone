@@ -622,6 +622,103 @@ static void big_rex(void)
     }
     pt_quiet(PT_CALLS);
 }
+/* the cast's far distance against Dylan's distant T-rex (trex_combined_distant.wav, the same call far off: against the
+ * dry one, -6 dB under 60 Hz, 60 Hz to 1 kHz as it was, -4 at 1-2 kHz, -25 at 2-4, -68 at 4-8): Big Rex as the scene's
+ * own creature (near) and as Creature 3 (far), through the engine with the reverb and echo off and the rest muted;
+ * far against near, band by band (as big_rex() measures them). The middle stays between: tested in test_calls. */
+extern volatile int8_t en_crt_now;
+extern volatile int16_t en_crt_creature;
+static double band_of(const float *x, int n, double out[8])   /* (each band's share, dB, of frames within 20 dB) */
+{
+    static double re[FT], im[FT], sp[N / 1024][8], tt[N / 1024];
+    double top = 0, all[8] = {0}, sa = 0;
+    int f, i, b, nf = (n - FT) / 1024;
+    for (f = 0; f < nf; f++) {
+        for (i = 0; i < FT; i++)
+            re[i] = x[f * 1024 + i] * (0.5 - 0.5 * cos(6.283185307179586 * i / FT)), im[i] = 0;
+        fft(re, im);
+        tt[f] = 0;
+        memset(sp[f], 0, sizeof sp[f]);
+        for (i = 1; i < FT / 2; i++) {
+            const double hz = (double)i * SR / FT, e = re[i] * re[i] + im[i] * im[i];
+            tt[f] += e;
+            for (b = 0; b < 8; b++)
+                if (hz >= REX_EDGE[b] && hz < REX_EDGE[b + 1])
+                    sp[f][b] += e;
+        }
+        if (tt[f] > top)
+            top = tt[f];
+    }
+    for (f = 0; f < nf; f++)
+        if (tt[f] > top * 1e-2)
+            for (b = 0; b < 8; b++)
+                all[b] += sp[f][b];
+    for (b = 0; b < 8; b++)
+        sa += all[b];
+    for (b = 0; b < 8; b++)
+        out[b] = 10.0 * log10(all[b] / (sa + 1e-30) + 1e-20);
+    return top;
+}
+static void far_rex(void)
+{
+    static int32_t pcm[512];
+    static const double DYLAN[8] = {-6, 0, 2, 2, 0, -4, -25, -68};
+    double nb[8] = {0}, fb[8] = {0};
+    int slot, k = PT_NCALL - 1;
+    for (slot = 0; slot < 3; slot += 2) {
+        int16_t pp[P_NPARAMS];
+        uint16_t pl;
+        int p, n = 0, after = 0;
+        long b, start = -1;
+        en_init();
+        en_freeze(0), en_mute(0), en_seed(99);
+        en_piece(0, pp, &pl);
+        for (p = 0; p < P_NPARAMS; p++)
+            en_set(p, pp[p]);
+        en_pool(pl);
+        en_set(P_CHORD, 0), en_set(P_SEQ, 0), en_set(P_SEQ2, 0), en_set(P_LEAD, 0), en_set(P_SKLEVEL, 0), en_set(P_CRACKLE, 0);
+        en_set(P_REVERB, 0), en_set(P_ECHO, 0), en_set(P_CLLEVEL, 60), en_set(P_CLCHANCE, 100);
+        en_mute(EN_M_CHORD | EN_M_PINGS | EN_M_BASS | EN_M_KICK | EN_M_HATS | EN_M_NOISE);
+        if (slot == 0)
+            en_set(P_CLVOICE, k), en_desktop_cast(3, -1), en_desktop_answers(0);
+        else
+            en_set(P_CLVOICE, 3), en_desktop_cast(-1, k), en_desktop_answers(100);
+        en_calls_auto(1);
+        en_play(1);
+        memset(buf, 0, sizeof buf);
+        for (b = 0; b < 400L * SR / 256 && n < N - 256; b++) {
+            int j;
+            en_render(pcm, 256, 2048);
+            if (start < 0 && en_crt_now == slot && en_crt_creature == k)
+                start = b;
+            if (start < 0)
+                continue;
+            for (j = 0; j < 256; j++)
+                buf[n++] = (float)(pcm[2 * j] + pcm[2 * j + 1]) / 16777216.0f;
+            if (en_crt_now != slot && ++after > 3 * SR / 256)
+                break;
+        }
+        CHECK(start >= 0 && n > 3 * SR, "Big Rex never called as %s", slot ? "Creature 3" : "the scene's creature");
+        band_of(buf, n, slot ? fb : nb);
+    }
+    {
+        int b, chest = 1;
+        for (b = 1; b <= 4; b++)
+            chest &= fabs(fb[b] - nb[b]) < 4.0;
+        CHECK(chest, "far: its chest (60 Hz to 1 kHz) not kept: %.1f %.1f %.1f %.1f dB against near", fb[1] - nb[1],
+              fb[2] - nb[2], fb[3] - nb[3], fb[4] - nb[4]);
+        CHECK(fb[6] - nb[6] < -15.0 && fb[7] - nb[7] < -20.0, "far: its top not cut: 2-4 kHz %.1f dB, 4-8 kHz %.1f",
+              fb[6] - nb[6], fb[7] - nb[7]);
+        CHECK(fb[0] - nb[0] < 0.0, "far: its lowest not lower (%.1f dB)", fb[0] - nb[0]);
+        printf("ok: Big Rex far against near, by band (0, 60, 120, 250, 500 Hz, 1, 2, 4 kHz):");
+        for (b = 0; b < 8; b++)
+            printf(" %+.0f", fb[b] - nb[b]);
+        printf(" dB (Dylan's distant against his dry:");
+        for (b = 0; b < 8; b++)
+            printf(" %+.0f", DYLAN[b]);
+        printf(")\n");
+    }
+}
 int main(void)
 {
     en_init();
@@ -631,6 +728,7 @@ int main(void)
     app();
     calls_app();
     big_rex();
+    far_rex();
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
     return fails != 0;
 }

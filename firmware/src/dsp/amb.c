@@ -4768,8 +4768,40 @@ static uint8_t crt_answers, crt_dist, crt_chain;
 static int8_t crt_who = -1, crt_due_slot = -1;      /* the slot calling (0..2; 3: the pads), the one due */
 static uint16_t crt_left, crt_due;                  /* sixteenths until the call is over; until the one due (0 none) */
 static float crt_g = 1.0f, crt_c = 1.0f, crt_s = 0.0f, crt_l = 0.8f, crt_r = 1.0f;   /* the distance, as it sounds */
-static const float CRT_G[3] = {1.0f, 0.5f, 0.28f}, CRT_C[3] = {1.0f, 0.55f, 0.3f}, CRT_S[3] = {0.0f, 0.2f, 0.4f},
+static const float CRT_G[3] = {1.0f, 0.5f, 0.28f}, CRT_C[3] = {1.0f, 1.0f, 1.0f}, CRT_S[3] = {0.0f, 0.2f, 0.4f},
                    CRT_L[3] = {0.8f, 1.0f, 0.85f}, CRT_R[3] = {1.0f, 0.7f, 0.85f};
+/* the air between (19 November 2026, after Dylan's distant T-rex: the far one keeps its chest, 60 Hz to 1 kHz as near,
+ * and loses its top steeply, -4 dB at 1-2 kHz, -25 at 2-4, -68 at 4-8, and a little of its lowest): a sixth-order
+ * Butterworth low-pass, 3.6 kHz for the middle and 1.4 kHz far, after a one-pole high-pass, 49 and 80 Hz; near none,
+ * exactly as before. CRT_F the distance's place on that (0 near .. 1 far), eased like the others. */
+static const float CRT_F[3] = {0.0f, 0.645f, 1.0f};
+static float crt_f, crt_hp, crt_bq[3][2];          /* (as it sounds; the high-pass's state; each section's two) */
+static void crt_air_clear(void) { crt_f = 0.0f, crt_hp = 0.0f; memset(crt_bq, 0, sizeof crt_bq); }
+static float crt_air(float *x, uint32_t n)           /* (in place; returns the last high-pass coefficient) */
+{
+    static const float Q[3] = {0.5176381f, 0.7071068f, 1.9318517f};
+    const float fc = 20000.0f * fm_exp2f(-3.837f * crt_f), fh = 20.0f * fm_exp2f(2.0f * crt_f);
+    const float w = 6.28318531f * fc / EN_SR, cw = fm_cosf(w), sw = fm_sinf(w), kh = 1.0f - fm_exp2f(-9.06472f * fh / EN_SR);
+    uint32_t i, q;
+    for (i = 0; i < n; i++) {
+        crt_hp += kh * (x[i] - crt_hp);
+        x[i] -= crt_hp;
+    }
+    for (q = 0; q < 3; q++) {
+        const float al = sw / (2.0f * Q[q]), a0 = 1.0f / (1.0f + al), b1 = (1.0f - cw) * a0, b0 = b1 * 0.5f;
+        const float a1 = -2.0f * cw * a0, a2 = (1.0f - al) * a0;
+        float z1 = crt_bq[q][0], z2 = crt_bq[q][1];
+        for (i = 0; i < n; i++) {                    /* (transposed direct form II) */
+            const float y = b0 * x[i] + z1;
+            z1 = b1 * x[i] - a1 * y + z2;
+            z2 = b0 * x[i] - a2 * y;
+            x[i] = y;
+        }
+        crt_bq[q][0] = fm_flush(z1), crt_bq[q][1] = fm_flush(z2);
+    }
+    crt_hp = fm_flush(crt_hp);
+    return kh;
+}
 #ifdef EN_HOST
 volatile uint32_t en_crt_calls[4], en_crt_answers, en_crt_lead_answers, en_crt_over, en_crt_in_phrase, en_crt_same;
 volatile int8_t en_crt_now = -1, en_crt_dist = -1;                   /* (tests': the slot calling now, its creature, its distance) */
@@ -4909,6 +4941,7 @@ static void crt_reset(void)
     crt_left = crt_due = 0;
     crt_chain = crt_dist = 0;
     crt_g = CRT_G[0], crt_c = CRT_C[0], crt_s = CRT_S[0], crt_l = CRT_L[0], crt_r = CRT_R[0];
+    crt_air_clear();
 #ifdef EN_HOST
     en_crt_now = -1;
     en_crt_creature = -1;
@@ -8228,6 +8261,9 @@ static void render_wild(uint32_t n)
         float cut_k;
         if (crt_c!=CRT_C[d]) { crt_c+=(CRT_C[d]-crt_c)*fm_minf(1.0f,ea*(float)n); if (fm_fabsf(crt_c-CRT_C[d])<1e-4f) crt_c=CRT_C[d]; }
         cut_k=crt_c;
+        if (crt_f!=CRT_F[d]) { crt_f+=(CRT_F[d]-crt_f)*fm_minf(1.0f,ea*(float)n); if (fm_fabsf(crt_f-CRT_F[d])<1e-4f) crt_f=CRT_F[d]; }
+        if (crt_f>0.0f) crt_air(pt_buf,n);                   /* (the air: the middle and far, not near) */
+        else crt_hp=0.0f, memset(crt_bq,0,sizeof crt_bq);
         const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f)*cut_k;
 #else
         const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f);
