@@ -32,6 +32,10 @@ typedef struct {
     slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
     uint8_t envelope[NPIECES][EN_ENV_LAYERS][4]; /* 0: instrument, 1..128: manual */
     uint8_t rsv[16];                     /* room to grow */
+#ifdef EN_DESKTOP
+    uint8_t beat[NPIECES];               /* (NightClaw PC, 19 November 2026) each scene's beat; the hardware keeps its
+                                          * in rsv's nibbles, which held the desktop's first thirty */
+#endif
 } project_t;
 
 extern project_t proj;

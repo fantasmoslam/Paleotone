@@ -27,7 +27,8 @@ import math
 import sys
 from collections import Counter, defaultdict
 
-MODES = ["Ionian", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Major pent.", "Minor pent."]
+MODES = ["Ionian", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Major pent.", "Minor pent.",
+         "Harmonic minor", "Phrygian dominant"]
 
 
 def parse(path):

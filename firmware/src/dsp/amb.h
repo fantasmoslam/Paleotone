@@ -35,7 +35,12 @@
 
 /* modes: pools relative to the root (bit i: root + i semitones) */
 enum { MODE_IONIAN, MODE_DORIAN, MODE_PHRYGIAN, MODE_LYDIAN, MODE_MIXOLYDIAN, MODE_AEOLIAN, MODE_PENT_MAJ,
-       MODE_PENT_MIN, EN_NMODES };
+       MODE_PENT_MIN,
+#ifdef EN_DESKTOP
+       MODE_HARM_MIN, MODE_PHRYG_DOM,           /* NightClaw PC (19 November 2026): the western scenes' raised seventh,
+                                                 * harmonic minor and its fifth mode; the hardware keeps its eight */
+#endif
+       EN_NMODES };
 extern const char *const EN_MODE_NAME[EN_NMODES];
 extern const uint16_t EN_MODE_POOL[EN_NMODES];
 extern const char *const EN_NOTE_NAME[12];
@@ -387,9 +392,10 @@ const char *en_chord_label(int root, int kind, int type, char *buf);   /* "Fm7",
 #endif
 #define EN_NPIECES 10
 #elif defined(EN_DESKTOP)
-#define EN_NPIECES 30                            /* NightClaw PC: the 20 factory scenes, then ten more with palettes of
-                                                  * their own (the modelled instruments, the modes no other scene uses);
-                                                  * the hardware keeps its 20 */
+#define EN_NPIECES 42                            /* NightClaw PC: the 20 factory scenes, then ten more with palettes of
+                                                  * their own (the modelled instruments, the modes no other scene uses),
+                                                  * then twelve western scenes (19 November 2026); the hardware keeps its
+                                                  * 20 */
 #else
 #define EN_NPIECES 20
 #endif

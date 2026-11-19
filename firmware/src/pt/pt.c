@@ -392,6 +392,8 @@ int pt_host_param(int layer, int id)             /* (a test's: the layer's sound
     return (unsigned)layer < PT_NPART && (unsigned)id < P_COUNT ? trk[layer].p[id] : 0;
 }
 int pt_host_nparam(void) { return P_COUNT; }
+void pt_host_seed(uint32_t s) { rng_state = s ? s : 1u; }   /* (a test's: the voices' dice from a known place, whatever
+                                                  * was played before) */
 #endif
 void pt_lfo_tempo(int bpm) { pt_lfo_bpm = bpm < 20 ? 20 : bpm > 300 ? 300 : bpm; }
 #endif

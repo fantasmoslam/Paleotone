@@ -16,7 +16,7 @@ from collections import Counter
 
 PARTS = ["lead", "bass", "accomp", "drums"]
 JOBS = ["opening", "statement", "answer", "suspension", "continuation", "arrival", "transition", "withdrawal"]
-MOODS = ["still", "dark", "tense", "searching", "grand", "wild"]
+MOODS = ["still", "dark", "tense", "searching", "grand", "wild", "western"]
 TEMPOS = ["slow", "mid", "fast"]
 FORMS = ["idea", "answer", "restrained", "intense", "short", "long"]
 REQUIRED = FORMS[:4]
@@ -35,6 +35,7 @@ CHORD = {0, 2, 4}
 MODES = {
     "Ionian": [0, 2, 4, 5, 7, 9, 11], "Dorian": [0, 2, 3, 5, 7, 9, 10], "Phrygian": [0, 1, 3, 5, 7, 8, 10],
     "Lydian": [0, 2, 4, 6, 7, 9, 11], "Mixolydian": [0, 2, 4, 5, 7, 9, 10], "Aeolian": [0, 2, 3, 5, 7, 8, 10],
+    "Harmonic minor": [0, 2, 3, 5, 7, 8, 11], "Phrygian dominant": [0, 1, 4, 5, 7, 8, 10],   # (desktop only)
 }
 PENTS = {"Major pent.": ([0, 2, 4, 7, 9], MODES["Ionian"]), "Minor pent.": ([0, 3, 5, 7, 10], MODES["Aeolian"])}
 
@@ -199,6 +200,9 @@ def check_form(fam, form, ts):
     ns = notes_of(ts)
     if not ns:
         raise err("no notes")
+    if part in ("bass", "accomp") and any(t[1] % 2 for t in ts):
+        raise err("a length of an odd number of sixteenths: the sequences step in eighths, so every bass and "
+                  "accompaniment length is even")
     if part == "drums":
         if job != "transition" and ns[0][1] != 0:
             raise err("the first hit is not on beat 1")

@@ -14,6 +14,7 @@
 #include <math.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
+#include "test_files.h"
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
@@ -265,8 +266,9 @@ static void flush(void) { static float b[256]; pc_render(b, 64); }
 static void app(void)
 {
     static uint8_t d[1 << 20], o[1 << 20];
-    const int dv = pc_voice_param(0), lv = pc_voice_param(2), NS = EN_NPIECES * 7 * PT_NSAU * 2;
-    int n, k, n8;
+    const int dv = pc_voice_param(0), lv = pc_voice_param(2), NS = EN_NPIECES * SAU_BYTES;
+    int n, k, n8, n9;
+    enum { SAU_SETS_N = 7 };
     char t[16];
     pc_init();
     CHECK(pc_saurus_count() == PT_NSAU, "%d controls", pc_saurus_count());
@@ -327,10 +329,14 @@ static void app(void)
     CHECK(strstr(t, " Hz") != 0, "RATE shows %s", t);
     pc_saurus_text(0, TOPIT, -64, t);
     CHECK(!strcmp(t, "-100 %"), "LFO to pitch -64 shows %s", t);
-    n = pc_save(d, sizeof d);                       /* the project: v9 */
-    CHECK(n == pc_save_size() && d[4] == 9, "saved %d bytes, version %d", n, d[4]);
+    pc_scene(35);                                   /* (a western scene's creature: v10 keeps it, v9 hasn't the scene) */
+    pc_saurus_set(4, SIZE, pc_saurus_min(4, SIZE) + 1);
+    CHECK(pc_saurus_custom(4, SIZE), "scene 35's creature: SIZE not set");
+    pc_scene(3);
+    n = pc_save(d, sizeof d);                       /* the project: v10 (v9's for every scene) */
+    CHECK(n == pc_save_size() && d[4] == 10, "saved %d bytes, version %d", n, d[4]);
     pc_init();
-    CHECK(pc_load(d, n) == 0, "v9 does not open");
+    CHECK(pc_load(d, n) == 0, "v10 does not open");
     pc_scene(3);
     flush();
     CHECK(pc_saurus_get(0, SIZE) == 127 && pc_saurus_get(0, TOPIT) == -64 && pc_saurus_get(2, CALL) == 2 &&
@@ -338,6 +344,9 @@ static void app(void)
     pc_scene(4);
     flush();
     CHECK(pc_saurus_get(0, GROWL) == 5 && pc_saurus_custom(0, GROWL) && !pc_saurus_custom(0, SIZE), "v9: scene 4 not kept");
+    pc_scene(35);
+    CHECK(pc_saurus_custom(4, SIZE) && pc_saurus_get(4, SIZE) == pc_saurus_min(4, SIZE) + 1, "v10: scene 35's creature not kept");
+    pc_scene(4);
     pc_saurus_reset(0);                             /* (the reset: the voice's own) */
     flush();
     for (k = 0; k < PT_NSAU; k++)
@@ -358,16 +367,16 @@ static void app(void)
     }
     CHECK(pc_load(o, n) != 0, "v9: SIZE 200 opens");
     CHECK(pc_load(d, n - 1) != 0, "a short v9 opens");
-    n8 = n - NS;                                    /* (v8: the voices' own everywhere) */
-    memcpy(o, d, (size_t)n8);
-    {
-        uint32_t h = 2166136261u, v = 8, len = (uint32_t)n8;
-        int i;
-        memcpy(o + 4, &v, 4), memcpy(o + 8, &len, 4);
-        for (i = 16; i < n8; i++)
-            h = (h ^ o[i]) * 16777619u;
-        memcpy(o + 12, &h, 4);
-    }
+    n9 = as_v9(d, n, o);                            /* (v9: the thirty scenes' kept, the twelve western the voices' own) */
+    pc_init();
+    CHECK(pc_load(o, n9) == 0, "v9 does not open");
+    pc_scene(4);
+    flush();
+    CHECK(pc_saurus_get(0, GROWL) == 5 && pc_saurus_custom(0, GROWL), "v9: scene 4 not kept");
+    pc_scene(35);
+    for (k = 0; k < SAU_SETS_N; k++)
+        CHECK(!pc_saurus_custom(k, SIZE), "v9: scene 35's set %d has SIZE set", k);
+    n8 = as_v8(o, n9, o);                           /* (v8: the voices' own everywhere) */
     pc_init();
     pc_scene(3);
     pc_saurus_set(0, SIZE, 1);
@@ -378,8 +387,8 @@ static void app(void)
             CHECK(!pc_saurus_custom(0, k) && !pc_saurus_custom(2, k), "v8: %s has %s set", en_piece_name(n), NAME[k]);
     }
     printf("ok: the app: the voice's own until set; a value reaches the engine (clamped); kept through a voice change; "
-           "each scene its own; the scene's tempo reaches SYNC; the reset and Reset scene; v9 keeps them, v8 opens with "
-           "the voices' own, a bad value is refused\n");
+           "each scene its own; the scene's tempo reaches SYNC; the reset and Reset scene; v10 keeps them, v9 opens "
+           "with its thirty scenes' (the western twelve the voices' own), v8 with the voices' own, a bad value is refused\n");
 }
 /* the creature calls through the app: each cast slot's own settings (the scene's creature, Creature 2, Creature 3) on
  * the calls' layer whenever that slot calls, from the generator, the cast or a pad of its creature; a pad of a creature

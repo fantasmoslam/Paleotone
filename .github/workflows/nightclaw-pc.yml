@@ -29,9 +29,11 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
           build/host/golden tests/host/golden.txt
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/golden_desktop tests/host/golden_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
-          build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's thirty scenes, the ten with palettes too)
+          build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's forty-two scenes, the ten with palettes and the twelve western too)
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_midi_out desktop/test_midi_out.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_midi_out   # (every scene's notes out on MIDI, each let go; STAMPEDE's held Sequence 2 notes too)
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_scales desktop/test_scales.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_scales   # (harmonic minor and Phrygian dominant: pools, chords, the walk in every mode, notes in the scale)
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
         run: |
           gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm
@@ -50,6 +52,7 @@ jobs:
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
           python3 desktop/phrases/tests/test_pent.py   # (the engine's five-note reading is the checker's, note for note)
+          python3 desktop/phrases/western/prints.py check desktop/phrases/bank desktop/phrases/western/prints.txt   # (the western families: no run of seven notes from the recordings' leads)
           gcc -O2 -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_profiles desktop/phrases/tests/test_profiles.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_profiles
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_bank desktop/phrases/tests/test_bank.c firmware/src/dsp/amb.c build/host/ptd.o -lm

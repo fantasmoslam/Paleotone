@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The golden renders: each of the pieces played 60 s from en_init, the samples FNV-1a hashed, compared
-// with tests/host/golden.txt ("<piece> <hash8hex>" per line; built with EN_DESKTOP, the desktop's thirty scenes
+// with tests/host/golden.txt ("<piece> <hash8hex>" per line; built with EN_DESKTOP, the desktop's forty-two scenes
 // against tests/host/golden_desktop.txt). A change that should not change the sound (a clean-up, a refactor) must
 // keep them all; a change to the sound on purpose re-records them and says so:
 //   golden_test [--write] [golden.txt]
