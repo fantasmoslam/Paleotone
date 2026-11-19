@@ -26,12 +26,19 @@ _Static_assert(sizeof(saved_head_t)==28+NPIECES*EN_ENV_LAYERS*4, "envelopes exte
 int project_envelope(int l,int s){if((unsigned)l>=EN_ENV_LAYERS||(unsigned)s>=4)return -1;return proj.envelope[proj.piece][l][s]?(int)proj.envelope[proj.piece][l][s]-1:-1;}
 void project_envelope_set(int l,int s,int v){if((unsigned)l>=EN_ENV_LAYERS||(unsigned)s>=4)return;if(v>127)v=127;proj.envelope[proj.piece][l][s]=(uint8_t)(v<0?0:v+1);en_envelope(l,s,v);}
 static int project_save_objects(void);
-/* each piece's beat, a nibble of rsv: the first 20 pieces' in rsv[0..9], rsv[10] the bank-revision flag, the desktop's
- * ten more in rsv[11..15] */
+/* each piece's beat, a nibble of rsv: the first 20 pieces' in rsv[0..9], rsv[10] the bank-revision flag (and, in a
+ * desktop project saved before 19 November 2026, the desktop's ten more in rsv[11..15]). The desktop keeps every
+ * scene's in proj.beat; project_rsv_beat reads a nibble for its older saves */
 static unsigned beat_byte(unsigned p){return p<20u?p/2u:11u+(p-20u)/2u;}
-int project_drum_pattern(void){unsigned p=proj.piece,v=proj.rsv[beat_byte(p)]>>((p&1u)*4u)&15u;return v<EN_NBEAT?(int)v:0;}
+static int project_rsv_beat(const uint8_t *rsv,unsigned p){unsigned v=p<30u?rsv[beat_byte(p)]>>((p&1u)*4u)&15u:0u;return v<EN_NBEAT?(int)v:0;}
+#ifdef EN_DESKTOP
+int project_drum_pattern(void){unsigned v=proj.beat[proj.piece%NPIECES];return v<EN_NBEAT?(int)v:0;}
+void project_drum_pattern_set(int i){proj.beat[proj.piece%NPIECES]=(uint8_t)((i%EN_NBEAT+EN_NBEAT)%EN_NBEAT);}
+#else
+int project_drum_pattern(void){return project_rsv_beat(proj.rsv,proj.piece);}
 void project_drum_pattern_set(int i){unsigned p=proj.piece,b=beat_byte(p),s=(p&1u)*4u;int v=(i%EN_NBEAT+EN_NBEAT)%EN_NBEAT;proj.rsv[b]=(uint8_t)((proj.rsv[b]&~(15u<<s))|((unsigned)v<<s));}
-_Static_assert(NPIECES <= 30, "the beats' nibbles in rsv hold 30 pieces");
+_Static_assert(NPIECES <= 20, "the beats' nibbles in rsv hold the hardware's 20 pieces");
+#endif
 _Static_assert(sizeof(saved_bank_t) <= 3840u, "ten presets fit an A/B sector pair");
 #ifndef EN_DESKTOP                               /* (the hardware's two ten-piece banks; the desktop saves its own way:
                                                   * pc_engine.c) */

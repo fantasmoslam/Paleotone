@@ -204,6 +204,7 @@ static const dino_recipe_t DINO[EN_NPIECES] = {
     {"DEEP TIME",60,0,MODE_PENT_MIN,0,4,9,0,{42,14,0,0,0,22},10,0,13,3},
 #ifdef EN_DESKTOP
 #define BALANCE_NEW 179,146,141,130,160,130,169,169,179,151
+#define BALANCE_WEST 133,183,155,159,112,122,158,173,172,163,135,154
     /* NightClaw PC (item 3, 17 November 2026): ten scenes with palettes of their own, desktop only (the modelled
      * instruments are the desktop's). Voices are list places past the engine's own, as above: the Drone's Sky Str,
      * Soft Pad, Epic Str, Tremolo, Cellos, Swell, Aah Choir, Star Sky, Strings, Glacier; the Sequence's Harp, Nylon
@@ -222,6 +223,26 @@ static const dino_recipe_t DINO[EN_NPIECES] = {
     {"STARFALL",60,11,MODE_LYDIAN,18,17,0,0,{38,18,20,0,0,10},12,12,13,3},
     {"HOMEWARD",70,0,MODE_IONIAN,15,30,25,0,{36,22,22,0,0,0},14,12,15,0},
     {"LONG HORIZON",108,10,MODE_MIXOLYDIAN,24,33,29,46,{28,22,30,24,30,14},16,14,16,4},
+    /* (19 November 2026) twelve western scenes after Dylan's list of spaghetti western themes, from what the recordings
+     * measure (/mnt/project-files/nightclaw/western-scenes/analysis.md): each one's tempo, key and scale, its lead's
+     * instrument and register, how it builds; tunes of their own (the western phrase families, PB_M_WESTERN). Voices:
+     * the Drone's Strings, Cellos, Epic Str, Aah Choir, Cello Low, Tremolo, Sky Str, Soft Pad, Chant, Big Choir, Cello;
+     * the Sequence's Spiccato, Bass VI, Nylon Gtr, Harp, VI Mute, Tpt Stac, Vale Harp, Pizz, Ring Bell, VI Finger,
+     * Anvil; the Lead's Vox Lead, Tpt Mute, Tpt Vib, SoloCello, Harmon, Trumpet, Whistler, Super 64, Harmonica;
+     * Sequence 2's Timpani, Cello Low, VI Finger, Bass VI, VI Flat, Cello Plk, Cello Stc, Slapstick (the whip). Their
+     * beats: en_piece_beat; their builds and Transpose: WEST below; moods: SCENE_MOODS */
+    {"GOLD FEVER",100,9,MODE_HARM_MIN,15,27,7,48,{28,20,28,22,34,10},20,14,16,2},
+    {"THREE GRAVES",96,2,MODE_HARM_MIN,30,31,24,35,{30,20,26,24,26,12},16,12,16,3},
+    {"ARENA",136,9,MODE_PHRYG_DOM,16,30,23,46,{26,22,28,22,38,10},20,14,16,7},
+    {"WIDOW'S LAND",60,2,MODE_IONIAN,9,7,34,35,{34,14,22,16,0,10},12,12,13,10},
+    {"BLOOD GALLOP",104,4,MODE_HARM_MIN,27,33,7,43,{26,20,28,26,40,12},20,14,16,1},
+    {"DAY OF WRATH",136,5,MODE_AEOLIAN,31,35,25,44,{24,22,28,26,44,10},22,14,16,11},
+    {"VENGEANCE ROAD",70,4,MODE_PHRYGIAN,21,8,22,41,{32,18,26,20,22,10},14,12,15,13},
+    {"LAST NOD",104,9,MODE_AEOLIAN,15,26,40,40,{30,20,26,20,26,10},16,12,16,10},
+    {"POCKET WATCH",112,2,MODE_AEOLIAN,14,19,22,35,{30,22,26,22,26,10},16,12,16,9},
+    {"LONE GUN",117,9,MODE_PHRYG_DOM,6,34,40,55,{26,20,28,18,34,12},18,14,16,40},
+    {"BEGGARS' MARCH",110,9,MODE_HARM_MIN,10,41,30,48,{28,18,28,22,40,10},18,14,16,0},
+    {"CHEYENNE",96,9,MODE_DORIAN,26,30,27,41,{30,22,26,22,30,10},16,12,16,7},
 #endif
 };
 #endif
@@ -239,6 +260,8 @@ int en_piece_beat(int i)
 #ifdef EN_DESKTOP
         ,0,11,2,4,1,12,6,0,0,9                   /* (the ten: TRAIL, WAR, QUAKE, TRES, OUTRIDER, TALK, SPIRAL; none
                                                   * where the skin drums are at 0) */
+        ,13,6,2,0,0,5,1,11,9,12,2,11             /* (the twelve western: HUNT, TALK, WAR, none, GALOP, WAR2, TRES, TRAIL,
+                                                  * SPIRAL, OUTRIDER, WAR, TRAIL) */
 #endif
     };
     if ((unsigned)i >= EN_NPIECES)
@@ -263,6 +286,8 @@ static const int8_t EN_CAST[EN_NPIECES][2] = {
     {10, 9}, {0, 11}, {12, 19}, {13, 11}, {3, 9}, {13, 0}, {8, 3}, {10, 6}, {13, 1}, {2, 10},   /* EXTINCTION .. PRIMEVAL */
     {3, 10}, {11, 9}, {6, 13}, {14, 18}, {2, 9}, {13, 6}, {0, 10}, {12, 11}, {2, 4}, {10, 9},   /* FROZEN BONES .. DEEP TIME */
     {4, 10}, {6, 10}, {0, 10}, {11, 13}, {13, 10}, {13, 6}, {0, 14}, {2, 10}, {2, 3}, {6, 13},   /* FIRST LIGHT .. LONG HORIZON */
+    {13, 3}, {12, 2}, {0, 12}, {2, 3}, {0, 8}, {12, 9},                                          /* GOLD FEVER .. DAY OF WRATH */
+    {12, 3}, {7, 2}, {12, 2}, {7, 13}, {0, 12}, {0, 13},                                         /* VENGEANCE ROAD .. CHEYENNE */
 };
 int en_piece_cast(int i, int slot)                /* scene i's Creature 2 (slot 1) or 3 (slot 2); -1 none */
 {
@@ -284,6 +309,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         static const uint8_t balance[EN_NPIECES]={155,120,165,160,160,185,200,160,190,160,170,180,180,130,160,190,180,190,175,120
 #ifdef EN_DESKTOP
             ,BALANCE_NEW                         /* (the ten: measured as the twenty were, then a little under them) */
+            ,BALANCE_WEST                        /* (the twelve western: the same way) */
 #endif
         };
         par[P_TEMPO]=d->tempo; par[P_ROOT]=d->root; par[P_MODE]=d->mode;
@@ -313,6 +339,23 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[P_CLVOICE]=d->call; par[P_CLCHANCE]=i==2 ? 45 : 25; par[P_CLTONE]=40;
         par[P_LOCT]=-1;   /* every scene's Lead an octave down (Dylan, 15 November 2026: they fit the music there) */
         if(i==2||i==27)par[P_LVOICE]=3;      /* (Raptor Night's and STARFALL's the Theremin) */
+#ifdef EN_DESKTOP
+        if (i >= 30) {
+            /* the western scenes: Transpose by the scale's steps (their scales' raised notes kept, never a note outside
+             * them); each one's build as its recording's, the bars its filters take to open and its Lead waits (the
+             * slow builds, Ecstasy of Gold's, L'Arena's, the watch's, 20 dB or more; Day of Anger's and Death Rides a
+             * Horse's at full level from the first bar); and how much darker than the rest its tone (the darkest
+             * recordings: Once Upon a Time in the West's, Addio a Cheyenne's) */
+            static const uint8_t WEST[12][3] = {      /* build (bars), Lead in (bars), darker (filters, points) */
+                {32, 16, 0}, {8, 8, 4}, {32, 16, 0}, {0, 4, 8}, {0, 4, 4}, {0, 2, 0},
+                {8, 8, 4}, {8, 8, 4}, {32, 16, 0}, {4, 4, 2}, {16, 8, 2}, {4, 4, 8}};
+            const uint8_t *w = WEST[i - 30];
+            par[P_TRANS] = 1;
+            par[P_MI0] = par[P_MI1] = par[P_MI2] = par[P_MI3] = w[0];
+            par[P_LDIN] = w[1];
+            par[P_CUTOFF] -= w[2]; par[P_S2CUT] -= w[2]; par[P_LTONE] -= w[2];
+        }
+#endif
         if(i==1) {
             par[P_TEMPO]=54;par[P_MODE]=MODE_PHRYGIAN;par[P_CVOICE]=EN_NCV+25;par[P_S2VOICE]=EN_NS2V+2;par[P_LVOICE]=EN_NBV+10;
             par[P_CHORD]=42;par[P_SEQ]=0;par[P_SEQ2]=84;par[P_SEQ2OCT]=-2;par[P_SEQ2LEN]=16;par[P_LEAD]=35;par[P_LDENS]=0;par[P_SCH1]=100;
@@ -3047,7 +3090,19 @@ static int ld_pb_moods(void)
         PB_M_SEARCHING | PB_M_GRAND,             /* RIVER CROSSING */
         PB_M_STILL | PB_M_SEARCHING,             /* STARFALL */
         PB_M_STILL | PB_M_GRAND,                 /* HOMEWARD */
-        PB_M_SEARCHING | PB_M_GRAND};            /* LONG HORIZON */
+        PB_M_SEARCHING | PB_M_GRAND,             /* LONG HORIZON */
+        PB_M_WESTERN | PB_M_GRAND | PB_M_TENSE,  /* GOLD FEVER */
+        PB_M_WESTERN | PB_M_DARK | PB_M_TENSE,   /* THREE GRAVES */
+        PB_M_WESTERN | PB_M_TENSE | PB_M_GRAND,  /* ARENA */
+        PB_M_WESTERN | PB_M_STILL | PB_M_GRAND,  /* WIDOW'S LAND */
+        PB_M_WESTERN | PB_M_WILD | PB_M_DARK,    /* BLOOD GALLOP */
+        PB_M_WESTERN | PB_M_WILD | PB_M_TENSE,   /* DAY OF WRATH */
+        PB_M_WESTERN | PB_M_DARK | PB_M_STILL,   /* VENGEANCE ROAD */
+        PB_M_WESTERN | PB_M_SEARCHING | PB_M_STILL,   /* LAST NOD */
+        PB_M_WESTERN | PB_M_TENSE | PB_M_SEARCHING,   /* POCKET WATCH */
+        PB_M_WESTERN | PB_M_SEARCHING | PB_M_TENSE,   /* LONE GUN */
+        PB_M_WESTERN | PB_M_GRAND | PB_M_DARK,   /* BEGGARS' MARCH */
+        PB_M_WESTERN | PB_M_STILL | PB_M_SEARCHING};  /* CHEYENNE */
     const int md = par[P_MODE];
     int m = md >= 0 && md < EN_NMODES ? M[md] : PB_M_SEARCHING;
     if (theme_pc >= 20 && theme_pc < EN_NPIECES)
@@ -3058,28 +3113,50 @@ static int ld_pb_moods(void)
         m |= PB_M_STILL;
     return m;
 }
+/* (19 November 2026) the western families (mood western): drawn only in a scene whose moods are western (the twelve
+ * western scenes), so every other scene draws as before; there, three draws in four from the western families the
+ * job allows (the scene's own idiom: the fifths and octave calls, the leap that falls back by step, the singing
+ * sixths), the fourth from the rest of the bank, each side by its families' moods as ever */
+static int pb_western(const pb_family_t *F) { return (F->moods & PB_M_WESTERN) != 0; }
+static int pb_mood_weight(const pb_family_t *F, int moods)
+{
+    if (pb_western(F) && !(moods & PB_M_WESTERN))
+        return 0;
+    return F->moods & moods & ~PB_M_WESTERN ? 4 : 1;
+}
+/* a draw r over the two sides' weights tot[0] (the rest) and tot[1] (the western): the place within the side it
+ * falls on, the side in *side. Outside the western scenes tot[1] is 0 and the draw is r % tot[0], as it always was */
+static uint32_t pb_draw(uint32_t r, const uint32_t *tot, int moods, int *side)
+{
+    if (!(moods & PB_M_WESTERN) || !tot[1] || !tot[0]) {
+        *side = tot[1] && !tot[0];
+        return r % tot[*side];
+    }
+    *side = r % 4u < 3u;
+    return (r / 4u) % tot[*side];
+}
 static int ld_pb_pick(int job)                   /* a family for the job (-1: any job's but the answer's); -1 none */
 {
     const int t = par[P_TEMPO], band = t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST, moods = ld_pb_moods(),
               seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot = 0, x;
-    int f, k;
+    uint32_t tot[2] = {0, 0}, x;
+    int f, k, side = 0;
     for (f = 0; f < PB_NFAM; f++) {
         const pb_family_t *F = &PB_FAM[f];
         int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
+                (seven || !(F->flags & PB_ONLY7)) ? pb_mood_weight(F, moods) : 0;
         for (k = 0; k < 8 && w; k++)
             if (ld_pb_recent[k] == f)
                 w = 0;
-        tot += (uint32_t)w;
+        tot[pb_western(F)] += (uint32_t)w;
     }
-    if (!tot)
+    if (!tot[0] && !tot[1])
         return -1;
-    x = seq_rand(&ld_pb_rng) % tot;
+    x = pb_draw(seq_rand(&ld_pb_rng), tot, moods, &side);
     for (f = 0; f < PB_NFAM; f++) {
         const pb_family_t *F = &PB_FAM[f];
         int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
+                (seven || !(F->flags & PB_ONLY7)) && pb_western(F) == side ? pb_mood_weight(F, moods) : 0;
         for (k = 0; k < 8 && w; k++)
             if (ld_pb_recent[k] == f)
                 w = 0;
@@ -4197,8 +4274,9 @@ void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
 typedef struct {
     int16_t fam, recent[8];
     uint8_t form, ri, lvl, ans, e, n, left, on;
-    int8_t off[XP_MAX], now, oct;                /* (oct: the octaves a sequence's phrase is moved, to stay
-                                                  * in the notes the part can play, 24 .. 108) */
+    int8_t off[XP_MAX], now, oct, shift;         /* (oct: the octaves a sequence's phrase is moved, to stay
+                                                  * in the notes the part can play, 24 .. 108; shift: Sequence 2's
+                                                  * octave shift as the phrase began, kept to its end) */
     uint8_t dur[XP_MAX], mk[XP_MAX], nmk;
     unsigned count, answers;
 } xp_t;
@@ -4261,28 +4339,29 @@ static int xp_len(int f) { const pb_family_t *F = &PB_FAM[f]; int i, t = 0; for 
 static int xp_pick(int p, int job, int cj, int len)
 {
     const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot = 0, x = 0;
-    int f, k, pass;
+    uint32_t tot[2] = {0, 0}, x = 0;
+    int f, k, pass, side = 0;
     for (pass = 0; pass < 2; pass++) {
         if (pass)
-            x = seq_rand(&xp_rng) % tot;
+            x = pb_draw(seq_rand(&xp_rng), tot, moods, &side);
         for (f = 0; f < PB_NFAM; f++) {
             const pb_family_t *F = &PB_FAM[f];
             int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                    (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) ? (F->moods & moods ? 4 : 1) : 0;
+                    (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) && (!pass || pb_western(F) == side)
+                        ? pb_mood_weight(F, moods) : 0;
             if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
                 w *= 4;
             for (k = 0; k < 8 && w; k++)
                 if (xp[p].recent[k] == f)
                     w = 0;
             if (!pass)
-                tot += (uint32_t)w;
+                tot[pb_western(F)] += (uint32_t)w;
             else if (x < (uint32_t)w)
                 return f;
             else
                 x -= (uint32_t)w;
         }
-        if (!tot)
+        if (!tot[0] && !tot[1])
             return -1;
     }
     return -1;
@@ -4322,6 +4401,9 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
     X->form = (uint8_t)form;
     X->n = (uint8_t)e;
     X->oct = 0;
+    X->shift = en_s2oct_shift;                   /* (a section change during the phrase moves Sequence 2's octave for
+                                                  * the loop and the next phrase, not this one: it plays where it was
+                                                  * fitted, never clipped) */
     if (p != PB_DRUMS) {                         /* (the whole phrase an octave up or down if the part's register
                                                   * would clip it, on any chord root: its shape kept) */
         int i, lo = 999, hi = -999;
@@ -4582,7 +4664,8 @@ static int xp_seq_note(int l, int *vel)          /* the note a sequence's phrase
         return -1;
     d = X->now + (tr == 2 ? 0 : ld_cdeg(0)) + (mvm & EN_MV_TRANSPOSE ? 3 : 0);   /* (over the chord root, as the
                                                   * loop is: Transpose's setting; BERLIN's Transpose held) */
-    n = xp_semis(l ? PB_BASS : PB_ACCOMP, d) + 12 * X->oct + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);
+    n = xp_semis(l ? PB_BASS : PB_ACCOMP, d) + 12 * X->oct + (l ? 12 * (X->shift - en_s2oct_shift) : 0) +
+        (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);
     n = n < 24 ? 24 : n > 108 ? 108 : n;
     *vel = (X->nmk & PB_ACCENT) || ((X->now % (nsteps ? nsteps : 7)) + (nsteps ? nsteps : 7)) % (nsteps ? nsteps : 7) == 0 ? 120 : 120 - 86 * par[P_SACCENT] / 100;
 #ifdef EN_HOST

@@ -77,14 +77,21 @@ static int job_fits(int job, int sec)            /* (the jobs the arc's moment d
          : sec == EN_SEC_BRIDGE ? job == PB_J_SUSPENSION || job == PB_J_TRANSITION || job == PB_J_WITHDRAWAL : 0;
 }
 
-/* the ten desktop scenes' palettes (amb.c SCENE_MOODS, as written there): the moods their Lead families favour, four
+/* the desktop scenes' palettes (amb.c SCENE_MOODS, as written there): the moods their Lead families favour, four
  * times as likely as the rest, in place of the mode's; mood_hit/mood_n: the families drawn in each, and how many of
- * them are of its palette's moods */
-static const int PALETTE[10] = {
+ * them are of its palette's moods. The twelve western scenes (19 November 2026) are western too: they alone draw the
+ * western families, three draws in four (west_n: how many each drew) */
+#define WEST0 30
+static const int PALETTE[EN_NPIECES - 20] = {
     PB_M_STILL | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_GRAND | PB_M_WILD, PB_M_TENSE | PB_M_WILD | PB_M_DARK,
     PB_M_GRAND | PB_M_SEARCHING, PB_M_GRAND, PB_M_SEARCHING | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING,
-    PB_M_STILL | PB_M_GRAND, PB_M_SEARCHING | PB_M_GRAND};
-static int mood_hit[EN_NPIECES], mood_n[EN_NPIECES];
+    PB_M_STILL | PB_M_GRAND, PB_M_SEARCHING | PB_M_GRAND,
+    PB_M_WESTERN | PB_M_GRAND | PB_M_TENSE, PB_M_WESTERN | PB_M_DARK | PB_M_TENSE, PB_M_WESTERN | PB_M_TENSE | PB_M_GRAND,
+    PB_M_WESTERN | PB_M_STILL | PB_M_GRAND, PB_M_WESTERN | PB_M_WILD | PB_M_DARK, PB_M_WESTERN | PB_M_WILD | PB_M_TENSE,
+    PB_M_WESTERN | PB_M_DARK | PB_M_STILL, PB_M_WESTERN | PB_M_SEARCHING | PB_M_STILL,
+    PB_M_WESTERN | PB_M_TENSE | PB_M_SEARCHING, PB_M_WESTERN | PB_M_SEARCHING | PB_M_TENSE,
+    PB_M_WESTERN | PB_M_GRAND | PB_M_DARK, PB_M_WESTERN | PB_M_STILL | PB_M_SEARCHING};
+static int mood_hit[EN_NPIECES], mood_n[EN_NPIECES], west_n[EN_NPIECES];
 /* one run: its fresh ideas heard and how many were the bank's; its families drawn checked; returns a hash */
 static uint32_t run(int piece, uint32_t seed, int bank, int mem, int *ideas, int *banked, int *drawn, int *fit)
 {
@@ -121,6 +128,9 @@ static uint32_t run(int piece, uint32_t seed, int bank, int mem, int *ideas, int
             recent[ri] = (int16_t)f;
             ri = (ri + 1) & 7;
             *fit += job_fits(F->job, en_section);
+            CHECK(!(F->moods & PB_M_WESTERN) || piece >= WEST0, "scene %d: %s, a western family, outside the western "
+                  "scenes", piece, en_desktop_bank_id(f));
+            west_n[piece] += (F->moods & PB_M_WESTERN) != 0;
             if (piece >= 20) {                   /* (a fast Solo and the Bridge add their moods: amb.c ld_pb_moods) */
                 const int m = PALETTE[piece - 20] | (en_section == EN_SEC_SOLO && tempo > 112 ? PB_M_WILD | PB_M_GRAND : 0) |
                               (en_section == EN_SEC_BRIDGE ? PB_M_STILL : 0);
@@ -486,11 +496,26 @@ int main(void)
                   en_piece_name(s), mood_hit[s], mood_n[s]);
             hit += mood_hit[s], n += mood_n[s];
         }
-        CHECK(n && 100 * hit >= 70 * n, "the ten scenes: %d of %d families of their palettes' moods", hit, n);
-        printf("Palettes: %d of %d families drawn in the ten desktop scenes of their palette's moods (", hit, n);
+        CHECK(n && 100 * hit >= 70 * n, "the palette scenes: %d of %d families of their palettes' moods", hit, n);
+        printf("Palettes: %d of %d families drawn in the %d palette scenes of their palette's moods (", hit, n,
+               EN_NPIECES - 20);
         for (s = 20; s < EN_NPIECES; s++)
             printf("%s%d/%d", s > 20 ? " " : "", mood_hit[s], mood_n[s]);
         printf(")\n");
+    }
+    {                                            /* (the western scenes: three draws in four the western families) */
+        int w = 0, n = 0;
+        for (s = WEST0; s < EN_NPIECES; s++) {
+            CHECK(mood_n[s] >= 5 && 100 * west_n[s] >= 40 * mood_n[s], "%s: %d of %d families western",
+                  en_piece_name(s), west_n[s], mood_n[s]);
+            w += west_n[s], n += mood_n[s];
+        }
+        CHECK(n && 100 * w >= 65 * n && 100 * w <= 85 * n, "the western scenes: %d of %d families western (three in "
+              "four wanted)", w, n);
+        printf("Western: %d of %d families drawn in the twelve western scenes western (", w, n);
+        for (s = WEST0; s < EN_NPIECES; s++)
+            printf("%s%d/%d", s > WEST0 ? " " : "", west_n[s], mood_n[s]);
+        printf("); none elsewhere\n");
     }
     CHECK(tot[2][0] && 100 * tot[2][1] >= 30 * tot[2][0] && 100 * tot[2][1] <= 70 * tot[2][0],
           "Bank 50: %d of %d fresh ideas the bank's", tot[2][1], tot[2][0]);

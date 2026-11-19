@@ -203,11 +203,13 @@ API void pc_render(float *out,int frames){
  pc_unlock();
 }
 /* Versioned desktop project: all scenes plus motif bank and planner settings. v1 to v6 hold 20 scenes (project20.h);
- * v7, the ten desktop scenes too */
+ * v7 to v9, 30 (project30.h); v10, every scene, each one's beat in project_t.beat */
 #include "project20.h"
+#include "project30.h"
 typedef struct {uint32_t magic,version,size,hash;} pc_head;
 typedef struct {pc_head head;project_t project;pc_planner plan;int32_t gain;} pc_saved;
 typedef struct {pc_head head;project20_t project;pc_planner plan;int32_t gain;} pc_saved20;
+typedef struct {pc_head head;project30_t project;pc_planner plan;int32_t gain;} pc_saved30;
 static uint32_t checksum(const uint8_t *p,int n){uint32_t h=2166136261u;while(n--)h=(h^*p++)*16777619u;return h;}
 typedef struct {int enabled,strength,space,seed;} pc_direction_v2;
 typedef struct {pc_saved20 legacy;pc_direction_v2 direction;} pc_saved_v2;
@@ -218,31 +220,46 @@ typedef struct {pc_saved_v3 v3;char sample[4][32];int32_t sample_level[4];} pc_s
 typedef struct {pc_saved_v3 v3;char sample[PROJECT20_N][4][32];int32_t sample_level[PROJECT20_N][4];} pc_saved_v5;
 /* v6: v3 and each part's Bank (bank_share) */
 typedef struct {pc_saved_v3 v3;int32_t bank[4];} pc_saved_v6;
-/* v7 (17 November 2026): v6's with every scene, the ten desktop scenes too. New saves are v7 */
-typedef struct {pc_saved legacy;pc_direction direction;int32_t bank[4];} pc_saved_v7;
-/* v8 (18 November 2026): v7's and the creatures: each scene's cast and Answers. New saves are v8 */
-typedef struct {pc_saved_v7 v7;int8_t cast[NPIECES][2];int32_t answers;} pc_saved_v8;
-/* v9 (19 November 2026): v8's and SAURUS's controls, each scene's for each melodic track. New saves are v9 */
-typedef struct {pc_saved_v8 v8;int16_t saurus[NPIECES][SAU_SETS][PT_NSAU];} pc_saved_v9;
-API int pc_save_size(void){return sizeof(pc_saved_v9);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i;if(cap<(int)sizeof w)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=9;s->head.size=sizeof w;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);s->head.hash=checksum((uint8_t*)&w+16,sizeof w-16);memcpy(out,&w,sizeof w);pc_unlock();return sizeof w;}
-/* a 20-scene project as today's: the ten desktop scenes at their recipes and their beats (proj: the defaults, already) */
-static void project_from20(const project20_t *o){
- int i,piece;
- proj.magic=o->magic;proj.format=o->format;memcpy(proj.par,o->par,sizeof proj.par);proj.pool=o->pool;
- proj.leds=o->leds;proj.piece=o->piece;proj.screen=o->screen;proj.rsv0=o->rsv0;
- for(i=0;i<PROJECT20_N;i++){proj.slot[i]=o->slot[i];memcpy(proj.envelope[i],o->envelope[i],sizeof proj.envelope[i]);}
- memcpy(proj.rsv,o->rsv,11);                      /* (the 20 scenes' beats and the bank flag; the ten's from their recipes) */
- piece=proj.piece;for(i=PROJECT20_N;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(en_piece_beat(i));}proj.piece=(uint8_t)piece;
+/* v7 (17 November 2026): v6's with all thirty scenes then, the ten desktop scenes too */
+typedef struct {pc_saved30 legacy;pc_direction direction;int32_t bank[4];} pc_saved_v7;
+/* v8 (18 November 2026): v7's and the creatures: each scene's cast and Answers */
+typedef struct {pc_saved_v7 v7;int8_t cast[PROJECT30_N][2];int32_t answers;} pc_saved_v8;
+/* v9 (19 November 2026): v8's and SAURUS's controls, each scene's for each melodic track */
+typedef struct {pc_saved_v8 v8;int16_t saurus[PROJECT30_N][SAU_SETS][PT_NSAU];} pc_saved_v9;
+/* v10 (19 November 2026): v9's for every scene (the twelve western scenes too), each scene's beat in project_t.beat.
+ * New saves are v10 */
+typedef struct {pc_saved legacy;pc_direction direction;int32_t bank[4];int8_t cast[NPIECES][2];int32_t answers;int16_t saurus[NPIECES][SAU_SETS][PT_NSAU];} pc_saved_v10;
+API int pc_save_size(void){return sizeof(pc_saved_v10);}
+API int pc_save(uint8_t *out,int cap){
+ static pc_saved_v10 w;int i;
+ if(cap<(int)sizeof w)return -1;
+ pc_lock();keep();memset(&w,0,sizeof w);
+ w.legacy.head.magic=0x3150434e;w.legacy.head.version=10;w.legacy.head.size=sizeof w;
+ w.legacy.project=proj;w.legacy.plan=planner;w.legacy.gain=master_gain;w.direction=direction;
+ for(i=0;i<4;i++)w.bank[i]=bank_share[i];
+ memcpy(w.cast,cast,sizeof cast);w.answers=answers;memcpy(w.saurus,saurus,sizeof saurus);
+ w.legacy.head.hash=checksum((uint8_t*)&w+16,sizeof w-16);memcpy(out,&w,sizeof w);pc_unlock();return sizeof w;
 }
+/* an older project's head, its first n scenes' slots and envelopes, and their beats from rsv's nibbles, as today's (proj:
+ * the defaults already, so the scenes added since stay at their recipes and their beats) */
+#define PROJECT_FROM_OLD(o,n) do{int i_;\
+ proj.magic=(o)->magic;proj.format=(o)->format;memcpy(proj.par,(o)->par,sizeof proj.par);proj.pool=(o)->pool;\
+ proj.leds=(o)->leds;proj.piece=(o)->piece;proj.screen=(o)->screen;proj.rsv0=(o)->rsv0;\
+ for(i_=0;i_<(n);i_++){proj.slot[i_]=(o)->slot[i_];memcpy(proj.envelope[i_],(o)->envelope[i_],sizeof proj.envelope[i_]);proj.beat[i_]=(uint8_t)project_rsv_beat((o)->rsv,(unsigned)i_);}\
+ proj.rsv[10]=(o)->rsv[10];}while(0)
+static void project_from20(const project20_t *o){PROJECT_FROM_OLD(o,PROJECT20_N);}   /* (its ten desktop scenes' rsv bytes unused then) */
+static void project_from30(const project30_t *o){PROJECT_FROM_OLD(o,PROJECT30_N);}
+#undef PROJECT_FROM_OLD
+static int envelopes_ok(const uint8_t (*e)[EN_ENV_LAYERS][4],int n){int i,l,k;for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(e[i][l][k]>128)return 0;return 1;}
 API int pc_load(const uint8_t *data,int len){
- static pc_saved20 s20;static pc_saved_v9 s9;static project_t prior;
- pc_saved_v8 *const s8p=&s9.v8;pc_saved_v7 *const s7p=&s9.v8.v7;
+ static pc_saved20 s20;static pc_saved_v9 s9;static pc_saved_v10 s10;static project_t prior;
+ static int8_t cs[NPIECES][2];static int16_t sau[NPIECES][SAU_SETS][PT_NSAU];
  pc_head h;pc_direction d={0,70,85,7391,70};const pc_planner *plan;int32_t gain,ans=0;int i,l,k,n;int32_t bank[4]={0,0,0,0};
- static int8_t cs[NPIECES][2];
  if(len<(int)sizeof h)return -1;
  memcpy(&h,data,sizeof h);
  if(h.magic!=0x3150434e||h.size!=(uint32_t)len||h.hash!=checksum(data+16,len-16))return -1;
+ memset(cs,-1,sizeof cs);                         /* (before v8: no cast, no answers: as it sounded) */
+ for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)sau[i][l][k]=PT_SAU_OWN;   /* (before v9: the voices' own) */
  if(h.version>=1&&h.version<=6){
   static const int size[7]={0,sizeof(pc_saved20),sizeof(pc_saved_v2),sizeof(pc_saved_v3),sizeof(pc_saved_v4),sizeof(pc_saved_v5),sizeof(pc_saved_v6)};
   if(len!=size[h.version])return -1;
@@ -251,32 +268,41 @@ API int pc_load(const uint8_t *data,int len){
   else if(h.version>=3)memcpy(&d,data+sizeof s20,sizeof d);
   if(h.version==6){memcpy(bank,data+offsetof(pc_saved_v6,bank),sizeof bank);}
   plan=&s20.plan;gain=s20.gain;n=PROJECT20_N;
-  for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s20.project.envelope[i][l][k]>128)return -1;
+  if(!envelopes_ok((const uint8_t(*)[EN_ENV_LAYERS][4])s20.project.envelope,n)||s20.project.piece>=n)return -1;
  }
  else if(h.version>=7&&h.version<=9){
+  pc_saved_v8 *const s8p=&s9.v8;pc_saved_v7 *const s7p=&s9.v8.v7;
   if(len!=(int)(h.version==7?sizeof(pc_saved_v7):h.version==8?sizeof(pc_saved_v8):sizeof s9))return -1;
   memset(&s9,0,sizeof s9);memcpy(&s9,data,(size_t)len);
-  d=s7p->direction;memcpy(bank,s7p->bank,sizeof bank);plan=&s7p->legacy.plan;gain=s7p->legacy.gain;n=NPIECES;
-  for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s7p->legacy.project.envelope[i][l][k]>128)return -1;
+  d=s7p->direction;memcpy(bank,s7p->bank,sizeof bank);plan=&s7p->legacy.plan;gain=s7p->legacy.gain;n=PROJECT30_N;
+  if(!envelopes_ok((const uint8_t(*)[EN_ENV_LAYERS][4])s7p->legacy.project.envelope,n)||s7p->legacy.project.piece>=n)return -1;
+  if(h.version>=8){
+   ans=s8p->answers;
+   for(i=0;i<NPIECES;i++){if(i<n){cs[i][0]=s8p->cast[i][0];cs[i][1]=s8p->cast[i][1];}else{cs[i][0]=(int8_t)en_piece_cast(i,1);cs[i][1]=(int8_t)en_piece_cast(i,2);}}   /* (the scenes added since: their factory cast) */
+  }
+  if(h.version>=9)for(i=0;i<n;i++)memcpy(sau[i],s9.saurus[i],sizeof sau[i]);
+ }
+ else if(h.version==10){
+  if(len!=(int)sizeof s10)return -1;
+  memcpy(&s10,data,sizeof s10);
+  d=s10.direction;memcpy(bank,s10.bank,sizeof bank);plan=&s10.legacy.plan;gain=s10.legacy.gain;n=NPIECES;
+  if(!envelopes_ok((const uint8_t(*)[EN_ENV_LAYERS][4])s10.legacy.project.envelope,n))return -1;
+  for(i=0;i<n;i++)if(s10.legacy.project.beat[i]>=EN_NBEAT)return -1;
+  memcpy(cs,s10.cast,sizeof cs);ans=s10.answers;memcpy(sau,s10.saurus,sizeof sau);
  }
  else return -1;
- memset(cs,-1,sizeof cs);                         /* (before v8: no cast, no answers: as it sounded) */
- if(h.version>=8){
-  memcpy(cs,s8p->cast,sizeof cs);ans=s8p->answers;
-  if(ans<0||ans>100)return -1;
-  for(i=0;i<NPIECES;i++)for(k=0;k<2;k++)if(cs[i][k]<-1||cs[i][k]>=PT_NCALL)return -1;
- }
- if(h.version>=9){for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)if(!saurus_valid(k,s9.saurus[i][l][k]))return -1;}
- else for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)s9.saurus[i][l][k]=PT_SAU_OWN;   /* (before v9: the voices' own) */
+ if(ans<0||ans>100)return -1;
+ for(i=0;i<NPIECES;i++)for(k=0;k<2;k++)if(cs[i][k]<-1||cs[i][k]>=PT_NCALL)return -1;
+ for(i=0;i<NPIECES;i++)for(l=0;l<SAU_SETS;l++)for(k=0;k<PT_NSAU;k++)if(!saurus_valid(k,sau[i][l][k]))return -1;
  for(i=0;i<4;i++)if(bank[i]<0||bank[i]>100)return -1;
  if(d.enabled<0||d.enabled>1||d.strength<0||d.strength>100||d.space<0||d.space>100||d.seed<1||d.development<0||d.development>100||(d.enabled&&plan->enabled))return -1;
  if(plan->count<0||plan->count>PC_PLAN_EVENTS||plan->theme_count>8||plan->theme_next>=8||plan->enabled<0||plan->enabled>1||plan->variation<0||plan->variation>100||plan->space<0||plan->space>100||plan->memory<0||plan->memory>100||plan->register_oct<-2||plan->register_oct>2||gain<0||gain>4096)return -1;
  for(i=0;i<plan->count;i++)if(plan->events[i].tick>=PC_PLAN_TICKS||plan->events[i].degree>6||!plan->events[i].duration||plan->events[i].section>3)return -1;
  pc_lock();prior=proj;
- if(h.version>=7)proj=s7p->legacy.project;
- else{if(s20.project.piece>=PROJECT20_N){pc_unlock();return -1;}project_defaults();project_from20(&s20.project);}
+ if(h.version==10)proj=s10.legacy.project;
+ else{project_defaults();if(h.version>=7)project_from30(&s9.v8.v7.legacy.project);else project_from20(&s20.project);}
  if(!project_valid()){proj=prior;pc_unlock();return -1;}
- tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;memcpy(saurus,s9.saurus,sizeof saurus);en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();apply_cast();apply_saurus();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
+ tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;memcpy(saurus,sau,sizeof saurus);en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();apply_cast();apply_saurus();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }
 
 #include "tool_groups.h"

@@ -16,7 +16,7 @@ from collections import Counter
 
 PARTS = ["lead", "bass", "accomp", "drums"]
 JOBS = ["opening", "statement", "answer", "suspension", "continuation", "arrival", "transition", "withdrawal"]
-MOODS = ["still", "dark", "tense", "searching", "grand", "wild"]
+MOODS = ["still", "dark", "tense", "searching", "grand", "wild", "western"]
 TEMPOS = ["slow", "mid", "fast"]
 FORMS = ["idea", "answer", "restrained", "intense", "short", "long"]
 REQUIRED = FORMS[:4]
@@ -200,6 +200,9 @@ def check_form(fam, form, ts):
     ns = notes_of(ts)
     if not ns:
         raise err("no notes")
+    if part in ("bass", "accomp") and any(t[1] % 2 for t in ts):
+        raise err("a length of an odd number of sixteenths: the sequences step in eighths, so every bass and "
+                  "accompaniment length is even")
     if part == "drums":
         if job != "transition" and ns[0][1] != 0:
             raise err("the first hit is not on beat 1")

@@ -18,13 +18,14 @@
 #include <time.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
-#include "project20.h"
+#include "test_files.h"
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
 void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int); int pc_scene_current(void);
 int pc_cast_get(int); void pc_cast_set(int, int); int pc_answers_get(void); void pc_answers_set(int); void pc_cast_clear(void);
 int pc_creature_count(void); const char *pc_creature_name(int); int en_piece_cast(int, int); void pc_tool_action(int);
+int pc_beat(void); void pc_beat_set(int); int pc_scene_count(void);
 void en_desktop_lead_note(int note, int velocity);
 
 static int fails;
@@ -371,49 +372,68 @@ static void dino(void)
                l == PT_LEAD ? "mono" : "poly", worst, cen, med[nm / 2], l == PT_DRONE ? "; it holds" : "");
     }
 }
-/* ---- projects: a modelled voice is kept; v7 keeps every scene (the ten desktop scenes too) and each part's Bank; the
- * 20-scene versions open with the ten at their recipes: v6 with its Banks, v3 with the Bank at 0, the recorded-
- * instrument test builds' v4 and v5; a Bank out of range, a short file and a 20-scene file on a 21st scene are refused */
-static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
-static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
-static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
-/* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
-static int as_v8(const uint8_t *v9, int n9, uint8_t *out)
-{
-    const int n8 = n9 - EN_NPIECES * 7 * PT_NSAU * 2;
-    memmove(out, v9, (size_t)n8);
-    seal(out, 8u, n8);
-    return n8;
-}
-/* a v8 file as v7: the creatures (each scene's cast, 2 bytes, and Answers, 4) left out */
-static int as_v7(const uint8_t *v8, int n8, uint8_t *out)
-{
-    const int n7 = n8 - (EN_NPIECES * 2 + 4);
-    memcpy(out, v8, (size_t)n7);
-    seal(out, 7u, n7);
-    return n7;
-}
-/* a v7 file as the 20-scene v6 (project20.h): the ten scenes' slots and envelopes left out */
-static int as_v6(const uint8_t *v7, int n7, uint8_t *out)
-{
-    const int P = 16, S = (int)offsetof(project_t, slot), E = (int)offsetof(project_t, envelope),
-              R = (int)offsetof(project_t, rsv), SL = (int)sizeof(slot_t), EN = EN_ENV_LAYERS * 4;
-    int o = 0;
-    memcpy(out, v7, (size_t)(P + S)), o = P + S;
-    memcpy(out + o, v7 + P + S, (size_t)(20 * SL)), o += 20 * SL;
-    memcpy(out + o, v7 + P + E, (size_t)(20 * EN)), o += 20 * EN;
-    memcpy(out + o, v7 + P + R, (size_t)(n7 - (P + R))), o += n7 - (P + R);
-    seal(out, 6u, o);
-    return o;
-}
+/* ---- projects: a modelled voice is kept; v10 keeps every scene (the 42) and each one's beat, and each part's Bank;
+ * v9 opens with its thirty, the twelve at their recipes; the 20-scene versions open with the rest at their recipes: v6
+ * with its Banks, v3 with the Bank at 0, the recorded-instrument test builds' v4 and v5; a Bank out of range, a short
+ * file and a 20-scene file on a 21st scene are refused. The older files are written from today's (test_files.h) */
 static void files(void)
 {
-    static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20];
+    static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20], v9[1 << 20];
     static int16_t rp[P_NPARAMS];
     const int p = pc_voice_param(2), v = EN_NBV + MEND[2] - 1;   /* (the last modelled Lead) */
     int n, n6, ver, i;
     uint16_t pool;
-    CHECK(sizeof(project_t) - sizeof(project20_t) == 10 * (sizeof(slot_t) + EN_ENV_LAYERS * 4), "the ten scenes' room");
+    CHECK(offsetof(project_t, rsv) - offsetof(project20_t, rsv) == 22 * (sizeof(slot_t) + EN_ENV_LAYERS * 4) &&
+          offsetof(project_t, rsv) - offsetof(project30_t, rsv) == 12 * (sizeof(slot_t) + EN_ENV_LAYERS * 4),
+          "the 22 and 12 scenes' room");
+    CHECK(EN_NPIECES == 42 && pc_scene_count() == 42, "%d scenes, not 42", pc_scene_count());
+    pc_init();
+    {                                            /* (each scene's beat its own, kept with the project: v10, 19 November
+                                                  * 2026; the 20, the 30 and the 42 each in their place) */
+        static const int SC[3] = {5, 25, 35};
+        for (i = 0; i < 3; i++) {
+            pc_scene(SC[i]);
+            CHECK(pc_beat() == en_piece_beat(SC[i]), "%s's beat %d, not its recipe's %d", en_piece_name(SC[i]), pc_beat(),
+                  en_piece_beat(SC[i]));
+            pc_beat_set((en_piece_beat(SC[i]) + 3 + i) % EN_NBEAT);
+        }
+        pc_scene(2);                             /* (a scene the older versions have) */
+        n = pc_save(v9, sizeof v9);
+        pc_init();
+        CHECK(pc_load(v9, n) == 0, "v10 with beats set does not open");
+        for (i = 0; i < 3; i++) {
+            pc_scene(SC[i]);
+            CHECK(pc_beat() == (en_piece_beat(SC[i]) + 3 + i) % EN_NBEAT, "v10: %s's beat not kept (%d)", en_piece_name(SC[i]),
+                  pc_beat());
+        }
+        for (i = 0; i < EN_NPIECES; i++)
+            if (i != 5 && i != 25 && i != 35) {
+                pc_scene(i);
+                CHECK(pc_beat() == en_piece_beat(i), "v10: %s's beat moved (%d)", en_piece_name(i), pc_beat());
+            }
+        memcpy(old, v9, (size_t)n);              /* (a beat past the list: refused) */
+        old[16 + offsetof(project_t, beat) + 40] = EN_NBEAT;
+        seal(old, 10u, n);
+        CHECK(pc_load(old, n) != 0, "v10: a beat past the list opens");
+        n = as_v9(v9, n, old);                   /* (v9: the thirty's beats from rsv, the twelve at their recipes) */
+        pc_init();
+        CHECK(pc_load(old, n) == 0, "a v9 project does not open");
+        for (i = 0; i < EN_NPIECES; i++) {
+            const int want = i == 5 || i == 25 ? (en_piece_beat(i) + 3 + (i == 25)) % EN_NBEAT : en_piece_beat(i);
+            pc_scene(i);
+            CHECK(pc_beat() == want, "v9: %s's beat %d, not %d", en_piece_name(i), pc_beat(), want);
+        }
+        n = as_v6(old, as_v7(old, as_v8(old, n, old), old), v6);   /* (v6: the twenty's from rsv, the rest at recipes) */
+        pc_init();
+        CHECK(pc_load(v6, n) == 0, "a v6 project does not open");
+        for (i = 0; i < EN_NPIECES; i++) {
+            const int want = i == 5 ? (en_piece_beat(i) + 3) % EN_NBEAT : en_piece_beat(i);
+            pc_scene(i);
+            CHECK(pc_beat() == want, "v6: %s's beat %d, not %d", en_piece_name(i), pc_beat(), want);
+        }
+        printf("ok: each scene's beat kept (v10, all 42); a v9 project opens with its thirty's, a v6 with its twenty's, "
+               "the rest at their recipes; a beat past the list refused\n");
+    }
     pc_init();
     pc_scene(25);                                /* (a desktop scene, as left: its tempo moved) */
     pc_set(P_TEMPO, 77);
@@ -449,10 +469,15 @@ static void files(void)
         pc_answers_set(73);
         pc_scene(3);
         pc_cast_set(2, 8);
-        n8 = as_v8(d8, pc_save(d8, sizeof d8), d8);   /* (v9's SAURUS controls: test_saurus.c) */
+        n8 = as_v8(v9, as_v9(d8, pc_save(d8, sizeof d8), v9), d8);   /* (v9's SAURUS controls: test_saurus.c) */
         pc_init();
         CHECK(pc_load(d8, n8) == 0 && pc_answers_get() == 73, "v8: Answers not kept (%d)", pc_answers_get());
         CHECK(pc_cast_get(2) == 8, "v8: scene 3's Creature 3 not kept (%d)", pc_cast_get(2));
+        for (i = 30; i < EN_NPIECES; i++) {      /* (the scenes added since: their own cast) */
+            pc_scene(i);
+            CHECK(pc_cast_get(1) == en_piece_cast(i, 1) && pc_cast_get(2) == en_piece_cast(i, 2),
+                  "v8: %s opens with cast %d %d, not its own", en_piece_name(i), pc_cast_get(1), pc_cast_get(2));
+        }
         pc_scene(7);
         CHECK(pc_cast_get(1) == PT_NCALL - 1 && pc_cast_get(2) == -1, "v8: scene 7's cast not kept (%d %d)", pc_cast_get(1),
               pc_cast_get(2));
@@ -468,11 +493,11 @@ static void files(void)
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: Answers of 101 opens");
         memcpy(old, d8, (size_t)n8);
-        old[n8 - 4 - EN_NPIECES * 2] = (uint8_t)PT_NCALL;
+        old[n8 - 4 - PROJECT30_N * 2] = (uint8_t)PT_NCALL;
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: a creature past the list opens");
         CHECK(pc_load(d8, n8 - 1) != 0, "a short v8 project opens");
-        n = as_v8(data, n, data);
+        n = as_v8(v9, as_v9(data, n, v9), data);
         n = as_v7(data, n, old);                 /* (v7: no cast, no answers, as it sounded) */
         memcpy(data, old, (size_t)n);
         pc_init();
@@ -529,8 +554,8 @@ static void files(void)
         put32(old + 8, (uint32_t)(len - 1));
         CHECK(pc_load(old, len - 1) != 0, "a short v%d project opens", ver);
     }
-    printf("ok: projects keep a modelled voice, every scene and the Bank (v7); v6, v3, v4 and v5 projects open with the "
-           "ten desktop scenes at their recipes\n");
+    printf("ok: projects keep a modelled voice, every scene and the Bank (v10, and v7); v6, v3, v4 and v5 projects open "
+           "with the scenes added since at their recipes\n");
 }
 
 /* ---- legato on a modelled Lead (voice.c's mono_play: a new note on the held one, no note-on): the new note's own

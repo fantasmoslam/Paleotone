@@ -27,7 +27,7 @@ family accomp.continuation.fan-01
   idea        0/2 4/2 7/2 9/2 7/2 4/2 2/4
   answer      0/2 4/2 2/2 0/2 4/8
   restrained  0/4 4/4 2/8
-  intense     0/1 4/1 7/1 9/1 11/2 9/2 7/2 4/2 2/4
+  intense     0/2 4/2 7/2 9/2 11/2 9/2 7/2 4/2 2/4
 
 family drums.statement.march-01
   part     drums

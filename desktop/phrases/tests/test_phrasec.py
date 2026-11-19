@@ -64,6 +64,12 @@ expect("id's part and job must match", text(fid="bass.statement.t-01"), "must ma
 expect("unknown part", text(fid="horn.statement.t-01", part="horn"), "is not <part>")
 expect("unknown job", text(fid="lead.ending.t-01", job="ending"), "job 'ending'")
 expect("unknown mood", text(mood="happy"), "mood must be")
+expect("the western mood (the western scenes' families)", text(mood="western grand"), None)
+expect("a bass length off the eighths", text(fid="bass.statement.t-01", part="bass", idea="0/3 0/1 0/4 4/8",
+       answer="0/4 2/4 0/8", restrained="0/8 4/8", intense="0/2 0/2 4/4 2/4 4/4"), "the sequences step in eighths")
+expect("an accompaniment length off the eighths", text(fid="accomp.statement.t-01", part="accomp",
+       idea="4/1 4/1 4/2 2/4 4/8", answer="4/4 2/4 0/8", restrained="4/8 2/8", intense="4/2 4/2 2/4 4/4 7/4"),
+       "the sequences step in eighths")
 expect("unknown tempo", text(tempo="presto"), "tempo must be")
 expect("answers must be jobs", text(answers="call"), "answers must be jobs")
 expect("unknown line", text(extra="colour red"), "unknown line")

@@ -14,6 +14,7 @@
 #include "../firmware/src/pt/pt.h"
 
 void en_midi_out(uint32_t s, uint32_t a, uint32_t b) { (void)s; (void)a; (void)b; }
+void pt_host_seed(uint32_t s);
 extern volatile uint32_t en_crt_calls[4], en_crt_answers, en_crt_lead_answers, en_crt_over, en_crt_in_phrase, en_crt_same;
 extern volatile int8_t en_crt_now, en_crt_dist;
 extern volatile int16_t en_crt_creature;
@@ -174,36 +175,40 @@ int main(void)
     {
         double e[3] = {0}, dd[3] = {0}, lr[3][2] = {{0}}, quiet = 0;
         long n[3] = {0}, b, nq = 0;
-        int j;
+        int j, run;
         float lp = 0.0f;                          /* (brightness: the share above about 400 Hz) */
-        scene(0, 99);
-        en_set(P_CHORD, 0), en_set(P_SEQ, 0), en_set(P_SEQ2, 0), en_set(P_LEAD, 0), en_set(P_SKLEVEL, 0);
-        en_set(P_CRACKLE, 0), en_set(P_REVERB, 0), en_set(P_ECHO, 0), en_set(P_CLLEVEL, 60), en_set(P_CLCHANCE, 100);
-        en_set(P_CLVOICE, 13);                    /* (the Ptero: a bright one, its tone filtered as it goes) */
-        en_mute(EN_M_CHORD | EN_M_PINGS | EN_M_BASS | EN_M_KICK | EN_M_HATS | EN_M_NOISE);   /* (all but the calls) */
-        en_desktop_cast(13, 13);
-        en_desktop_answers(0);
-        en_calls_auto(1);
-        en_play(1);
-        for (b = 0; b < (long)(600.0 * 44100.0 / 256.0); b++) {
-            en_render(pcm, 256, 2048);
-            if (en_crt_now < 0 || en_crt_dist < 0 || en_crt_dist > 2) {
-                for (j = 0; j < 512; j++) {
-                    const double x = (double)pcm[j] / 8388608.0;
-                    quiet += x * x;
+        for (run = 0; run < 3; run++) {           /* (three runs, each from known dice, whatever played before: the
+                                                  * creature's calls vary call to call, so a level is many calls') */
+            pt_host_seed(0x1234567u + (uint32_t)run);
+            scene(0, 99 + run);
+            en_set(P_CHORD, 0), en_set(P_SEQ, 0), en_set(P_SEQ2, 0), en_set(P_LEAD, 0), en_set(P_SKLEVEL, 0);
+            en_set(P_CRACKLE, 0), en_set(P_REVERB, 0), en_set(P_ECHO, 0), en_set(P_CLLEVEL, 60), en_set(P_CLCHANCE, 100);
+            en_set(P_CLVOICE, 13);                    /* (the Ptero: a bright one, its tone filtered as it goes) */
+            en_mute(EN_M_CHORD | EN_M_PINGS | EN_M_BASS | EN_M_KICK | EN_M_HATS | EN_M_NOISE);   /* (all but the calls) */
+            en_desktop_cast(13, 13);
+            en_desktop_answers(0);
+            en_calls_auto(1);
+            en_play(1);
+            for (b = 0; b < (long)(600.0 * 44100.0 / 256.0); b++) {
+                en_render(pcm, 256, 2048);
+                if (en_crt_now < 0 || en_crt_dist < 0 || en_crt_dist > 2) {
+                    for (j = 0; j < 512; j++) {
+                        const double x = (double)pcm[j] / 8388608.0;
+                        quiet += x * x;
+                    }
+                    nq++;
+                    continue;
                 }
-                nq++;
-                continue;
+                d = en_crt_dist;
+                for (j = 0; j < 256; j++) {
+                    const float l = (float)pcm[2 * j] / 8388608.0f, r = (float)pcm[2 * j + 1] / 8388608.0f, m = l + r;
+                    e[d] += (double)m * m;
+                    lp += 0.055f * (m - lp);
+                    dd[d] += (double)(m - lp) * (m - lp);
+                    lr[d][0] += (double)l * l, lr[d][1] += (double)r * r;
+                }
+                n[d]++;
             }
-            d = en_crt_dist;
-            for (j = 0; j < 256; j++) {
-                const float l = (float)pcm[2 * j] / 8388608.0f, r = (float)pcm[2 * j + 1] / 8388608.0f, m = l + r;
-                e[d] += (double)m * m;
-                lp += 0.055f * (m - lp);
-                dd[d] += (double)(m - lp) * (m - lp);
-                lr[d][0] += (double)l * l, lr[d][1] += (double)r * r;
-            }
-            n[d]++;
         }
         printf("between calls: %.1f dB\n", 10.0 * log10(quiet / (double)(nq ? nq : 1) / 512.0 + 1e-30));
         for (d = 0; d < 3; d++) {

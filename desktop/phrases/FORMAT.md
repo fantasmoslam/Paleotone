@@ -24,7 +24,9 @@ family lead.statement.ridge-01
 - `part`: `lead`, `bass`, `accomp` or `drums`.
 - `job`: what the phrase does in the music. One of `opening`, `statement`, `answer`, `suspension`,
   `continuation`, `arrival`, `transition`, `withdrawal`.
-- `mood`: one or more of `still`, `dark`, `tense`, `searching`, `grand`, `wild`.
+- `mood`: one or more of `still`, `dark`, `tense`, `searching`, `grand`, `wild`, `western`. A `western` family is
+  drawn only in the western scenes (their moods include it), three draws in four there; every other scene never
+  draws one.
 - `tempo`: `any`, or the tempos it suits, any of `slow` (under 80 BPM), `mid` (80 to 112) and `fast` (over 112).
 - `answers`: the jobs this family may answer when another part (or the Lead itself) has just played one. Optional.
 - `scales`: `all` (the default) or `7`, to keep a family out of five-note scenes when it can't keep its shape there.
@@ -66,6 +68,8 @@ more than a quarter of its notes, the family must say `scales 7`.
 
 The checker enforces these on every form, and on every family in every mode and every chord root.
 
+0. **The grid.** The sequences (bass and accompaniment) step in eighths, so every length in their forms is even
+   (2, 4, 6 ... sixteenths). The Lead and the drums play sixteenths.
 1. **Size.** Lead forms up to 16 entries (notes and rests; a ',' breath is a sixteenth's rest, so it counts as one)
    and 4 bars; bass and accompaniment up to 32 entries and 4 bars; drums up to 32 entries and 2 bars.
 2. **Held notes are chord tones.** A note of a dotted eighth or longer (6 sixteenths) is on the chord (degree 0, 2
