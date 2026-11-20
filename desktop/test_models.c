@@ -8,8 +8,10 @@
  *   gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp \
  *       -o test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c ptd.o -lm
  *   test_models                         the checks
- *   test_models --render L K NOTE VEL SECS GATE    raw float32 mono of one note on layer L's sound K, to stdout
- *                                                  (desktop/sound-library/model/verify.py compares it to the recording) */
+ *   test_models --render L K NOTE VEL SECS GATE [amp]   raw float32 mono of one note on layer L's sound K, to stdout
+ *                                                  (desktop/sound-library/model/verify.py compares it to the recording;
+ *                                                  an electric guitar straight, as recorded, or with "amp" through
+ *                                                  its amp and cabinet) */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +28,7 @@ void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int); 
 int pc_cast_get(int); void pc_cast_set(int, int); int pc_answers_get(void); void pc_answers_set(int); void pc_cast_clear(void);
 int pc_creature_count(void); const char *pc_creature_name(int); int en_piece_cast(int, int); void pc_tool_action(int);
 void en_desktop_lead_note(int note, int velocity);
+extern volatile int ga_off;                      /* (gtr_amp.c: 1 plays the electric guitars straight, no amp) */
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -184,8 +187,8 @@ static int render_mode(int argc, char **argv)
     const int l = atoi(argv[2]), k = atoi(argv[3]), note = atoi(argv[4]), vel = atoi(argv[5]);
     const float secs = (float)atof(argv[6]), gate = (float)atof(argv[7]);
     int n;
-    (void)argc;
     en_init();
+    ga_off = !(argc > 8 && !strcmp(argv[8], "amp"));   /* (the guitars straight, as recorded, unless "amp") */
     n = one(l, k, &note, 1, vel, gate, secs);
     fwrite(buf, sizeof(float), (size_t)n, stdout);
     return 0;
@@ -527,6 +530,32 @@ static void files(void)
     }
     printf("ok: projects keep a modelled voice, every scene and the Bank (v7); v6, v3, v4 and v5 projects open with the "
            "ten desktop scenes at their recipes\n");
+    {   /* v10 (the guitars after the Whistler): a guitar kept; a v9 project's Rex Roar, on the Lead and in a scene,
+         * opens as Rex Roar (five on); its other Lead voices where they were */
+        const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1, whis = EN_NBV + MEND[2] - 6;
+        pc_init();
+        pc_scene(4);
+        pc_set(p, g0);
+        pc_scene(2);
+        pc_set(p, g0);
+        n = pc_save(data, sizeof data);
+        pc_init();
+        CHECK(data[4] == 10 && pc_load(data, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));
+        seal(data, 9u, n);                       /* (the same as v9: g0 was Rex Roar's place) */
+        pc_init();
+        CHECK(pc_load(data, n) == 0 && pc_get(p) == rex, "v9: Rex Roar opens as %d, not Rex Roar (%d)", pc_get(p), rex);
+        pc_scene(4);
+        CHECK(pc_get(p) == rex, "v9: scene 4's Rex Roar opens as %d", pc_get(p));
+        pc_init();
+        pc_scene(2);
+        pc_set(p, whis);
+        n = pc_save(data, sizeof data);
+        seal(data, 9u, n);
+        pc_init();
+        CHECK(pc_load(data, n) == 0 && pc_get(p) == whis, "v9: the Whistler opens as %d", pc_get(p));
+        printf("ok: v10 keeps a guitar; a v9 project's Rex Roar opens as Rex Roar, on the Lead and in its scenes, and its "
+               "Whistler as the Whistler\n");
+    }
 }
 
 /* ---- legato on a modelled Lead (voice.c's mono_play: a new note on the held one, no note-on): the new note's own
@@ -777,8 +806,8 @@ static void whistler(void)
                 CHECK(strcmp(pt_name(l, k), "Whistler") != 0, "the Whistler on %s's list", LNAME[l]);
     if ((w = lead_of("Whistler")) < 0 || (tr = lead_of("Trumpet")) < 0)
         return;
-    CHECK(w == MEND[PT_LEAD] - 1, "the Whistler not the Lead's last modelled sound (%d of %d): a saved Lead voice moved", w,
-          MEND[PT_LEAD]);
+    CHECK(w == BASE[PT_LEAD] + 18, "the Whistler not the Lead's 19th modelled sound (%d): a saved Lead voice moved",
+          w - BASE[PT_LEAD] + 1);
     one(PT_LEAD, w, C5, 1, 100, 2.0f, 2.2f);
     rw = rms(buf, a, b);
     spec(buf, a, N);
@@ -804,8 +833,187 @@ static void whistler(void)
     rt = rms(buf, a, b);
     CHECK(rw > 0.0 && rw <= rt * 1.12, "Whistler C5 %.1f dB against the Trumpet's (err quiet: at most +1)",
           20.0 * log10(rw / rt));
-    printf("ok: the Whistler: on the Lead only, last; an almost pure tone with breath about it; %.1f dB against the "
+    printf("ok: the Whistler: on the Lead only, 19th as saved; an almost pure tone with breath about it; %.1f dB against the "
            "Trumpet\n", 20.0 * log10(rw / rt));
+}
+
+/* ---- the electric guitars (20 November 2026): five guitars recorded direct, measured, the Lead's last five modelled
+ * sounds (after the Whistler; Rex Roar after them), played into gtr_amp.c's amp and 4x12 cabinet. The amp after the
+ * track's ADSR, before LEVEL; the Lead's other sounds not through it; it compresses (the note sustains, its peaks
+ * held down) and its cabinet leaves little above 7 kHz; the tail rings out, then silence; Quiet stops it at once;
+ * the ADSR after the preamp (a swell through the gain); a soft key quieter; the bend and glide reach it; in tune (the generic check); the controls through the
+ * instrument (whole_one) */
+static const char *const GTR[5] = {"MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr"};
+static double crest(const float *x, int a, int b)
+{
+    double pk = 0.0;
+    int i;
+    for (i = a; i < b; i++)
+        pk = fabs(x[i]) > pk ? fabs(x[i]) : pk;
+    return pk / (rms(x, a, b) + 1e-12);
+}
+static double above(const float *x, int a, int N, double f)   /* dB of its power above f */
+{
+    double hi = 0.0, all = 0.0;
+    int i;
+    spec(x, a, N);
+    for (i = 1; i < N / 2; i++) {
+        const double p = (double)re[i] * re[i];
+        all += p;
+        if ((double)i * SR / N > f)
+            hi += p;
+    }
+    return 10.0 * log10(hi / (all + 1e-30) + 1e-30);
+}
+static void guitars(void)
+{
+    static const int A2[] = {45}, A3[] = {57}, E4[] = {64};
+    static const int *const NOTE[3] = {A2, A3, E4};
+    int g, k, i, j, kg[5];
+    for (g = 0; g < 5; g++) {
+        kg[g] = MEND[PT_LEAD] - 5 + g;
+        CHECK(!strcmp(pt_name(PT_LEAD, kg[g]), GTR[g]), "the Lead's modelled sound %d is %s, not %s", kg[g],
+              pt_name(PT_LEAD, kg[g]), GTR[g]);
+        for (j = 0; j < 4; j++)
+            if (j != PT_LEAD)
+                for (k = BASE[j]; k < MEND[j]; k++)
+                    CHECK(strcmp(pt_name(j, k), GTR[g]) != 0, "%s on %s's list", GTR[g], LNAME[j]);
+    }
+    CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1), "Rex Roar"),
+          "the guitars not between the Whistler and Rex Roar");
+    for (g = 0; g < 5; g++) {
+        double sus[2], cr[2], top = 0.0, lo_note = 0.0;
+        for (i = 0; i < 3; i++) {
+            for (j = 0; j < 2; j++) {   /* (j 0: straight; 1: through the amp) */
+                const int n = (ga_off = !j, one(PT_LEAD, kg[g], NOTE[i], 1, 100, 2.0f, 2.0f));
+                (void)n;
+                sus[j] = rms(buf, (int)(1.5 * SR), (int)(1.9 * SR)) / (rms(buf, SR / 20, SR / 4) + 1e-12);
+                cr[j] = crest(buf, SR / 20, (int)(1.9 * SR));
+                if (j) {
+                    const double t = above(buf, SR / 2, 32768, 7000.0);
+                    top = t > top || i == 0 ? t : top;
+                    if (i == 0)
+                        lo_note = bright(buf, SR / 2, 32768);
+                }
+            }
+            ga_off = 0;
+            CHECK(sus[1] > sus[0] * 1.4, "%s note %d: the amp holds it no longer (%.1f vs %.1f dB at 1.5 s)", GTR[g],
+                  NOTE[i][0], 20.0 * log10(sus[1]), 20.0 * log10(sus[0]));
+            CHECK(cr[1] < cr[0], "%s note %d: the amp lets its peaks through (crest %.1f vs %.1f)", GTR[g], NOTE[i][0],
+                  cr[1], cr[0]);
+            printf("%s note %d: at 1.5 s %.1f dB (straight %.1f), crest %.1f (%.1f)\n", GTR[g], NOTE[i][0],
+                   20.0 * log10(sus[1]), 20.0 * log10(sus[0]), cr[1], cr[0]);
+        }
+        CHECK(top < -35.0, "%s: %.1f dB of it above 7 kHz (the cabinet)", GTR[g], top);
+        printf("ok: %s through the amp: it sustains and its peaks are held, %.1f dB above 7 kHz at most, A2 %.1f dB "
+               "above 1 kHz\n", GTR[g], top, lo_note);
+    }
+    {   /* the tail: let go, it rings out with the cabinet, then nothing; Quiet: nothing at once */
+        const int n = one(PT_LEAD, kg[0], A3, 1, 100, 1.0f, 4.0f);
+        int nz = 0;
+        for (i = n - SR; i < n; i++)
+            nz += buf[i] != 0.0f;
+        CHECK(!nz, "MetalGtr: %d samples sound 3 s after it let go", nz);
+        pt_quiet(PT_LEAD);
+        pt_sound(PT_LEAD, kg[0]);
+        pt_note_on(PT_LEAD, 57, 100, 0);
+        for (i = 0; i < SR / 2; i += 32)
+            pt_render(PT_LEAD, buf + i, 32);
+        pt_quiet(PT_LEAD);
+        memset(buf, 0, sizeof(float) * 4096);
+        for (i = 0; i < 4096; i += 32)
+            pt_render(PT_LEAD, buf + i, 32);
+        CHECK(rms(buf, 0, 4096) == 0.0, "MetalGtr: Quiet leaves the amp ringing (%g)", rms(buf, 0, 4096));
+        printf("ok: the amp's tail rings out after the note, then silence; Quiet stops it at once\n");
+    }
+    {   /* the Lead's other sounds not through it: the Nylon Gtr dies away as recorded (through the amp it would hold) */
+        const int kn = lead_of("Nylon Gtr");
+        double sn;
+        one(PT_LEAD, kn, A3, 1, 100, 2.0f, 2.0f);
+        sn = rms(buf, (int)(1.5 * SR), (int)(1.9 * SR)) / (rms(buf, SR / 20, SR / 4) + 1e-12);
+        CHECK(sn < 0.5, "Nylon Gtr holds as through the guitar amp (%.1f dB at 1.5 s)", 20.0 * log10(sn));
+        printf("ok: the Lead's other sounds do not go through the amp (Nylon Gtr %.1f dB at 1.5 s)\n", 20.0 * log10(sn));
+    }
+    {   /* the track's ADSR before the amp: a slow attack still swells; release lets it go */
+        double r_early, r_held;
+        pt_sound(PT_LEAD, kg[0]);
+        pt_envelope(PT_LEAD, 0, 100);   /* attack ~1.4 s */
+        one(PT_LEAD, kg[0], A3, 1, 110, 2.5f, 3.0f);
+        r_early = rms(buf, SR / 8, SR / 8 + 4096), r_held = rms(buf, (int)(1.6 * SR), (int)(1.6 * SR) + 4096);
+        pt_envelope(PT_LEAD, 0, -1);
+        pt_sound(PT_LEAD, 0);
+        CHECK(r_early < r_held * 0.5, "MetalGtr: a slow attack not slow through the amp (%.1f dB under)", 20.0 * log10(r_early / r_held));
+        printf("ok: the ADSR plays the guitar into the amp: a slow attack swells (%.1f dB at 125 ms)\n",
+               20.0 * log10(r_early / r_held));
+    }
+    {   /* a soft key: quieter (the string is darker, but the gain makes the highs again, as a real amp's: the
+         * brightness is printed, not checked) */
+        double rs, rl, cs, cl;
+        pt_desktop_expr(PT_LEAD, 1.0f, 40.0f, 0.0f, 0.3f);
+        one(PT_LEAD, kg[0], A3, 1, 100, 1.0f, 1.0f);
+        rs = rms(buf, SR / 4, SR / 4 + 8192), cs = bright(buf, SR / 4, 8192);
+        pt_desktop_expr(PT_LEAD, 1.0f, 40.0f, 0.0f, 1.0f);
+        one(PT_LEAD, kg[0], A3, 1, 100, 1.0f, 1.0f);
+        rl = rms(buf, SR / 4, SR / 4 + 8192), cl = bright(buf, SR / 4, 8192);
+        CHECK(rs < rl * 0.8, "MetalGtr: a soft key %.1f dB, %.1f vs %.1f dB above 1 kHz", 20.0 * log10(rs / rl), cs, cl);
+        printf("ok: a soft key plays MetalGtr %.1f dB quieter (%.1f vs %.1f dB above 1 kHz)\n",
+               20.0 * log10(rs / rl), cs, cl);
+    }
+    {   /* the bend and glide (the pitch, before the amp) */
+        int s;
+        double f;
+        pt_bend(PT_LEAD, 2.0f);
+        one(PT_LEAD, kg[0], A3, 1, 100, 1.6f, 1.7f);
+        f = f0_near(buf, SR / 2, 32768, hz(59));
+        CHECK(fabs(cents(f, hz(59))) < 10.0, "MetalGtr: bent 2 up, at %.1f Hz", f);
+        pt_bend(PT_LEAD, 0.0f);
+        pt_desktop_expr(PT_LEAD, 1.0f, 0.0f, 150.0f, 1.0f);
+        pt_quiet(PT_LEAD);
+        pt_sound(PT_LEAD, kg[0]);
+        pt_note_on(PT_LEAD, 55, 100, 0);
+        memset(buf, 0, sizeof buf);
+        for (s = 0; s < SR; s += 32) {
+            if (s <= SR / 2 && s + 32 > SR / 2)
+                pt_note_on(PT_LEAD, 62, 100, 0);
+            pt_render(PT_LEAD, buf + s, 32);
+        }
+        f = f0_auto(buf, SR / 2 + 1500, 1024, 150.0, 400.0);
+        pt_notes_off(PT_LEAD);
+        pt_desktop_expr(PT_LEAD, 1.0f, 40.0f, 0.0f, 1.0f);
+        CHECK(f < hz(62) * 0.97, "MetalGtr: glide 150 ms, at %.1f Hz 34 ms after (62 is %.1f)", f, hz(62));
+        {   /* a slur (legato, no glide): a hammer-on, the new pitch with no gap and no new attack */
+            double before, after, fs;
+            pt_desktop_expr(PT_LEAD, 1.0f, 0.0f, 0.0f, 1.0f);
+            pt_quiet(PT_LEAD);
+            pt_sound(PT_LEAD, kg[0]);
+            pt_note_on(PT_LEAD, 55, 100, 0);
+            memset(buf, 0, sizeof buf);
+            for (s = 0; s < 2 * SR; s += 32) {
+                if (s <= SR && s + 32 > SR)
+                    pt_note_on(PT_LEAD, 62, 100, 0);
+                pt_render(PT_LEAD, buf + s, 32);
+            }
+            pt_notes_off(PT_LEAD);
+            pt_desktop_expr(PT_LEAD, 1.0f, 40.0f, 0.0f, 1.0f);
+            before = rms(buf, SR - 2048, SR), after = rms(buf, SR + 512, SR + 2560);
+            fs = f0_near(buf, SR + SR / 4, 16384, hz(62));
+            CHECK(fabs(cents(fs, hz(62))) < 10.0, "MetalGtr: slurred to 62, at %.1f Hz", fs);
+            CHECK(after > before * 0.6 && after < before * 1.6, "MetalGtr: a slur %.1f dB against the note before",
+                  20.0 * log10(after / before));
+            printf("ok: the bend, the glide and a slur (a hammer-on: %.1f dB against the note before) reach the guitar\n",
+                   20.0 * log10(after / before));
+        }
+    }
+    {   /* the cost: a held note, amp and cabinet */
+        clock_t c0 = clock();
+        double t;
+        one(PT_LEAD, kg[0], A2, 1, 100, 9.0f, 10.0f);
+        t = (double)(clock() - c0) / CLOCKS_PER_SEC;
+        CHECK(t < 2.0, "MetalGtr: %.2f s CPU for 10 s", t);
+        printf("ok: a guitar note through the amp and cabinet: %.2f s CPU for 10 s of sound\n", t);
+    }
+    for (g = 0; g < 5; g++)
+        whole_one(PT_LEAD, kg[g]);
 }
 
 int main(int argc, char **argv)
@@ -1047,6 +1255,7 @@ int main(int argc, char **argv)
     legato();
     breath_bow();
     whistler();
+    guitars();
     printf("%s: modelled instruments\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }

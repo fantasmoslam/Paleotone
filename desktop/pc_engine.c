@@ -222,10 +222,23 @@ typedef struct {pc_saved_v3 v3;int32_t bank[4];} pc_saved_v6;
 typedef struct {pc_saved legacy;pc_direction direction;int32_t bank[4];} pc_saved_v7;
 /* v8 (18 November 2026): v7's and the creatures: each scene's cast and Answers. New saves are v8 */
 typedef struct {pc_saved_v7 v7;int8_t cast[NPIECES][2];int32_t answers;} pc_saved_v8;
-/* v9 (19 November 2026): v8's and SAURUS's controls, each scene's for each melodic track. New saves are v9 */
+/* v9 (19 November 2026): v8's and SAURUS's controls, each scene's for each melodic track */
 typedef struct {pc_saved_v8 v8;int16_t saurus[NPIECES][SAU_SETS][PT_NSAU];} pc_saved_v9;
+/* v10 (20 November 2026): v9's as it is; the Lead's list has the five electric guitars after the Whistler, so its
+ * sounds after them (Rex Roar) are five places on. A project before v10 opens with its Lead voices moved on to them.
+ * New saves are v10 */
+#define PC_V9_LEAD_MODELS 19                      /* (the Lead's modelled instruments before the guitars) */
+#define PC_V10_GUITARS (PT_NMD_LEAD - PC_V9_LEAD_MODELS)
+static void lead_voices_from_v9(project_t *p){
+ const int from=EN_NBV+22+PC_V9_LEAD_MODELS;    /* (v9's Lead sounds after its modelled ones: Rex Roar) */
+ int i;
+ int16_t *v[1+NPIECES];
+ v[0]=&p->par[P_LVOICE];
+ for(i=0;i<NPIECES;i++)v[1+i]=&p->slot[i].par[P_LVOICE];
+ for(i=0;i<1+NPIECES;i++)if(*v[i]>=from&&*v[i]<from+PT_NDN_LEAD)*v[i]=(int16_t)(*v[i]+PC_V10_GUITARS);
+}
 API int pc_save_size(void){return sizeof(pc_saved_v9);}
-API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i;if(cap<(int)sizeof w)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=9;s->head.size=sizeof w;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);s->head.hash=checksum((uint8_t*)&w+16,sizeof w-16);memcpy(out,&w,sizeof w);pc_unlock();return sizeof w;}
+API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i;if(cap<(int)sizeof w)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=10;s->head.size=sizeof w;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);s->head.hash=checksum((uint8_t*)&w+16,sizeof w-16);memcpy(out,&w,sizeof w);pc_unlock();return sizeof w;}
 /* a 20-scene project as today's: the ten desktop scenes at their recipes and their beats (proj: the defaults, already) */
 static void project_from20(const project20_t *o){
  int i,piece;
@@ -253,7 +266,7 @@ API int pc_load(const uint8_t *data,int len){
   plan=&s20.plan;gain=s20.gain;n=PROJECT20_N;
   for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s20.project.envelope[i][l][k]>128)return -1;
  }
- else if(h.version>=7&&h.version<=9){
+ else if(h.version>=7&&h.version<=10){
   if(len!=(int)(h.version==7?sizeof(pc_saved_v7):h.version==8?sizeof(pc_saved_v8):sizeof s9))return -1;
   memset(&s9,0,sizeof s9);memcpy(&s9,data,(size_t)len);
   d=s7p->direction;memcpy(bank,s7p->bank,sizeof bank);plan=&s7p->legacy.plan;gain=s7p->legacy.gain;n=NPIECES;
@@ -275,6 +288,7 @@ API int pc_load(const uint8_t *data,int len){
  pc_lock();prior=proj;
  if(h.version>=7)proj=s7p->legacy.project;
  else{if(s20.project.piece>=PROJECT20_N){pc_unlock();return -1;}project_defaults();project_from20(&s20.project);}
+ if(h.version<10)lead_voices_from_v9(&proj);
  if(!project_valid()){proj=prior;pc_unlock();return -1;}
  tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;memcpy(saurus,s9.saurus,sizeof saurus);en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();apply_cast();apply_saurus();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();return 0;
 }

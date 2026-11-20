@@ -37,6 +37,9 @@ IDIOM = {
 }
 PLUCKED = {"Tpt Stac", "Cello Stc", "Cello Plk", "Pizz", "Spiccato", "Nylon Gtr", "Bass VI", "VI Flat", "VI Mute",
            "VI Finger"}
+# the electric guitars (20 November 2026): plucked, but held by their amp (gtr_amp.c), and a slur on them is the
+# guitarist's hammer-on or pull-off (eng_model.c's legato: the string goes on at the new pitch, no new attack)
+AMPED = {"MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr"}
 CLASSES = ["holds", "fades", "short"]
 # each list's first modelled voice: its own voices, then the Paleotone sounds before the models (test_models.c's BASE)
 FIRST_MODEL = {"lead": 10 + 22, "seq": 17 + 26, "seq2": 18 + 38}
@@ -77,6 +80,8 @@ def main(argv):
         model = mods.get(name)
         is_model = model is not None and idx >= FIRST_MODEL[part]
         longest, gap, why = IDIOM.get(name, (0, 0, "")) if is_model else (0, 0, "")
+        if is_model and name in AMPED:
+            why = "plucked, held by its amp; a slur is a hammer-on"
         lo, hi = (model[1] - 3, model[2] + 3) if is_model else (0, 0)
         marks = MARK_SHORT | MARK_ACCENT
         if part == "lead":

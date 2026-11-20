@@ -62,21 +62,41 @@ Rest stops transport and permits tails; Silence stops notes and effects.
 ## Modelled instruments
 
 The Drone, Sequence, Lead and Sequence 2 voice lists end with instruments synthesized from recordings: each one
-measured from every note and dynamic layer of its CC0 recordings (the partials' levels over time, a plucked string's
+measured from every note and dynamic layer of its recordings (the partials' levels over time, a plucked string's
 stiffness, the breath, bow and hammer noise between the partials, vibrato, drift and the instrument's body), and
 played back by additive synthesis. No recording ships with the app.
 
 - **Drone (8):** Cellos, Tremolo, SoloCello, Harmonica, Special20, Super 64, Timp Roll, Gong.
 - **Sequence and Sequence 2 (18):** Pizz, Spiccato, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat, VI Mute,
   VI Finger, Tpt Stac, Timpani, Bass Drum, Frame Drm, Tom, Log Drum, Anvil, Gong, Slapstick.
-- **Lead (19, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
+- **Lead (24, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
   Spec Vib, Super 64, Super Vib, Cellos, Tremolo, SoloCello, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat,
-  Whistler.
+  Whistler, and the electric guitars MetalGtr, Std Gtr, Emily Gtr, Shiny Gtr and DI Gtr.
 
 The **Whistler** is a human whistle, built rather than recorded (no free recordings of a whistler exist to measure):
 an almost pure tone with breath around it, a slow vibrato that comes in after about half a second, and a breath
 every 6 s or so on a long held note. Its notes reach from C4 to C6, lower than most people can whistle, so the Lead
 can sit low, and it sits about 3 dB under the other modelled Lead voices.
+
+The **electric guitars** are five guitars recorded straight from their pickups (METAL-GTX and Standard Guitar from
+Unreal Instruments, Karoryfer's Emilyguitar and Shinyguitar, Boyss's Guitar DI Lite; Dylan's own downloads, not
+CC0), each measured like the other instruments and played into a high-gain amp and a 4x12 cabinet built into the
+engine, for a singing, sustaining lead:
+
+- **The amp:** a tight low cut and a mid boost in front (as a lead player's boost pedal), two gain stages run at four
+  times the sample rate (no aliasing from the clipping), a fixed tone stack (lows down, a broad presence lift) and a
+  soft power-amp saturation. A note holds at nearly full level for as long as the key is held, as a guitar does
+  through a high-gain amp.
+- **The cabinet:** Origin Effects' Modern Boutique 4x12 (Celestion Vintage 30s, close mic'd), the dark mix, convolved
+  in the engine with no added latency. After the last note the cabinet rings out, then the amp rests.
+- **The track's ADSR and velocity** act after the preamp, as a volume pedal in the amp's loop: a slow attack is a
+  swell through the gain (into the gain, it would be flattened), and a soft key plays quieter. Tone is the amp's
+  treble, and Movement moves it. A slur is a hammer-on: the string goes on at the new pitch, no new pick. Bend,
+  glide, vibrato, the reverb and echo sends, level, mute and the meters work as on every voice.
+- They sit 3 dB under the levelling tool's level, as a held, compressed note sounds louder than its level says.
+
+The Lead's list keeps every earlier sound in its place except Rex Roar, now five places on; a project saved before
+the guitars (version 9 or earlier) opens with Rex Roar where it was chosen.
 
 After the modelled instruments, the Drone and the Lead each end with a **dinosaur voice**, played from Layered SAURUS 2's
 throats held steady enough to play in tune: **Sauropod** on the Drone (a big, slow bellow with a soft growl under it,
@@ -125,7 +145,9 @@ They behave like the track's other voices:
 `analyze.py`: the measuring; `verify.py`: each instrument played back and measured again against its recordings) and
 `report.md`, the numbers. Played back on 150 of their recorded notes and layers and measured again, the partials come
 within 2.5 dB of the recordings' over the note's life (median; the worst instrument, the slapstick, 7 dB) and the noise
-within 4.2 dB. `sound-library/acquisition/fetch.sh` fetches the recordings at pinned commits.
+within 4.2 dB. `sound-library/acquisition/fetch.sh` fetches the CC0 recordings at pinned commits; the electric
+guitars and the cabinet are put in `build/sources` by hand (`sound-library/acquisition/PROVENANCE.md`), and
+`sound-library/cab/gen_cab.py` writes the cabinet into the engine.
 
 Not modelled: VCSL's harmonica release samples, the solo cello's noises and the bass drum and tom rolls. Noise bands
 stay at the recorded frequencies when an instrument is played away from its recorded notes.

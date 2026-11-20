@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The instrument profiles (phrase_profiles.h) against the engine: one for every voice on the Lead, Sequence and
  * Sequence 2 lists, in the lists' order and by their names; every modelled voice has its recorded range; every blown
- * or bowed model its longest note, breath or bow gap and the breath mark; nothing plucked or short slurs, and a
+ * or bowed model its longest note, breath or bow gap and the breath mark; nothing plucked or short slurs (but the
+ * electric guitars, held by their amp: a hammer-on), and a
  * short voice has its fall; the octaves hold the middle one.
  *   gcc -std=c99 -Wall -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o test_profiles desktop/phrases/tests/test_profiles.c \
  *       firmware/src/dsp/amb.c ptd.o -lm */
@@ -21,6 +22,16 @@ static int blown_or_bowed(const char *s)
     unsigned i;
     for (i = 0; i < sizeof B / sizeof B[0]; i++)
         if (!strcmp(s, B[i]))
+            return 1;
+    return 0;
+}
+
+static int amped(const char *s)          /* (the electric guitars: plucked, held by their amp; a slur a hammer-on) */
+{
+    static const char *const A[] = {"MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr"};
+    unsigned i;
+    for (i = 0; i < sizeof A / sizeof A[0]; i++)
+        if (!strcmp(s, A[i]))
             return 1;
     return 0;
 }
@@ -47,6 +58,9 @@ static void list(const char *what, int p, const pb_profile_t *t, const char *con
             if (blown_or_bowed(b))
                 CHECK(r->longest_ms >= 4000 && r->gap_ms >= 50 && (r->marks & PB_BREATH),
                       "%s %s: blown or bowed: its longest note, gap and breath", what, b);
+            else if (amped(b))
+                CHECK(!r->longest_ms && !r->gap_ms && (p != P_LVOICE || r->cls == PB_SHORTS || (r->marks & PB_SLUR)),
+                      "%s %s: an electric guitar: no breath; it slurs (a hammer-on) while its amp holds it", what, b);
             else
                 CHECK(!r->longest_ms && !r->gap_ms && !(r->marks & PB_SLUR), "%s %s: plucked or struck: no breath, no slur", what, b);
         } else

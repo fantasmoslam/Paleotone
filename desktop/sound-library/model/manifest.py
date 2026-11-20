@@ -42,6 +42,7 @@ HARP20 = VCSL + "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustain
 HARP64 = VCSL + "Aerophones/Free Aerophones/Harmonica-Hohner-Super64/Sustains/"
 PERC = VCSL + "Membranophones/Struck Membranophones/"
 IDIO = VCSL + "Idiophones/Struck Idiophones/"
+EGTR = "eguitar/"
 
 MODELS = [
     # name (9 characters at most: the screen's), kind, files, note, layer, keep, lists, section (an ensemble)
@@ -114,4 +115,19 @@ MODELS = [
     # last, so every other model keeps its number
     dict(id="whistle", name="Whistler", kind="sustain", files=["whistle/*.wav"], note=note_name,
          layer=rx(r"_(p|f)_"), keep=lambda s: True, lists=["lead"]),
+    # electric guitars, recorded direct (DI), for the Lead's high-gain guitar (20 November 2026): each through
+    # gtr_amp.c's amp and cabinet, as a guitar into its amp. Dylan's own downloads, not fetched (PROVENANCE.md: they
+    # go in build/sources/eguitar by hand). The first take of each note and dynamic layer, as the others
+    dict(id="egtr_metal", name="MetalGtr", kind="pluck",
+         files=[EGTR + "metalgtx/UI_METAL-GTX/Samples/Sus_Down/*_Sus_Down1.flac",
+                EGTR + "metalgtx/UI_METAL-GTX/Samples/Sus_EX/*_Sus_EX1.flac"],
+         note=note_name, layer=rx(r"_Sus_(Down|EX)\d"), keep=lambda s: True, lists=["lead"]),
+    dict(id="egtr_std", name="Std Gtr", kind="pluck", files=[EGTR + "stdgtr/Samples/Sus_Down/*_Sus_Down1.flac"],
+         note=note_name, layer=lambda s: "one", keep=lambda s: True, lists=["lead"]),
+    dict(id="egtr_emily", name="Emily Gtr", kind="pluck", files=[EGTR + "emily/notes/*_rr1.wav"], note=note_name,
+         layer=rx(r"_(p|mp|mf|f)_rr"), keep=lambda s: True, lists=["lead"]),
+    dict(id="egtr_shiny", name="Shiny Gtr", kind="pluck", files=[EGTR + "shiny/shinyguitar/Samples/electric/*_rr1_2.wav"],
+         note=note_name, layer=rx(r"_(vl\d)_"), keep=lambda s: True, lists=["lead"]),
+    dict(id="egtr_di", name="DI Gtr", kind="pluck", files=[EGTR + "boyss/Guitar DI Lite/Samples/RR1-*.wav"],
+         note=lambda s: note_name(s.split("-")[-1]), layer=rx(r"-(V\d)-"), keep=lambda s: True, lists=["lead"]),
 ]

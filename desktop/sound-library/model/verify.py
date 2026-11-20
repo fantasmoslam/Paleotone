@@ -29,7 +29,7 @@ LISTS = {
     0: ["cellos", "cellos_trem", "cello", "harmonica", "special20", "super64", "timpani_roll", "gong"],
     2: ["trumpet", "trumpet_vib", "trumpet_straight", "trumpet_harmon", "trumpet_stac", "harmonica", "special20",
         "special20_vib", "super64", "super64_vib", "cellos", "cellos_trem", "cello", "cello_stac", "cello_pizz", "guitar",
-        "bass6", "bass6_flat", "whistle"],
+        "bass6", "bass6_flat", "whistle", "egtr_metal", "egtr_std", "egtr_emily", "egtr_shiny", "egtr_di"],
     1: ["cellos_pizz", "cellos_spic", "cello_stac", "cello_pizz", "guitar", "bass6", "bass6_flat", "bass6_mute",
         "bass6_finger", "trumpet_stac", "timpani", "bass_drum", "frame_drum", "tom", "slit_drum", "anvil", "gong",
         "slapstick"],

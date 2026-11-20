@@ -4,7 +4,8 @@ The recordings NightClaw PC's modelled instruments are measured from, from the d
 No recording is installed in the app: `desktop/sound-library/model/analyze.py` measures them (partials, noise,
 vibrato, body) into `firmware/src/pt/model_data.h`, and the engine synthesizes the voices from those numbers. The raw
 files are not committed; `fetch.sh` downloads exactly these files at the pinned commits and checks them against
-`SHA256SUMS` (1,905 files). All of them are CC0.
+`SHA256SUMS` (1,905 files). All of them are CC0, except the electric guitars and their cabinet (below), which Dylan
+downloaded himself.
 
 ## Synthesised, not recorded (18 November 2026)
 
@@ -13,6 +14,26 @@ sources or in the open sample libraries checked. `desktop/sound-library/synth/wh
 (C4 to C6 every three semitones, soft and loud) into `build/sources/whistle` from a description of how a whistle
 behaves (an almost pure tone, breath about it, a slow vibrato), each from a fixed seed; `analyze.py` then measures
 them like the recordings. It is our own work under the project's licence; nobody's whistling was recorded or copied.
+
+## Downloaded by Dylan: the electric guitars and their cabinet (20 November 2026)
+
+Not CC0 and not fetched: Dylan downloaded these himself (the cloud environment cannot reach the hosts) for his own
+use of NightClaw; nothing is distributed. Put them in `build/sources` by hand to measure again.
+
+| Source | What we took | Where it goes in `build/sources` | Licence as shipped |
+| --- | --- | --- | --- |
+| METAL-GTX, Unreal Instruments | `Samples/Sus_Down/*_Sus_Down1.flac` and `Sus_EX/*_Sus_EX1.flac` (69 notes) | `eguitar/metalgtx/UI_METAL-GTX/` | "License-free. No credit required." (readme, translated) |
+| Standard Guitar, Unreal Instruments | `Samples/Sus_Down/*_Sus_Down1.flac` (47 notes) | `eguitar/stdgtr/` | as METAL-GTX |
+| Emilyguitar, Karoryfer | `notes/*_rr1.wav` (four layers, 72) | `eguitar/emily/` | "Royalty-free for all commercial and non-commercial use." |
+| Shinyguitar, Karoryfer | `Samples/electric/*_rr1_2.wav` (the pickup, four layers, 68) | `eguitar/shiny/shinyguitar/` | as Emilyguitar |
+| Guitar DI Lite, Boyss | `Samples/RR1-*.wav` (three layers, 48) | `eguitar/boyss/Guitar DI Lite/` | royalty-free in finished productions; no redistribution or other sound-ware |
+| Origin Effects IR Cab Library V4 | "Modern Boutique 4x12 - Dark - Mix.wav", 44.1 kHz (a Bogner 4x12 with Celestion Vintage 30s) | `cab/` | for use on your own device; no distribution |
+
+`desktop/sound-library/model/analyze.py` measures the guitars as it does the CC0 recordings (`manifest.py`'s
+`egtr_*`); `desktop/sound-library/cab/gen_cab.py` writes the cabinet's first 200 ms into
+`firmware/src/pt/gtr_cab.h`, which `firmware/src/pt/gtr_amp.c` convolves. The other packs Dylan downloaded (Bread's
+distortion guitar, Redwirez and Kalthallen cabinets, Origin's other cabinets) are not used; Bread's served as a
+reference for how bright an amped lead records. The full inventory is the project's `guitar-sources-inventory.md`.
 
 ## Fetched (15 November 2026)
 

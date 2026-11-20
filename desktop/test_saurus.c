@@ -327,8 +327,8 @@ static void app(void)
     CHECK(strstr(t, " Hz") != 0, "RATE shows %s", t);
     pc_saurus_text(0, TOPIT, -64, t);
     CHECK(!strcmp(t, "-100 %"), "LFO to pitch -64 shows %s", t);
-    n = pc_save(d, sizeof d);                       /* the project: v9 */
-    CHECK(n == pc_save_size() && d[4] == 9, "saved %d bytes, version %d", n, d[4]);
+    n = pc_save(d, sizeof d);                       /* the project: v10 (v9's layout) */
+    CHECK(n == pc_save_size() && d[4] == 10, "saved %d bytes, version %d", n, d[4]);
     pc_init();
     CHECK(pc_load(d, n) == 0, "v9 does not open");
     pc_scene(3);

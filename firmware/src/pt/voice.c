@@ -821,6 +821,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+#ifdef EN_DESKTOP
+    pt_post_lvl[t - trk] = 0;
+#endif
     t->bend_s = (int16_t)(t->bend_s + ((t->bend - t->bend_s) >> 2) + (t->bend > t->bend_s) - (t->bend < t->bend_s));
 #ifdef EN_DESKTOP
     bendq = ((int32_t)t->bend_s * (pt_desktop_bend_range ? pt_desktop_bend_range : clamp(song.g[G_BEND], 1, 12))) >> 1;
@@ -876,6 +879,20 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15(p[P_LPOL] ? lfo : (lfo + 32768) >> 1, p[P_LD_AMP] * 258));
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)XF_BLOCKS;
+#ifdef EN_DESKTOP
+            if (pt_env_post[t - trk] && !ga_off && v->vel) {       /* NightClaw PC's electric guitars: the string at the key's
+                                                         * velocity into the amp; the envelope, the tremolo and the fade
+                                                         * after its preamp, as a volume pedal in the amp's loop (a swell
+                                                         * through high gain, not a swell into it, which the gain would
+                                                         * flatten); the velocity there too, by its square root (picked
+                                                         * softer, quieter: the gain would flatten that as well) */
+                const int32_t vq = v->vel * 258;
+                const int32_t lvl = (int32_t)((float)(((int64_t)m.amp1 << 15) / vq) * sqrtf((float)vq / 32766.0f));
+                if (lvl > pt_post_lvl[t - trk])
+                    pt_post_lvl[t - trk] = lvl;
+                m.amp1 = vq;
+            }
+#endif
             m.amp0 = v->env_out;
             v->env_out = m.amp1;
         }

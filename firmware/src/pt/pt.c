@@ -38,6 +38,9 @@ static int cpu1_wait(void) { return 0; }
 static int cpu1_on(void) { return 0; }
 static uint32_t cpu1_ticks(void) { return 0; }
 #include "engines.c"
+#ifdef EN_DESKTOP
+#include "gtr_amp.c"                 /* (NightClaw PC: the Lead guitar's amp and cabinet) */
+#endif
 #include "drums.c"
 #include "params.c"
 static uint8_t pt_env_custom[PT_NPART],pt_env_base[PT_NPART][4],pt_env_override[PT_NPART][4];
@@ -46,6 +49,10 @@ static int pt_desktop_bend_range;                /* NightClaw PC: pt_bend's fixe
 static int pt_lfo_bpm = 120;                     /* NightClaw PC: the scene's tempo, for an LFO's SYNC (voice.c; G_BPM
                                                   * stays as it was, for the delays' note values) */
 static int16_t pt_sau_over[PT_NPART][PT_NSAU];   /* (pt_saurus: each layer's SAURUS controls; PT_SAU_OWN: the voice's) */
+static uint8_t pt_env_post[PT_NPART];            /* (an electric guitar's layer: voice.c plays the string at the key's
+                                                  * velocity and leaves its envelope here, pt_post_lvl, Q15, the loudest
+                                                  * voice's, for after the preamp: gtr_amp.c) */
+static int32_t pt_post_lvl[PT_NPART];
 #endif
 #include "voice.c"
 #ifdef EN_DESKTOP
@@ -126,6 +133,12 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {ENGI_MODEL, "MD WHISTLE L", "Whistler", 0.692f},   /* (synthesised: desktop/sound-library/synth/whistle.py;
                                                   * pt_levels.py --desktop's 0.977, then 3 dB under: a near-pure tone
                                                   * carries further than its RMS says, err quiet) */
+    {ENGI_MODEL, "MD EGTR METAL L", "MetalGtr", 1.535f}, {ENGI_MODEL, "MD EGTR STD L", "Std Gtr", 1.681f},
+    {ENGI_MODEL, "MD EGTR EMILY L", "Emily Gtr", 1.793f}, {ENGI_MODEL, "MD EGTR SHINY L", "Shiny Gtr", 1.673f},
+    {ENGI_MODEL, "MD EGTR DI L", "DI Gtr", 1.791f},   /* (20 November 2026: electric guitars recorded direct, played
+                                                  * through gtr_amp.c's amp and 4x12 cabinet; pt_levels.py --desktop's
+                                                  * 2.168 .. 2.532, then 3 dB under: through the amp a note holds at
+                                                  * full level, louder to the ear than its RMS says, err quiet) */
     {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
 #endif
@@ -205,6 +218,8 @@ typedef struct {
     uint8_t pos;                     /* where pt_render reads in buf (CTL: a block is due) */
     uint8_t live;                    /* 1: buf holds sound (0: the block was silent) */
     float tg;                        /* its sound's level (pt_snd_t g) */
+    uint8_t gtr;                     /* 1: an electric guitar, played through gtr_amp.c (the Lead's only) */
+    float glv;                       /* (its envelope at the last block's end: the amp's loop level, 0..1) */
     uint8_t gn[NGATE];               /* the notes that let go by themselves, and the samples left of each (0: free) */
     uint32_t gl[NGATE];
     float buf[CTL];
@@ -422,6 +437,13 @@ void pt_sound(int layer, int k)
     memset(lay[layer].gl, 0, sizeof lay[layer].gl);
     lay[layer].snd = (uint8_t)(k + 1);
 #ifdef EN_DESKTOP
+    lay[layer].gtr = (uint8_t)(layer == PT_LEAD && s->e == ENGI_MODEL && !memcmp(s->preset, "MD EGTR ", 8));
+    pt_env_post[layer] = lay[layer].gtr;
+    lay[layer].glv = 0.0f;
+    if (lay[layer].gtr)
+        ga_clear();                               /* (a new guitar: the amp from rest, nothing of the sound before) */
+#endif
+#ifdef EN_DESKTOP
     if (pt_sau_on(layer)) {                       /* (a SAURUS voice: its own, then what was set) */
         int j;
         for (j = 0; j < PT_NSAU; j++)
@@ -525,6 +547,10 @@ void pt_quiet(int layer)
     t->nmono = 0, t->mono_note = 0, t->xp_n = 0;
     lay[layer].pos = CTL;
     lay[layer].live = 0;
+#ifdef EN_DESKTOP
+    if (lay[layer].gtr)
+        ga_clear(), lay[layer].glv = 0.0f;        /* (the amp's and cabinet's tail too) */
+#endif
 }
 
 int pt_voices(void) { return (int)voices_busy(); }
@@ -546,9 +572,27 @@ static int block(int layer)                         /* the layer's next 32 sampl
             }
         }
     engine_block(t);
+    /* LEVEL and the sound's trim (fx.c mix_part_run: LEVEL_Q12, Q12), Paleotone's full voice (+-32767 at Q15) at 1.0 */
+#ifdef EN_DESKTOP
+    if (L->gtr && !ga_off) {                      /* the guitar into its amp (full voice +-1), then LEVEL, its master */
+        const int live = track_render(t, b, CTL);
+        g = (float)LEVEL_Q12[t->p[P_LEVEL] ? clamp(t->p[P_LEVEL] + t->p[P_ED_FX], 1, 127) : 0] * (L->tg / 4096.0f);
+        for (i = 0; i < CTL; i++)
+            L->buf[i] = live ? (float)b[i] * (1.0f / 32768.0f) : 0.0f;
+        const float lv = (float)pt_post_lvl[layer] * (1.0f / 32768.0f) * sqrtf(md_x_vel[layer]);   /* (and the Lead's
+                                                  * key velocity, as voice.c the note's) */
+        const float tone = md_x_tone[layer];      /* (the Lead's Tone, as eng_model.c's: 6 kHz at the knob's middle) */
+        const int on = ga_block(L->buf, live, L->glv, lv, tone > 0.0f ? 6000.0f * tone * tone : 0.0f);
+        L->glv = lv;
+        if (!on)
+            return 0;
+        for (i = 0; i < CTL; i++)
+            L->buf[i] *= g;
+        return 1;
+    }
+#endif
     if (!track_render(t, b, CTL))
         return 0;
-    /* LEVEL and the sound's trim (fx.c mix_part_run: LEVEL_Q12, Q12), Paleotone's full voice (+-32767 at Q15) at 1.0 */
     g = (float)LEVEL_Q12[t->p[P_LEVEL] ? clamp(t->p[P_LEVEL] + t->p[P_ED_FX], 1, 127) : 0] * (L->tg / (4096.0f * 32768.0f));
     for (i = 0; i < CTL; i++)
         L->buf[i] = (float)b[i] * g;
