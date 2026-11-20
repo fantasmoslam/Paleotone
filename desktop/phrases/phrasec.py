@@ -5,10 +5,15 @@
     phrasec.py check [files...]            check every family; exit 1 if any breaks a rule
     phrasec.py build [files...] --out H    check, then write the engine's table (H: a C header)
     phrasec.py stats [files...]            families and forms by part, job, mood and tempo
+    phrasec.py pack [files...] --out BIN   check the scenes' own families (desktop/phrases/gen, written by
+                                           corpus/compose.py) with the hand-written bank, then write them as
+                                           the desktop engine loads them (pack, below)
 
-With no files, every desktop/phrases/bank/*.txt.
+With no files, every desktop/phrases/bank/*.txt (pack: and every desktop/phrases/gen/*.txt.gz). A file ending
+.gz is read through gzip.
 """
 import glob
+import gzip
 import os
 import re
 import sys
@@ -23,6 +28,7 @@ REQUIRED = FORMS[:4]
 MARKS = {".": 1, ">": 2, "~": 4, "^": 8, ",": 16}
 DRUM_KINDS = {"g": 1, "B": 2, "h": 3, "t": 4}
 REST = -128
+SCENES = 42                  # (the desktop's scenes: a family with 'scene' is drawn only there)
 MAX_ENTRIES = {"lead": 16, "bass": 32, "accomp": 32, "drums": 32}
 MAX_LEN = {"lead": 64, "bass": 64, "accomp": 64, "drums": 32}
 MAX_SPAN = {"lead": 10, "bass": 11, "accomp": 12}
@@ -51,7 +57,7 @@ def parse(paths):
     fams, errs = [], []
     for path in paths:
         cur = None
-        with open(path) as f:
+        with (gzip.open(path, "rt") if path.endswith(".gz") else open(path)) as f:
             for ln, raw in enumerate(f, 1):
                 line = raw.split("#", 1)[0].rstrip()
                 if not line.strip():
@@ -64,7 +70,7 @@ def parse(paths):
                         cur = None
                         continue
                     cur = dict(id=words[1], where=where, forms={}, moods=[], tempos=["any"], answers=[], scales="all",
-                               part=None, job=None)
+                               part=None, job=None, scene=None)
                     fams.append(cur)
                     continue
                 if cur is None:
@@ -75,7 +81,7 @@ def parse(paths):
                     if key in cur["forms"]:
                         errs.append(f"{where}: {cur['id']}: '{key}' given twice")
                     cur["forms"][key] = (val, where)
-                elif key in ("part", "job", "scales") and len(val) == 1:
+                elif key in ("part", "job", "scales", "scene") and len(val) == 1:
                     cur[key] = val[0]
                 elif key in ("mood", "tempo", "answers"):
                     cur[{"mood": "moods", "tempo": "tempos", "answers": "answers"}[key]] = val
@@ -261,8 +267,11 @@ def rhythm(ts):
 
 
 def check(fams):
+    """every family against the rules; no two with the same idea (its rhythm and contour) or sharing a form, within
+    the hand-written bank and within each scene's own families together with it (scenes never draw each other's,
+    so two scenes may share a figure). The hand-written families first, whatever order the files came in"""
     errs, ids, ideas, forms_seen = [], {}, {}, {}
-    for fam in fams:
+    for fam in sorted(fams, key=lambda f: f.get("scene") is not None):
         try:
             fid, where = fam["id"], fam["where"]
             if not ID_RE.match(fid):
@@ -284,6 +293,8 @@ def check(fams):
                 raise Fail(f"{where}: {fid}: answers must be jobs")
             if fam["scales"] not in ("all", "7"):
                 raise Fail(f"{where}: {fid}: scales must be 'all' or '7'")
+            if fam.get("scene") is not None and not (str(fam["scene"]).isdigit() and int(fam["scene"]) < SCENES):
+                raise Fail(f"{where}: {fid}: scene must be a scene's number, 0 to {SCENES - 1}")
             missing = [f for f in REQUIRED if f not in fam["forms"]]
             if missing:
                 raise Fail(f"{where}: {fid}: missing {', '.join(missing)}")
@@ -307,17 +318,24 @@ def check(fams):
                 hits = lambda f: len(notes_of(ts[f]))
                 if hits("restrained") > hits("idea") or hits("intense") <= hits("idea"):
                     raise Fail(f"{where}: {fid}: drums: 'restrained' has more hits, or 'intense' no more, than 'idea'")
+                if fam["job"] == "transition":
+                    span = lambda f: sum(x[1] for x in ts[f])
+                    if any(span(f) != span("idea") for f in ts):
+                        raise Fail(f"{where}: {fid}: drums: a transition (a fill, ending its window) has every form "
+                                   f"as long as its 'idea'")
+            scope = fam.get("scene")
             key = (fam["part"], rhythm(ts["idea"]),
                    tuple(x[2] for x in notes_of(ts["idea"])) if fam["part"] == "drums" else contour(ts["idea"]))
-            if key in ideas:
-                raise Fail(f"{where}: {fid}: its idea has the same rhythm and contour as {ideas[key]}'s")
-            ideas[key] = fid
+            for sk in {(None, key), (scope, key)}:
+                if sk in ideas:
+                    raise Fail(f"{where}: {fid}: its idea has the same rhythm and contour as {ideas[sk]}'s")
+            ideas[(scope, key)] = fid
             for f, t in ts.items():                  # (and no form is another family's form)
-                fk = (fam["part"], tuple(t))
-                if fk in forms_seen:
-                    raise Fail(f"{where}: {fid}: its '{f}' is the same as {forms_seen[fk]}")
+                for sk in {(None, fam["part"], tuple(t)), (scope, fam["part"], tuple(t))}:
+                    if sk in forms_seen:
+                        raise Fail(f"{where}: {fid}: its '{f}' is the same as {forms_seen[sk]}")
             for f, t in ts.items():
-                forms_seen[(fam["part"], tuple(t))] = f"{fid}'s '{f}'"
+                forms_seen[(scope, fam["part"], tuple(t))] = f"{fid}'s '{f}'"
             fam["ts"] = ts
         except Fail as e:
             errs.append(str(e))
@@ -331,7 +349,12 @@ def mask(names, vocab):
     return m
 
 
-def emit(fams, out, sources):
+def scene_of(fam):
+    return 255 if fam.get("scene") is None else int(fam["scene"])
+
+
+def rows_of(fams):
+    """the engine's records: (fam, part, job, moods, tempos, answers, flags, first[], n[]) and the notes"""
     notes, rows = [], []
     for fam in fams:
         first, count = [], []
@@ -344,8 +367,30 @@ def emit(fams, out, sources):
         flags = 1 if fam["scales"] == "7" else 0
         rows.append((fam, PARTS.index(fam["part"]), JOBS.index(fam["job"]), mask(fam["moods"], MOODS), tempos,
                      mask(fam["answers"], JOBS), flags, first, count))
-    if len(notes) > 65535:
-        raise Fail("more than 65535 notes: widen pb_family_t.first")
+    return rows, notes
+
+
+PACK_MAGIC, PACK_VERSION = b"NCPB", 1
+
+
+def pack(fams, out):
+    """the scenes' own families as the desktop engine loads them (en_pb_bank): 'NCPB', version, families, notes
+    (little-endian uint32s), then each family's 40-byte record as pb_family_t lays it out, then the notes (3 bytes
+    each, pb_note_t). Families in scene order, so each scene's are together"""
+    import struct
+    fams = sorted(fams, key=lambda f: (scene_of(f), PARTS.index(f["part"]), JOBS.index(f["job"])))
+    rows, notes = rows_of(fams)
+    with open(out, "wb") as f:
+        f.write(PACK_MAGIC + struct.pack("<III", PACK_VERSION, len(rows), len(notes)))
+        for fam, part, job, moods, tempos, ans, flags, first, count in rows:
+            f.write(struct.pack("<8B6I6B2x", part, job, moods, tempos, ans, flags, scene_of(fam), 0, *first, *count))
+        for d, ln, fl in notes:
+            f.write(struct.pack("<bBB", d, ln, fl))
+    return len(rows), len(notes)
+
+
+def emit(fams, out, sources):
+    rows, notes = rows_of(fams)
     with open(out, "w") as f:
         w = f.write
         w("/* SPDX-License-Identifier: GPL-3.0-only */\n")
@@ -360,8 +405,10 @@ def emit(fams, out, sources):
         w("#define PB_REST (-128)\n#define PB_ONLY7 1u                             /* (kept out of five-note scenes) */\n")
         w("typedef struct { int8_t deg; uint8_t len, mark; } pb_note_t;   /* (deg: degrees over the chord root, in a\n"
           "                                                  * seven-note scale; drums: the hit kind, 1 .. 4) */\n")
-        w("typedef struct { uint8_t part, job, moods, tempos, answers, flags; uint16_t first[PB_NFORMS];\n"
-          "                 uint8_t n[PB_NFORMS]; } pb_family_t;   /* (a form absent: n 0) */\n")
+        w("typedef struct { uint8_t part, job, moods, tempos, answers, flags, scene, rsv; uint32_t first[PB_NFORMS];\n"
+          "                 uint8_t n[PB_NFORMS], rsv2[2]; } pb_family_t;   /* (a form absent: n 0; scene: PB_ANY, or\n"
+          "                                                  * the one scene that draws it; 40 bytes, packed's) */\n"
+          "#define PB_ANY 255\n")
         w(f"#define PB_NFAM {len(rows)}\n#define PB_NNOTE {len(notes)}\n")
         w("static const pb_note_t PB_NOTE[PB_NNOTE ? PB_NNOTE : 1] = {\n")
         for i in range(0, len(notes), 8):
@@ -370,10 +417,10 @@ def emit(fams, out, sources):
             w("    {0, 0, 0},\n")
         w("};\nstatic const pb_family_t PB_FAM[PB_NFAM ? PB_NFAM : 1] = {\n")
         for fam, part, job, moods, tempos, ans, flags, first, count in rows:
-            w(f"    {{{part}, {job}, {moods}, {tempos}, {ans}, {flags}, {{{', '.join(map(str, first))}}}, "
-              f"{{{', '.join(map(str, count))}}}}},   /* {fam['id']} */\n")
+            w(f"    {{{part}, {job}, {moods}, {tempos}, {ans}, {flags}, {scene_of(fam)}, 0, {{{', '.join(map(str, first))}}}, "
+              f"{{{', '.join(map(str, count))}}}, {{0, 0}}}},   /* {fam['id']} */\n")
         if not rows:
-            w("    {0, 0, 0, 0, 0, 0, {0}, {0}},\n")
+            w("    {0, 0, 0, 0, 0, 0, 255, 0, {0}, {0}, {0, 0}},\n")
         w("};\n#ifdef EN_HOST\nstatic const char *const PB_ID[PB_NFAM ? PB_NFAM : 1] = {\n")
         for r in rows:
             w(f"    \"{r[0]['id']}\",\n")
@@ -397,7 +444,7 @@ def stats(fams):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("check", "build", "stats"):
+    if not argv or argv[0] not in ("check", "build", "stats", "pack"):
         sys.stderr.write(__doc__)
         return 2
     cmd, rest, out = argv[0], argv[1:], None
@@ -407,6 +454,8 @@ def main(argv):
         rest = rest[:k] + rest[k + 2:]
     here = os.path.dirname(os.path.abspath(__file__))
     paths = rest or sorted(glob.glob(os.path.join(here, "bank", "*.txt")))
+    if cmd == "pack" and not rest:
+        paths += sorted(glob.glob(os.path.join(here, "gen", "*.txt.gz")))
     fams, errs = parse(paths)
     errs += check([f for f in fams if f["id"]]) if not errs else []
     if errs:
@@ -420,6 +469,12 @@ def main(argv):
             return 2
         emit(fams, out, [os.path.relpath(p, os.path.join(here, "..", "..")) for p in paths])
         print(f"{len(fams)} families -> {out}")
+    elif cmd == "pack":
+        if not out:
+            sys.stderr.write("pack needs --out FILE\n")
+            return 2
+        nf, nn = pack([f for f in fams if f.get("scene") is not None], out)
+        print(f"{nf} scenes' families, {nn} notes -> {out}")
     else:
         print(f"{len(fams)} families, all rules kept")
     return 0

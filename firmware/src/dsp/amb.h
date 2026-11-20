@@ -444,4 +444,6 @@ int en_envelope_custom(int layer);
 #ifdef EN_DESKTOP
 void en_saurus(int layer, int k, int value); /* NightClaw PC: SAURUS's control k on the layer's SAURUS voice (pt.h) */
 void en_saurus_call(int slot, int k, int value); /* and on the creature calls: the scene's cast's slot (0 its own, 1, 2) */
+int en_pb_bank(const void *data, uint32_t size); /* the scenes' own phrase families (phrasec.py pack's, 4-byte aligned;
+                                                  * kept, not copied): how many, -1 if not a bank this engine reads */
 #endif

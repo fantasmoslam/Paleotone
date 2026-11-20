@@ -11,7 +11,8 @@ the leap that falls back by step, singing sixths, stepwise whistled lines), neve
       the lower on a tie), repeated notes merged, and every run of RUN steps (RUN + 1 notes) written as a salted hash.
       Only the hashes are kept: the file holds no tune.
   prints.py check BANK_DIR prints.txt
-      Every form of every western family (mood western) read the same way: none may share a run with a recording.
+      Every form of every western family (mood western) in BANK_DIR (its .txt and .txt.gz files: the hand-written
+      bank, or the scenes' own in desktop/phrases/gen) read the same way: none may share a run with a recording.
       Exit 1 if one does. Also says, for the record, how many share a run one note shorter.
 
 Scale steps hold whatever the key and the chord, so a run matches in any transposition, on any chord and in any
@@ -93,7 +94,7 @@ def family_forms(bank):
     import glob
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import phrasec
-    fams, errs = phrasec.parse(sorted(glob.glob(os.path.join(bank, "*.txt"))))
+    fams, errs = phrasec.parse(sorted(glob.glob(os.path.join(bank, "*.txt")) + glob.glob(os.path.join(bank, "*.txt.gz"))))
     if errs:
         sys.exit("\n".join(errs))
     for f in fams:
