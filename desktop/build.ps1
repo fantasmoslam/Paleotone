@@ -7,9 +7,11 @@ try {
     $windowsDir = [Environment]::GetFolderPath("Windows")
     if ($Gcc) {
         New-Item -ItemType Directory -Force build/nightclaw-pc | Out-Null
+        & python desktop/phrases/phrasec.py pack --out build/phrases.bin
+        if ($LASTEXITCODE -ne 0) { throw 'Phrase families pack failed' }
         & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o build/nightclaw-pc/pt.o
         if ($LASTEXITCODE -ne 0) { throw 'Instrument engine build failed' }
-        & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -static-libgcc -o build/nightclaw-pc/nightclaw-engine.dll desktop/pc_engine.c desktop/pc_audio.c firmware/src/dsp/amb.c build/nightclaw-pc/pt.o -lole32 -luuid -lm
+        & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -static-libgcc -o build/nightclaw-pc/nightclaw-engine.dll desktop/pc_engine.c desktop/pc_audio.c desktop/pb_data.c firmware/src/dsp/amb.c build/nightclaw-pc/pt.o -lole32 -luuid -lm
         if ($LASTEXITCODE -ne 0) { throw 'Native engine build failed' }
     } else {
     $wsl = Join-Path $windowsDir "System32\wsl.exe"

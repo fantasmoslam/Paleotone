@@ -125,6 +125,9 @@ expect("10 drums keep the rules", text(**D), None)
 expect("10 the first hit on beat 1", text(**dict(D, idea="r/4 B/4 g/4 B/4")), "not on beat 1")
 expect("10 a transition may start late", text(**dict(D, fid="drums.transition.t-01", job="transition",
                                                     idea="r/8 g/2 g/2 h/2 B/2")), None)
+expect("10 a fill's forms all as long as its idea", text(**dict(D, fid="drums.transition.t-01", job="transition",
+                                                    intense="B/2 g/2 g/2 g/2 h/2 g/2 B/2 B/2 B/16")),
+       "every form as long as its 'idea'")
 expect("10 a drum idea fills a bar", text(**dict(D, idea="B/4 g/4 B/4")), "fills one bar or two")
 expect("10 drums take B g h t", text(**dict(D, idea="B/4 0/4 g/4 B/4")), "drums take B g h t")
 expect("10 drum hits must grow", text(**dict(D, intense="B/4 g/4 B/8")), "drums:")

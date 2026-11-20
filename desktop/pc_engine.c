@@ -23,6 +23,7 @@ void en_midi_out(uint32_t a,uint32_t b,uint32_t c){(void)a;(void)b;(void)c;}
 #include "../firmware/src/app/project.c"
 #include "planner.h"
 #include "conductor.h"
+#include "pb_data.h"
 extern void en_lead_auto(int on);
 extern void en_desktop_lead_note(int note,int velocity);
 extern void en_desktop_lead_bend(float semis);
@@ -65,6 +66,11 @@ API int pc_bank_get(int part){return part>=0&&part<4?bank_share[part]:-1;}
 API void pc_bank_set(int part,int v){if(part<0||part>3)return;pc_lock();bank_share[part]=v<0?0:v>100?100:v;apply_bank();pc_unlock();}
 extern int en_desktop_bank_stat(int);
 API int pc_bank_stat(int field){int v;pc_lock();v=en_desktop_bank_stat(field);pc_unlock();return v;}
+/* the scenes' own phrase families (pb_data.c, handed to the engine at pc_init): how many loaded (-1: the data built
+ * in is not a bank this engine reads), and scene i's own */
+static int bank_own=-1;
+void en_desktop_bank_own(int scene,int *lo,int *hi);
+API int pc_bank_own(int scene){int lo,hi;if(scene<0)return bank_own;if(scene>=NPIECES)return 0;en_desktop_bank_own(scene,&lo,&hi);return hi-lo;}
 API int pc_direction_get(int p){return p==0?direction.enabled:p==1?direction.strength:p==2?direction.space:p==3?direction.seed:p==4?direction.development:-1;}
 API int pc_direction_stat(int p){int v;pc_lock();v=en_desktop_direction_stat(p);pc_unlock();return v;}
 API int pc_direction_preview(int bar){return direction_role(&direction,(uint32_t)bar);}
@@ -124,7 +130,7 @@ API void pc_init(void){
 #ifdef _WIN32
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
- pc_lock();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
+ pc_lock();if(bank_own<0)bank_own=pb_data_load();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
  pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();memset(bank_share,0,sizeof bank_share);apply_bank();cast_all_factory();saurus_all_clear();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();apply_cast();apply_saurus();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}

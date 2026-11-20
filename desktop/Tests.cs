@@ -55,6 +55,8 @@ static class Tests {
   Engine.pc_bank_set(0,75);Engine.pc_bank_set(1,40);Engine.pc_bank_set(2,60);Engine.pc_bank_set(3,25);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save bank");
   Engine.pc_init();for(int p=0;p<4;p++)Check(Engine.pc_bank_get(p)==0,"a new project's phrase bank "+p+" is off");Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_bank_get(0)==75&&Engine.pc_bank_get(1)==40&&Engine.pc_bank_get(2)==60&&Engine.pc_bank_get(3)==25,"every part's phrase bank persisted");
   for(int p=1;p<4;p++)Engine.pc_bank_set(p,0);
+  Check(Engine.pc_bank_own(-1)>0,"the scenes' own phrase families are built into the engine ("+Engine.pc_bank_own(-1)+")");
+  for(int i=0;i<Engine.pc_scene_count();i++)Check(Engine.pc_bank_own(i)>0,"scene "+i+" has phrase families of its own");
   Engine.pc_bank_set(0,100);int banked=0;
   for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);banked+=Engine.pc_bank_stat(1);Engine.pc_play(0);}
   Check(banked>0,"the Lead takes ideas from the phrase bank");Engine.pc_bank_set(0,0);

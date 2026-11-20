@@ -2381,7 +2381,7 @@ typedef struct {
                                                   * theme, back at the arc's moments at any Memory) */
 #ifdef EN_DESKTOP
     uint8_t mk[LD_MOTN];                         /* (desktop: a bank motif's marks, PB_SHORT ..; 0 the generator's) */
-    int16_t fam;                                 /* (the bank family it was taken from; -1 none) */
+    int32_t fam;                                 /* (the bank family it was taken from; -1 none) */
     int8_t pbk;                                  /* (the octaves it was moved when taken: its answer's too) */
 #endif
 } ld_motif_t;
@@ -2445,6 +2445,64 @@ static uint8_t ld_draws;
 #include "phrase_bank.h"
 #include "phrase_pent.h"
 #include "phrase_profiles.h"
+/* (20 November 2026) the scenes' own families: written for each scene by desktop/phrases/corpus/compose.py from its
+ * own share of the melody corpus (no two scenes learn from the same tune), packed by phrasec.py and handed over by
+ * en_pb_bank (the app's, from the data built into its engine). Their numbers follow the hand-written bank's (PB_NFAM
+ * on); each scene's are together, from pb_xat[scene] to pb_xat[scene + 1]. A scene that has its own families for
+ * the job draws from them three times in four, from the hand-written bank (as ever) the fourth; none loaded, every
+ * draw is as it was */
+static const pb_family_t *pb_xfam;
+static const pb_note_t *pb_xnote;
+static int pb_xn, pb_xat[EN_NPIECES + 1];
+static const pb_family_t *pb_fam(int f) { return f < PB_NFAM ? &PB_FAM[f] : &pb_xfam[f - PB_NFAM]; }
+static const pb_note_t *pb_notes(int f, int form)
+{
+    return f < PB_NFAM ? &PB_NOTE[pb_fam(f)->first[form]] : &pb_xnote[pb_xfam[f - PB_NFAM].first[form]];
+}
+static int pb_total(void) { return PB_NFAM + pb_xn; }
+static uint32_t pb_u32(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+int en_pb_bank(const void *data, uint32_t size)   /* the scenes' own families (phrasec.py pack's): how many, -1 if
+                                                  * the data is not a bank this engine reads (then none are used) */
+{
+    const uint8_t *b = (const uint8_t *)data;
+    uint32_t nf, nn, i, k;
+    const pb_family_t *F;
+    const pb_note_t *N;
+    int sc;
+    pb_xfam = 0, pb_xnote = 0, pb_xn = 0;
+    for (sc = 0; sc <= EN_NPIECES; sc++)
+        pb_xat[sc] = 0;
+    if (!b || size < 16 || ((uintptr_t)b & 3u) || b[0] != 'N' || b[1] != 'C' || b[2] != 'P' || b[3] != 'B' ||
+        pb_u32(b + 4) != 1u)
+        return data ? -1 : 0;
+    nf = pb_u32(b + 8), nn = pb_u32(b + 12);
+    if (nf > 1000000u || nn > 100000000u || 16u + nf * (uint32_t)sizeof(pb_family_t) + nn * 3u != size)
+        return -1;
+    F = (const pb_family_t *)(b + 16);
+    N = (const pb_note_t *)(b + 16 + nf * sizeof(pb_family_t));
+    for (i = 0; i < nf; i++) {                   /* (every record checked: the engine reads no note past the end) */
+        if (F[i].scene >= EN_NPIECES || F[i].part > PB_DRUMS || F[i].job > PB_J_WITHDRAWAL ||
+            (i && F[i].scene < F[i - 1].scene) || !F[i].n[PB_F_IDEA])
+            return -1;
+        for (k = 0; k < PB_NFORMS; k++) {
+            uint32_t j;
+            if (F[i].n[k] > 32 || F[i].first[k] + F[i].n[k] > nn)
+                return -1;
+            for (j = F[i].first[k]; j < F[i].first[k] + F[i].n[k]; j++)
+                if (N[j].len < 1 || N[j].len > 32 || (N[j].deg != PB_REST && (N[j].deg < -14 || N[j].deg > 14)))
+                    return -1;
+        }
+    }
+    for (i = 0; i < nf; i++)
+        pb_xat[F[i].scene + 1] = (int)i + 1;
+    for (sc = 1; sc <= EN_NPIECES; sc++)
+        if (pb_xat[sc] < pb_xat[sc - 1])
+            pb_xat[sc] = pb_xat[sc - 1];
+    pb_xfam = F, pb_xnote = N, pb_xn = (int)nf;
+    return pb_xn;
+}
+static int pb_own_lo(void) { return theme_pc >= 0 && theme_pc < EN_NPIECES ? PB_NFAM + pb_xat[theme_pc] : 0; }
+static int pb_own_hi(void) { return theme_pc >= 0 && theme_pc < EN_NPIECES ? PB_NFAM + pb_xat[theme_pc + 1] : 0; }
 static void ld_pb_reset(void);
 /* (the answer and restraint rules, desktop/phrases/RULES.md: while the Lead bank is on, ld_pb_share above 0) the
  * level of the bank's last idea drawn (0 restrained, 1 the idea, 2 intense: the next at most a step up, never intense
@@ -2460,7 +2518,7 @@ static uint8_t ld_mk[LD_MOTN], ld_offat, ld_detach, ld_slur, ld_mvel = 90;   /* 
 volatile unsigned en_lead_marks[6], en_lead_bank_answers;
 int8_t en_lead_plan_dg[LD_MOTN];
 uint8_t en_lead_plan_dur[LD_MOTN], en_lead_plan_n, en_lead_plan_pb;
-int16_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
+int32_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
                                                   * slurred, scooped; breaths; notes cut to the voice's longest) */
 uint8_t en_lead_plan_dir;                        /* (the Conductor's foreground when the phrase was planned) */
 uint32_t en_lead_plan_tick;                      /* (the sixteenth it was planned on) */
@@ -3003,7 +3061,7 @@ static uint8_t xp_share[4];                      /* (the other parts' Banks: des
 static void xp_call(int from, int job, int gap);
 static uint32_t xp_rng;
 static uint32_t ld_pb_rng = 0x51ED270Bu;
-static int16_t ld_pb_recent[8], ld_pb_last = -1;
+static int32_t ld_pb_recent[8], ld_pb_last = -1;
 static uint8_t ld_pb_ri;
 static unsigned ld_pb_count;                     /* (ideas taken from the bank since the piece began: a readout) */
 void en_desktop_bank(int part, int share)
@@ -3028,7 +3086,17 @@ int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: idea
     return field == 0 ? ld_pb_share : field == 1 ? (int)ld_pb_count : field == 2 ? ld_pb_last : -1;
 }
 #ifdef EN_HOST
-const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : ""; }
+const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : f >= 0 && f < pb_total() ? "scene's own" : ""; }
+/* (a test's: every family, the hand-written bank's and the scenes' own; family f, its form's notes, the scene's own
+ * families' numbers) */
+int en_desktop_bank_total(void) { return pb_total(); }
+const pb_family_t *en_desktop_bank_family(int f) { return f >= 0 && f < pb_total() ? pb_fam(f) : 0; }
+const pb_note_t *en_desktop_bank_notes(int f, int form) { return f >= 0 && f < pb_total() ? pb_notes(f, form) : 0; }
+void en_desktop_bank_own(int scene, int *lo, int *hi)
+{
+    *lo = scene >= 0 && scene < EN_NPIECES ? PB_NFAM + pb_xat[scene] : 0;
+    *hi = scene >= 0 && scene < EN_NPIECES ? PB_NFAM + pb_xat[scene + 1] : 0;
+}
 static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0);
 int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)   /* (a test's: family f's form as
                                                   * the Lead would take it now; its entries, 0 if none; the chord root's
@@ -3036,7 +3104,7 @@ int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)
 {
     ld_motif_t m;
     int i;
-    if (f < 0 || f >= PB_NFAM || form < 0 || form >= PB_NFORMS || !PB_FAM[f].n[form] || !ld_pb_fill(&m, f, form, -99))
+    if (f < 0 || f >= pb_total() || form < 0 || form >= PB_NFORMS || !pb_fam(f)->n[form] || !ld_pb_fill(&m, f, form, -99))
         return 0;
     for (i = 0; i < m.n; i++)
         off[i] = m.off[i], dur[i] = m.dur[i];
@@ -3135,31 +3203,42 @@ static uint32_t pb_draw(uint32_t r, const uint32_t *tot, int moods, int *side)
     *side = r % 4u < 3u;
     return (r / 4u) % tot[*side];
 }
+static int ld_pb_w(int f, int job, int band, int moods, int seven)   /* (family f's weight in the Lead's draw) */
+{
+    const pb_family_t *F = pb_fam(f);
+    int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+            (seven || !(F->flags & PB_ONLY7)) ? pb_mood_weight(F, moods) : 0, k;
+    for (k = 0; k < 8 && w; k++)
+        if (ld_pb_recent[k] == f)
+            w = 0;
+    return w;
+}
+/* a draw r between the scene's own families (weight own) and the hand-written bank's (tot, pb_draw's two sides):
+ * the scene's own three times in four when it has any; the place within the side it falls on, the side in *side
+ * (2: the scene's own). With none of its own, pb_draw(r) as it always was */
+static uint32_t pb_draw_own(uint32_t r, const uint32_t *tot, uint32_t own, int moods, int *side)
+{
+    if (own && (!(tot[0] | tot[1]) || r % 4u < 3u)) {
+        *side = 2;
+        return (r / 4u) % own;
+    }
+    return pb_draw(own ? r / 4u : r, tot, moods, side);
+}
 static int ld_pb_pick(int job)                   /* a family for the job (-1: any job's but the answer's); -1 none */
 {
     const int t = par[P_TEMPO], band = t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST, moods = ld_pb_moods(),
-              seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot[2] = {0, 0}, x;
-    int f, k, side = 0;
-    for (f = 0; f < PB_NFAM; f++) {
-        const pb_family_t *F = &PB_FAM[f];
-        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) ? pb_mood_weight(F, moods) : 0;
-        for (k = 0; k < 8 && w; k++)
-            if (ld_pb_recent[k] == f)
-                w = 0;
-        tot[pb_western(F)] += (uint32_t)w;
-    }
-    if (!tot[0] && !tot[1])
+              seven = (nsteps ? nsteps : 7) == 7, lo = pb_own_lo(), hi = pb_own_hi();
+    uint32_t tot[2] = {0, 0}, own = 0, x;
+    int f, side = 0;
+    for (f = 0; f < PB_NFAM; f++)
+        tot[pb_western(pb_fam(f))] += (uint32_t)ld_pb_w(f, job, band, moods, seven);
+    for (f = lo; f < hi; f++)
+        own += (uint32_t)ld_pb_w(f, job, band, moods, seven);
+    if (!tot[0] && !tot[1] && !own)
         return -1;
-    x = pb_draw(seq_rand(&ld_pb_rng), tot, moods, &side);
-    for (f = 0; f < PB_NFAM; f++) {
-        const pb_family_t *F = &PB_FAM[f];
-        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) && pb_western(F) == side ? pb_mood_weight(F, moods) : 0;
-        for (k = 0; k < 8 && w; k++)
-            if (ld_pb_recent[k] == f)
-                w = 0;
+    x = pb_draw_own(seq_rand(&ld_pb_rng), tot, own, moods, &side);
+    for (f = side == 2 ? lo : 0; f < (side == 2 ? hi : PB_NFAM); f++) {
+        const int w = side == 2 || pb_western(pb_fam(f)) == side ? ld_pb_w(f, job, band, moods, seven) : 0;
         if (x < (uint32_t)w)
             return f;
         x -= (uint32_t)w;
@@ -3172,8 +3251,8 @@ static int ld_pb_pick(int job)                   /* a family for the job (-1: an
  * notes */
 static int pb_render(int f, int form, int8_t *off, uint8_t *dur, uint8_t *mk, int cap)
 {
-    const pb_family_t *F = &PB_FAM[f];
-    const pb_note_t *q = &PB_NOTE[F->first[form]];
+    const pb_family_t *F = pb_fam(f);
+    const pb_note_t *q = pb_notes(f, form);
     const int nq = F->n[form], ns = nsteps ? nsteps : 7, r = ld_cdeg(0), drum = F->part == PB_DRUMS;
     int8_t dg[32];
     int16_t mp[32];
@@ -3247,7 +3326,7 @@ static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's f
             m->off[i] = (int8_t)(m->off[i] + bk * ns);
     m->n = (uint8_t)e;
     m->heard = 0;
-    m->fam = (int16_t)f;
+    m->fam = (int32_t)f;
     m->pbk = (int8_t)bk;
     m->cm = (uint16_t)(ns == 7 ? 0x15u : ld_cmask());   /* (written on the triad: over another chord its held notes
                                                   * are fitted) */
@@ -3269,13 +3348,13 @@ static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's
                   lv = want < cap ? want : cap;
         form = lv == 0 ? PB_F_RESTRAINED : lv == 2 ? PB_F_INTENSE : PB_F_IDEA;
     }
-    if (!PB_FAM[f].n[form])
+    if (!pb_fam(f)->n[form])
         form = PB_F_IDEA;
     if (!ld_pb_fill(m, f, form, -99))
         return 0;
-    ld_pb_recent[ld_pb_ri] = (int16_t)f;
+    ld_pb_recent[ld_pb_ri] = (int32_t)f;
     ld_pb_ri = (uint8_t)((ld_pb_ri + 1) & 7);
-    ld_pb_last = (int16_t)f;
+    ld_pb_last = (int32_t)f;
     ld_pb_count++;
     ld_pb_lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
 #ifdef EN_HOST
@@ -3724,7 +3803,7 @@ static void lead_plan(void)                      /* the next phrase: the group's
     if (t.fam >= 0 && !keys) {
         ld_motif_t a;
         ld_pbphr = 1;
-        if (ld_role == LR_ANSWER && PB_FAM[t.fam].n[PB_F_ANSWER] && ld_pb_fill(&a, t.fam, PB_F_ANSWER, t.pbk)) {
+        if (ld_role == LR_ANSWER && pb_fam(t.fam)->n[PB_F_ANSWER] && ld_pb_fill(&a, t.fam, PB_F_ANSWER, t.pbk)) {
             t = a;
             ld_pbphr = 2;
 #ifdef EN_HOST
@@ -4204,7 +4283,7 @@ static int ld_pb_drop(void)
     const int f = ld_bank[ld_slot].fam;
     if (!ld_pb_share || !ld_slot || f < 0 || (ld_cap & CP_ANS) || ld_sent)
         return 0;
-    if (ld_pb_unans || seq_rand(&ld_pb_rng) % 100u >= CH[PB_FAM[f].job])
+    if (ld_pb_unans || seq_rand(&ld_pb_rng) % 100u >= CH[pb_fam(f)->job])
         return 0;                                /* (answered: lead_plan clears the mark when it plans the answer) */
     ld_pb_unans = 1;
     return 1;
@@ -4219,7 +4298,7 @@ static void ld_unanswered(int gap)               /* the answer not played: its t
     en_lead_unanswered++;
 #endif
     if (f >= 0 && (xp_share[PB_BASS] || xp_share[PB_ACCOMP] || xp_share[PB_DRUMS]) && (seq_rand(&xp_rng) & 1u))
-        xp_call(PB_LEAD, PB_FAM[f].job, gap);
+        xp_call(PB_LEAD, pb_fam(f)->job, gap);
     ld_pair_end((ld_pb_clen + 15) / 16);
 }
 /* (RULES.md) the answer window: a bank call's answer waits while another part has the Conductor's foreground (the
@@ -4272,7 +4351,7 @@ void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
 #define XP_MAX 32
 #define XP_NONE (-127)
 typedef struct {
-    int16_t fam, recent[8];
+    int32_t fam, recent[8];
     uint8_t form, ri, lvl, ans, e, n, left, on;
     int8_t off[XP_MAX], now, oct, shift;         /* (oct: the octaves a sequence's phrase is moved, to stay
                                                   * in the notes the part can play, 24 .. 108; shift: Sequence 2's
@@ -4286,7 +4365,7 @@ static struct { int8_t from; uint8_t job; uint32_t at; } xc = {-1, 0, 0};   /* (
 #ifdef EN_HOST
 volatile unsigned en_xp_phr[4], en_xp_ans[4], en_xp_calls, en_xp_unans;   /* (phrases taken, answers played; calls
                                                   * offered to another part, and those left unanswered) */
-volatile int16_t en_xp_fam[4];                   /* (the family a part plays now, -1 none) */
+volatile int32_t en_xp_fam[4];                   /* (the family a part plays now, -1 none) */
 volatile uint8_t en_xp_form[4], en_xp_lvl[4], en_xp_isans[4];
 volatile int16_t en_xp_note[4];                  /* (the note or hit sounded this sixteenth, -1 none) */
 volatile uint8_t en_xp_dir[4];                   /* (the Conductor's role when the phrase began) */
@@ -4333,36 +4412,39 @@ static int xp_can(int p)                         /* the part may play its bank n
     }
 }
 static int xp_band(void) { const int t = par[P_TEMPO]; return t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST; }
-static int xp_len(int f) { const pb_family_t *F = &PB_FAM[f]; int i, t = 0; for (i = 0; i < F->n[PB_F_IDEA]; i++) t += PB_NOTE[F->first[PB_F_IDEA] + i].len; return t; }
+static int xp_len(int f) { const pb_family_t *F = pb_fam(f); const pb_note_t *q = pb_notes(f, PB_F_IDEA); int i, t = 0; for (i = 0; i < F->n[PB_F_IDEA]; i++) t += q[i].len; return t; }
 /* a family of part p for the job (-1: any but the answer's; an answer: weighted to one that answers job `cj`), its
  * idea len sixteenths long (0 any); -1 none */
+static int xp_w(int p, int f, int job, int cj, int len, int band, int moods, int seven)   /* (f's weight, xp_pick) */
+{
+    const pb_family_t *F = pb_fam(f);
+    int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+            (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) ? pb_mood_weight(F, moods) : 0, k;
+    if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
+        w *= 4;
+    for (k = 0; k < 8 && w; k++)
+        if (xp[p].recent[k] == f)
+            w = 0;
+    return w;
+}
 static int xp_pick(int p, int job, int cj, int len)
 {
-    const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot[2] = {0, 0}, x = 0;
-    int f, k, pass, side = 0;
-    for (pass = 0; pass < 2; pass++) {
-        if (pass)
-            x = pb_draw(seq_rand(&xp_rng), tot, moods, &side);
-        for (f = 0; f < PB_NFAM; f++) {
-            const pb_family_t *F = &PB_FAM[f];
-            int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                    (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) && (!pass || pb_western(F) == side)
-                        ? pb_mood_weight(F, moods) : 0;
-            if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
-                w *= 4;
-            for (k = 0; k < 8 && w; k++)
-                if (xp[p].recent[k] == f)
-                    w = 0;
-            if (!pass)
-                tot[pb_western(F)] += (uint32_t)w;
-            else if (x < (uint32_t)w)
-                return f;
-            else
-                x -= (uint32_t)w;
-        }
-        if (!tot[0] && !tot[1])
-            return -1;
+    const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7, lo = pb_own_lo(),
+              hi = pb_own_hi();
+    uint32_t tot[2] = {0, 0}, own = 0, x;
+    int f, side = 0;
+    for (f = 0; f < PB_NFAM; f++)
+        tot[pb_western(pb_fam(f))] += (uint32_t)xp_w(p, f, job, cj, len, band, moods, seven);
+    for (f = lo; f < hi; f++)
+        own += (uint32_t)xp_w(p, f, job, cj, len, band, moods, seven);
+    if (!tot[0] && !tot[1] && !own)
+        return -1;
+    x = pb_draw_own(seq_rand(&xp_rng), tot, own, moods, &side);
+    for (f = side == 2 ? lo : 0; f < (side == 2 ? hi : PB_NFAM); f++) {
+        const int w = side == 2 || pb_western(pb_fam(f)) == side ? xp_w(p, f, job, cj, len, band, moods, seven) : 0;
+        if (x < (uint32_t)w)
+            return f;
+        x -= (uint32_t)w;
     }
     return -1;
 }
@@ -4392,12 +4474,12 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
 {
     xp_t *X = &xp[p];
     int form = xp_form(X->lvl, ld_level()), e;
-    if (!PB_FAM[f].n[form])
+    if (!pb_fam(f)->n[form])
         form = PB_F_IDEA;
     e = pb_render(f, form, X->off, X->dur, X->mk, XP_MAX);
     if (e <= 0)
         return 0;
-    X->fam = (int16_t)f;
+    X->fam = (int32_t)f;
     X->form = (uint8_t)form;
     X->n = (uint8_t)e;
     X->oct = 0;
@@ -4421,7 +4503,7 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
     X->e = X->left = 0;
     X->ans = (uint8_t)ans;
     X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
-    X->recent[X->ri] = (int16_t)f;
+    X->recent[X->ri] = (int32_t)f;
     X->ri = (uint8_t)((X->ri + 1) & 7);
     X->count++;
     if (ans)
@@ -4430,7 +4512,7 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
     en_xp_phr[p]++;
     if (ans)
         en_xp_ans[p]++;
-    en_xp_fam[p] = (int16_t)f;
+    en_xp_fam[p] = (int32_t)f;
     en_xp_form[p] = (uint8_t)form;
     en_xp_lvl[p] = X->lvl;
     en_xp_isans[p] = (uint8_t)ans;
@@ -4452,7 +4534,7 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
     ld_motif_t m;
     xp_t *X = &xp[PB_LEAD];
     const int r = ld_cdeg(0), ns = nsteps ? nsteps : 7, want = xp_form(X->lvl, ld_level());
-    const int form = PB_FAM[f].n[want] ? want : PB_F_IDEA;
+    const int form = pb_fam(f)->n[want] ? want : PB_F_IDEA;
     int i, lo = 999, hi = -999, sh = 0, last = -1;
     if (!ld_pb_fill(&m, f, form, -99))
         return 0;
@@ -4483,7 +4565,7 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
     ld_pbphr = 2;
     ld_i = ld_left = 0;
     X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
-    X->recent[X->ri] = (int16_t)f;
+    X->recent[X->ri] = (int32_t)f;
     X->ri = (uint8_t)((X->ri + 1) & 7);
     X->count++;
     X->answers++;
@@ -4491,14 +4573,14 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
 #ifdef EN_HOST
     en_xp_phr[PB_LEAD]++;
     en_xp_ans[PB_LEAD]++;
-    en_xp_fam[PB_LEAD] = (int16_t)f;
+    en_xp_fam[PB_LEAD] = (int32_t)f;
     en_xp_form[PB_LEAD] = (uint8_t)form;
     en_xp_lvl[PB_LEAD] = X->lvl;
     en_xp_dir[PB_LEAD] = (uint8_t)desktop_role;
     en_xp_start[PB_LEAD] = sixteenth;
     en_lead_plan_n = ld_n;
     en_lead_plan_pb = 3;
-    en_lead_plan_fam = (int16_t)f;
+    en_lead_plan_fam = (int32_t)f;
     en_lead_plan_dir = (uint8_t)desktop_role;
     en_lead_plan_tick = sixteenth;
     for (i = 0; i < ld_n; i++)
@@ -4557,7 +4639,7 @@ static void xp_answer_due(void)                  /* the waiting call answered no
 static void xp_end(int p)                        /* part p's phrase done: a call offered to another part */
 {
     static const uint8_t CH[8] = {25, 15, 0, 40, 15, 50, 35, 50};   /* (the Lead's: left unanswered, by job) */
-    const int job = PB_FAM[xp[p].fam].job, ans = xp[p].ans;
+    const int job = pb_fam(xp[p].fam)->job, ans = xp[p].ans;
     xp_stop(p);
     if (ans || p == PB_DRUMS || job == PB_J_ANSWER || job == PB_J_ARRIVAL || job == PB_J_WITHDRAWAL)
         return;
@@ -4597,7 +4679,7 @@ static void xp_window(void)                      /* a bar line: the parts' phras
             f = xp_pick(PB_DRUMS, j, -1, 0);
             if (f < 0)
                 f = xp_pick(PB_DRUMS, -1, -1, 0);
-            if (f >= 0 && PB_FAM[f].job != PB_J_TRANSITION)
+            if (f >= 0 && pb_fam(f)->job != PB_J_TRANSITION)
                 xp_start(PB_DRUMS, f, 0);
         }
     } else if ((at == 32 || at == 48) && xp_can(PB_DRUMS) && xp[PB_DRUMS].fam < 0 &&
@@ -4648,7 +4730,7 @@ int en_desktop_part_motif(int f, int form, int8_t *off, uint8_t *dur)   /* (a te
                                                   * plays it now, up to 32 entries; 0 if none) */
 {
     uint8_t mk[XP_MAX];
-    const int e = f >= 0 && f < PB_NFAM && form >= 0 && form < PB_NFORMS && PB_FAM[f].n[form]
+    const int e = f >= 0 && f < pb_total() && form >= 0 && form < PB_NFORMS && pb_fam(f)->n[form]
                       ? pb_render(f, form, off, dur, mk, XP_MAX) : 0;
     return e < 0 ? 0 : e;
 }

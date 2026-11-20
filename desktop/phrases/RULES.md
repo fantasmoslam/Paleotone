@@ -28,6 +28,17 @@ long the Lead may keep talking, and how fast it may get louder in shape.
 6. **Harmony and register.** Also already in place: a bank answer is played in its call's octave, its held notes are
    fitted to the chord sounding, and a bank idea is placed in the octave nearest the Lead's register.
 
+# Where a bank phrase comes from
+
+Every part's bank draws from two pools: the hand-written bank (`desktop/phrases/bank`, every scene's) and the
+scene's own families (`desktop/phrases/gen`, written for that scene alone from its share of real music,
+`corpus/README.md`). Each draw takes the scene's own pool three times in four and the hand-written bank otherwise;
+within a pool a family is chosen as before (job, mood, tempo, scale, and not one played lately). If a pool has no
+family that fits, the draw takes the other. In the western scenes, three in four of the hand-written bank's draws
+are western families. With the scenes' families not loaded (the hardware, and the tests that leave them out), every
+draw is the hand-written bank's, exactly as before. The tests are in `tests/test_bank.c` and `tests/test_parts.c`
+(run with `pools`).
+
 # The other parts' banks, and the answers between parts
 
 The bass is **Sequence 2**, the accompaniment is the **Sequence**, and the drums are the **Skin drums**. Each has its
