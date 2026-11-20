@@ -1,9 +1,9 @@
 # The scenes' own phrase families: the corpus and the composer
 
-Every scene has phrase families of its own, written for it from real music (`desktop/phrases/gen`): 400,515 in
+Every scene has phrase families of its own, written for it from real music (`desktop/phrases/gen`): 401,231 in
 all, nearly 800 times what the hand-written bank holds. Per scene, about 4,000 for the Lead and up to 2,000 each
 for the bass, the accompaniment and the drums (a part falls short where its model ran out of attempts first: the
-bass 1,399 to 2,000, the drums 1,049 to 2,000). The hand-written bank stays as it is and is still drawn
+bass 1,399 to 2,000, the drums 1,111 to 2,000). The hand-written bank stays as it is and is still drawn
 from, one draw in four. Each scene's own families are its only source for the other three.
 
 ## How they are made
