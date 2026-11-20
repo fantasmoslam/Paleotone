@@ -74,16 +74,31 @@ static class Tests {
   log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
   // SAURUS's controls: the voice's own in a new project; a project keeps each scene's (v9 and on), the scene's creature's with
   // the Drone's; Reset scene brings the voice's own back.
-  {Engine.pc_init();int dv=Engine.pc_voice_param(0);Engine.pc_scene(5);Engine.pc_set(dv,Engine.pc_max(dv));Check(Engine.pc_saurus_active(0)!=0&&Engine.pc_saurus_custom(0,1)==0&&Engine.pc_saurus_get(0,0)==14,"Sauropod's own SAURUS controls");Engine.pc_saurus_set(0,1,20);Engine.pc_saurus_set(0,12,-30);Engine.pc_saurus_set(4,6,9);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==10,"save SAURUS");
+  {Engine.pc_init();int dv=Engine.pc_voice_param(0);Engine.pc_scene(5);Engine.pc_set(dv,Engine.pc_max(dv));Check(Engine.pc_saurus_active(0)!=0&&Engine.pc_saurus_custom(0,1)==0&&Engine.pc_saurus_get(0,0)==14,"Sauropod's own SAURUS controls");Engine.pc_saurus_set(0,1,20);Engine.pc_saurus_set(0,12,-30);Engine.pc_saurus_set(4,6,9);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==11,"save SAURUS");
    Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_scene_current()==5&&Engine.pc_saurus_get(0,1)==20&&Engine.pc_saurus_get(0,12)==-30&&Engine.pc_saurus_get(4,6)==9&&Engine.pc_saurus_custom(5,6)==0,"SAURUS persisted");Engine.pc_scene(6);Check(Engine.pc_saurus_custom(0,1)==0,"SAURUS kept per scene");Engine.pc_scene(5);Engine.pc_tool_action(4);Check(Engine.pc_saurus_custom(0,1)==0,"Reset scene did not bring the voice's own SAURUS controls back");Check(Engine.SaurusText(0,0,14)=="TUNED"&&Engine.SaurusText(0,10,5)=="1/4","SAURUS value text");
    log.AppendLine("PASS: SAURUS's controls: the voice's own, kept per scene in the project (the creatures' too), back to the voice's own on Reset scene.");}
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists; on the
   // Drone and the Lead, the dinosaur voice after them): each track on its last three plays audibly, finite and bounded,
   // and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);
-  for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p);for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"last voices audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
+  for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p)-(tr==2?Engine.pc_plug_slots():0);   /* (the Lead's list ends in its plugin slots) */for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"last voices audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
    var md=new byte[Engine.pc_save_size()];Check(Engine.pc_save(md,md.Length)==md.Length,"save a last voice");Engine.pc_set(p,0);Check(Engine.pc_load(md,md.Length)==0&&Engine.pc_get(p)==top-2,"last voice persisted: "+Engine.ValueText(p,top-2));Engine.pc_set(p,0);}
   log.AppendLine("PASS: the modelled instruments and the dinosaur voices play on the Drone, Sequence, Lead and Sequence 2 and are saved.");
+  // The Lead's plugin slots on Windows (vst_host.c through the DLL): the self-test's own instrument from qa\ beside the
+  // exe (build-engine.sh builds it) plays on the Lead, keeps its patch and settings in a project, and a missing one
+  // keeps its slot; skipped, and said so, when the build has no qa folder.
+  {string ts=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"qa","NightClaw Test Synth.vst3");int lp=Engine.pc_voice_param(2);
+   Check(Engine.pc_plug_slots()==4&&Engine.pc_plug_voice(3)==Engine.pc_max(lp),"four plugin slots, last on the Lead's list");
+   Check(Engine.PlugLoad(1,Path.Combine(dir,"no such plugin.vst3"))!=0&&Engine.pc_plug_status(1)==2&&Engine.PlugError(1).Length>0,"a missing plugin says why");Engine.pc_plug_clear(1);Check(Engine.pc_plug_status(1)==0,"cleared slot empty");
+   if(Directory.Exists(ts)){
+    Check(Engine.PlugLoad(0,ts)==0&&Engine.pc_plug_status(0)==1&&Engine.PlugName(0)=="NightClaw Test Synth"&&Engine.pc_plug_has_bend(0)!=0,"test plugin loads: "+Engine.PlugError(0));
+    Engine.pc_set(lp,Engine.pc_plug_voice(0));Check(Engine.PlugShown(0)=="NightClaw"&&Engine.ValueText(lp,Engine.pc_plug_voice(0)).IndexOf("NightClaw",StringComparison.OrdinalIgnoreCase)>=0,"the Lead names the plugin: "+Engine.ValueText(lp,Engine.pc_plug_voice(0)));
+    Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100);Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);Check(on>.001f,"the plugin plays on the Lead ("+on+")");   /* (letting go, tails and every control: test_plugins.c) */
+    Engine.pc_plug_gain_set(0,-6);Engine.pc_plug_bend_set(0,12);Engine.PlugLabelSet(0,"Strat");Check(Engine.PlugShown(0)=="Strat","label shown");
+    var pd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(pd,pd.Length)==pd.Length&&pd[4]==11,"save with a plugin");Engine.pc_plug_clear(0);Engine.pc_set(lp,0);
+    Check(Engine.pc_load(pd,pd.Length)==0&&Engine.pc_plug_status(0)==1&&Engine.pc_get(lp)==Engine.pc_plug_voice(0)&&Engine.pc_plug_gain_get(0)==-6&&Engine.pc_plug_bend_get(0)==12&&Engine.PlugLabel(0)=="Strat","the plugin and its settings persisted");
+    Engine.pc_plug_clear(0);Engine.pc_set(lp,0);log.AppendLine("PASS: a VST3 instrument on the Lead: loads, plays, saved with its settings; a missing one says why.");}
+   else log.AppendLine("No qa\\NightClaw Test Synth.vst3 beside the exe: the plugin playback test skipped (the slots and a missing plugin checked).");}
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}

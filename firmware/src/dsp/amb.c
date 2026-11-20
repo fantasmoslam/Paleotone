@@ -3924,6 +3924,8 @@ static void ld_seed(void)
  * renders exactly as before, and every note that isn't a MIDI key (the composer's, the mouse
  * pads') returns the gain to 1. */
 static float desktop_vel = 1.0f, desktop_vel_to = 1.0f, desktop_bend = 0.0f;
+static int desktop_plug_vel = 100;               /* (a plugin's notes: the key's own velocity, a phrase's 110 accented and
+                                                  * 90 not (its MIDI's), the Lead's own lines 100; pt_desktop_note_vel) */
 static float desktop_vel_gain(int v)
 {
     const float x = (float)(v < 1 ? 1 : v) * (1.0f / 127.0f);
@@ -3943,7 +3945,7 @@ static void lead_note(int n)                     /* the next note: legato (it gl
     const int legato = lead.on, prev = lead.note;
 #ifdef EN_DESKTOP
     if (ld_key < 0)
-        desktop_vel_to = 1.0f;
+        desktop_vel_to = 1.0f, desktop_plug_vel = 100;
 #endif
     pt_ld_keep = 1;
     lead_off();
@@ -4005,7 +4007,7 @@ static void ld_pb_note(int i)
     if (!join && lead.on)
         lead.cur = (float)ld_note[i];            /* (no glide into it) */
     if (ld_key < 0)
-        desktop_vel_to = mk & PB_ACCENT ? 1.0f : 0.85f;
+        desktop_vel_to = mk & PB_ACCENT ? 1.0f : 0.85f, desktop_plug_vel = mk & PB_ACCENT ? 110 : 90;
     if ((mk & PB_SCOOP) && lead.on)
         lead.cur = (float)ld_note[i] - 2.0f;
     ld_offat = 0;
@@ -6131,7 +6133,7 @@ static void drain(void)
                                                   * as the keys') */
 #ifdef EN_DESKTOP
             if (b)
-                desktop_vel_to = b > 256 ? desktop_vel_gain(b - 256) : 1.0f;
+                desktop_vel_to = b > 256 ? desktop_vel_gain(b - 256) : 1.0f, desktop_plug_vel = b > 256 ? b - 256 : 100;
 #endif
             if (b) {
                 const int ns = nsteps ? nsteps : 7, rt = 60 + par[P_ROOT] % 12, rel = a - rt,
@@ -8053,6 +8055,24 @@ static void render_lead(uint32_t n)
 #ifdef EN_DESKTOP   /* (the modelled instruments take the Lead's Tone and Movement, its Vibrato knob, its glide (as the synth's:
                      * 1 .. 150 ms) and the key's velocity; the other Paleotone sounds ignore them, as before) */
         pt_desktop_expr(PT_LEAD, tone, (float)par[P_VIB], 1.0f + 1.5f * (float)par[P_GLIDE], desktop_vel);
+        if (pt_is_plug(PT_LEAD)) {               /* (a plugin: its own stereo; the key's velocity reaches it as velocity,
+                                                  * so no gain for it here) */
+            static float pr[sizeof pt_buf / sizeof pt_buf[0]];
+            const float gp = g / desktop_vel;
+            pt_desktop_note_vel(PT_LEAD, desktop_plug_vel);
+            const int anyp = pt_render2(PT_LEAD, pt_buf, pr, n);
+            for (j = 0; j < n; j++) {
+                const float a = anyp ? pt_buf[j] * gp * PT_G_LEAD : 0.0f, b = anyp ? pr[j] * gp * PT_G_LEAD : 0.0f,
+                            m = 0.5f * (a + b);
+                lead.env += ((lead.on ? 1.0f : 0.0f) - lead.env) * (lead.on ? ld_att : 0.00008f);
+                mixl[j] += a * gl;
+                mixr[j] += b * gr;
+                rsend[j] += 0.45f * ld_rev * m;
+                esend[j] += 0.6f * ld_echo * m;
+            }
+            en_bass_level = lead.env;
+            return;
+        }
 #endif
         const int any = pt_render(PT_LEAD, pt_buf, n);
         for (j = 0; j < n; j++) {

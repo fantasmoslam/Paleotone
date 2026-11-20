@@ -101,6 +101,10 @@ int main(int argc, char **argv)
         CHECK(own > 1e-4, "%s: its own voice silent (%g)", L[l].name, own);
         for (k = 0; k < PT_N[l]; k++) {
             double r, db;
+#ifdef EN_DESKTOP
+            if (pt_plug_slot(l, k) >= 0)
+                continue;   /* (the Lead's plugin slots: a plugin's own patch, levelled by its Gain; test_plugins.c) */
+#endif
             en_set(L[l].voice, L[l].own + k);
             run(l == PT_DRONE ? 3.0f : 0.5f);     /* (the new sound in: a pad's attack) */
             r = l == PT_LEAD ? play_lead(secs) : run(secs);

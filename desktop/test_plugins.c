@@ -1,0 +1,473 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The Lead's plugin slots (desktop/vst_host.c, pc_plugins.c, pt.c), against NightClaw's test plugin
+ * (desktop/vst3/test_synth.c) and, given its path, any other VST3 instrument (Surge XT):
+ *   the host: the plugin loads, its processor and controller find each other through the host's messages, MIDI pitch
+ *     bend and the mod wheel reach it as its parameters, notes at their velocity, the scene's tempo, its editor's
+ *     edits through the host's queue, its state out and back (processor and controller), a bad state refused, a
+ *     reset stops it, a missing file refused with its reason;
+ *   the Lead: a slot plays as one of its sounds, named by its label; the key's velocity reaches the plugin as velocity
+ *     (no gain on top), the Lead's level, mute, meter, Tone, reverb and echo, the slot's Gain, the pitch bend (at the
+ *     slot's bend range) and the Vibrato knob, the envelope's stages when they are set (none: as the plugin plays),
+ *     Quiet, a change of sound; an empty slot is silence;
+ *   the project: v11 keeps each slot's plugin, sound, label, Gain and bend range; a plugin that won't load keeps what
+ *     was saved and saves it again unchanged; a damaged plugin part is refused; a v10 project opens with none.
+ *   gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o ptd.o
+ *   gcc -std=gnu99 -O2 -shared -fPIC -fvisibility=hidden -Idesktop/vst3 \
+ *       -o "plug/NightClaw Test Synth.vst3/Contents/x86_64-linux/NightClaw Test Synth.so" desktop/vst3/test_synth.c -lm
+ *   gcc -O2 -std=gnu99 -Wall -Wextra -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o test_plugins \
+ *       desktop/test_plugins.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c ptd.o -ldl -lm
+ *   test_plugins "plug/NightClaw Test Synth.vst3" ["Surge XT.vst3"] */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <time.h>
+#include "amb.h"
+#include "../firmware/src/pt/pt.h"
+#include "vst_host.h"
+
+void pc_init(void); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int); int pc_load(const uint8_t *, int);
+int pc_save_size(void); void pc_panic(void); void pc_envelope_set(int, int, int);
+int pc_plug_load(int, const char *); void pc_plug_clear(int); int pc_plug_status(int); const char *pc_plug_path(int);
+const char *pc_plug_name(int); const char *pc_plug_error(int); const char *pc_plug_shown(int); void pc_plug_label_set(int, const char *);
+const char *pc_plug_label(int); int pc_plug_bend_get(int); void pc_plug_bend_set(int, int); int pc_plug_gain_get(int);
+void pc_plug_gain_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); int pc_plug_slots(void);
+
+void en_desktop_lead_note(int note, int velocity);
+void en_desktop_lead_bend(float semis);
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+#define SR 44100
+static long (*probe)(int);
+static int (*edit)(double);
+
+static double rms(const float *x, int n)
+{
+    double s = 0.0;
+    int i;
+    for (i = 0; i < n; i++)
+        s += (double)x[i] * x[i];
+    return sqrt(s / (n > 0 ? n : 1));
+}
+static double db(double a, double b) { return 20.0 * log10((a + 1e-12) / (b + 1e-12)); }
+static double freq(const float *x, int n)        /* (by rising zero crossings, interpolated) */
+{
+    int i, c = 0;
+    double first = -1.0, last = 0.0;
+    for (i = 1; i < n; i++)
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f) {
+            const double t = i - 1 + x[i - 1] / (x[i - 1] - x[i]);
+            if (first < 0.0)
+                first = t;
+            else
+                c++;
+            last = t;
+        }
+    return c ? c * (double)SR / (last - first) : 0.0;
+}
+
+/* ---- the host alone */
+static float L[SR * 4], R[SR * 4];
+static int run(vh_inst *p, int n)
+{
+    int i, any = 0;
+    for (i = 0; i < n; i += 32)
+        any |= vh_process(p, L + i, R + i, 32);
+    return any;
+}
+static void host(const char *path)
+{
+    char err[256], so[1200];
+    const char *b = strrchr(path, '/');
+    vh_inst *p, *q;
+    uint8_t *st, *st2;
+    int n, n2;
+    double a, f;
+    p = vh_create(path, 32, err, sizeof err);
+    CHECK(p != 0, "the test plugin won't load: %s", err);
+    if (!p)
+        return;
+    snprintf(so, sizeof so, "%s/Contents/x86_64-linux/%.*s.so", path, (int)strlen(b ? b + 1 : path) - 5, b ? b + 1 : path);
+    {
+        void *h = dlopen(so, RTLD_NOW | RTLD_NOLOAD);
+        probe = h ? (long (*)(int))dlsym(h, "ts_probe") : 0;
+        edit = h ? (int (*)(double))dlsym(h, "ts_edit") : 0;
+    }
+    CHECK(probe && edit, "the test plugin's probes (%s)", so);
+    if (!probe || !edit)
+        return;
+    CHECK(!strcmp(vh_name(p), "NightClaw Test Synth") && !strcmp(vh_vendor(p), "NightClaw"), "its name: %s, %s", vh_name(p), vh_vendor(p));
+    CHECK(probe(0) == 1, "its processor's message to its controller (made by the host) did not arrive");
+    CHECK(probe(9) == 44100, "set up at %ld Hz", probe(9));
+    CHECK(vh_has_bend(p) && vh_has_mod(p), "pitch bend and the mod wheel not mapped");
+    vh_note(p, 57, 64, 1);
+    run(p, SR);
+    a = rms(L + SR / 2, SR / 2), f = freq(L + SR / 2, SR / 2);
+    CHECK(probe(2) == 504, "velocity 64 reached it as %.3f", probe(2) / 1000.0);
+    CHECK(fabs(f - 220.0) < 0.5 && a > 0.01, "note 57: %.2f Hz at %.4f RMS", f, a);
+    CHECK(rms(R + SR / 2, SR / 2) > 0.01, "its right channel silent");
+    vh_bend(p, 0.5f);                           /* (half the plugin's range: a semitone) */
+    run(p, SR / 2);
+    f = freq(L + SR / 4, SR / 4);
+    CHECK(probe(3) == 750 && fabs(f - 233.08) < 0.5, "bend 0.5: %.3f, %.2f Hz", probe(3) / 1000.0, f);
+    vh_bend(p, 0.0f);
+    vh_mod(p, 0.25f);
+    vh_tempo(p, 97.0);
+    run(p, 64);
+    CHECK(probe(4) == 250 && probe(5) == 97 && probe(3) == 500, "mod %ld, tempo %ld, bend back %ld", probe(4), probe(5), probe(3));
+    n = (int)probe(6);
+    CHECK(!edit(0.25), "the controller has no handler from the host");
+    run(p, SR / 2);
+    CHECK(probe(6) == n + 1 && probe(7) == 250, "its editor's edit did not reach its processor (%ld, %ld)", probe(6), probe(7));
+    CHECK(fabs(db(rms(L + SR / 4, SR / 4), a) + 6.02) < 0.2, "Level 0.25 against 0.5: %.2f dB", db(rms(L + SR / 4, SR / 4), a));
+    CHECK(!vh_get_state(p, &st, &n) && n == 16 + 12 + 8, "its state: %d bytes", n);
+    q = vh_create(path, 32, err, sizeof err);
+    CHECK(q && probe(7) == 250, "a second instance");
+    n2 = (int)probe(8);
+    CHECK(q && !vh_set_state(q, st, n) && probe(7) == 250 && probe(8) == n2 + 1, "its state into another: level %ld, controller's %ld",
+          probe(7), probe(8) - n2);
+    CHECK(q && !vh_get_state(q, &st2, &n2) && n2 == n && !memcmp(st, st2, (size_t)n), "the state back out differs");
+    st[0] = 'X';
+    CHECK(q && vh_set_state(q, st, n) != 0, "a damaged state taken");
+    st[0] = 'N';
+    CHECK(q && vh_set_state(q, st, n - 1) != 0, "a short state taken");
+    free(st), free(st2);
+    vh_destroy(q);
+    n = (int)probe(1);
+    vh_note(p, 60, 100, 1);
+    run(p, 3200);
+    vh_reset(p);
+    run(p, 64);
+    CHECK(probe(1) == n + 1 && !run(p, 3200), "a reset leaves it sounding (resets %ld)", probe(1) - n);
+    vh_note(p, 62, 100, 1);
+    CHECK(run(p, 3200), "after a reset it plays again");
+    vh_note(p, -1, 0, 0);
+    vh_destroy(p);
+    CHECK(!vh_create("/nonexistent/Nothing.vst3", 32, err, sizeof err) && strstr(err, "would not load"), "a missing plugin: %s", err);
+    p = vh_create(path, 32, err, sizeof err);    /* (its module kept loaded: again, at once) */
+    CHECK(p != 0, "the plugin again: %s", err);
+    vh_destroy(p);
+    printf("ok: the host: messages between processor and controller, notes and velocity, bend and the mod wheel as its "
+           "parameters, the tempo, its editor's edits, its state out and in (a damaged one refused), a reset, a missing file\n");
+}
+
+/* ---- the Lead: the whole instrument, the Lead alone, a figure of notes at velocity vel (0: the Lead's own lines'),
+ * one control set */
+static int32_t ob[512];
+static float mono[SR * 8];
+typedef struct { double rms, act, hi, early, late, tail, rel; } inst_t;
+static double band(const float *x, int n, double lo)   /* (the share above lo Hz, dB: one-pole high-passes) */
+{
+    double a = exp(-2.0 * 3.14159265 * lo / SR), y1 = 0.0, x1 = 0.0, y2 = 0.0, x2 = 0.0, s = 0.0, t = 1e-30;
+    int i;
+    for (i = 0; i < n; i++) {
+        y1 = a * (y1 + x[i] - x1), x1 = x[i];
+        y2 = a * (y2 + y1 - x2), x2 = y1;
+        s += y2 * y2, t += (double)x[i] * x[i];
+    }
+    return 10.0 * log10(s / t + 1e-30);
+}
+static int env_stage = -1, env_value;            /* (an envelope stage set, for inst) */
+static int dry;                                  /* (1: no reverb or echo, for inst) */
+static inst_t inst(int k, int note, int vel, int p, int v, uint32_t mute)
+{
+    inst_t r = {0, 0, 0, 0, 0, 0, 0};
+    int b, j, m = 0;
+    double s = 0.0;
+    en_init();
+    en_set(P_CHORD, 0), en_set(P_SEQ, 0), en_set(P_SEQ2, 0), en_set(P_LEAD, 70);
+    en_set(P_CRACKLE, 0), en_set(P_SKLEVEL, 0), en_set(P_CLLEVEL, 0);
+    en_set(P_REVERB, dry ? 0 : 60), en_set(P_ECHO, dry ? 0 : 60);
+    if (dry)
+        en_set(P_LDREV, 0), en_set(P_LDECHO, 0);
+    en_set(P_LVOICE, EN_NBV + k);
+    if (p >= 0)
+        en_set(p, v);
+    if (env_stage >= 0)
+        en_envelope(PT_LEAD, env_stage, env_value);
+    en_mute(mute);
+    en_play(1);
+    for (b = 0; b < (int)(7.0 * SR / 256); b++) {
+        if (b == 0)
+            vel ? en_desktop_lead_note(note, vel) : en_lead_midi(note, 1);
+        if (b == (int)(4.0 * SR / 256))
+            vel ? en_desktop_lead_note(note, 0) : en_lead_midi(note, 0);
+        en_render(ob, 256, 2048);
+        for (j = 0; j < 512; j++) {
+            const double x = (double)ob[j] / 8388608.0;
+            if (b * 256 > SR && b * 256 < 4 * SR)
+                s += x * x, m++;
+        }
+        for (j = 0; j < 256 && b * 256 + j < SR * 7; j++)
+            mono[b * 256 + j] = (float)(ob[2 * j] + ob[2 * j + 1]) * (1.0f / 16777216.0f);
+        if (en_layer_act[2] > r.act)
+            r.act = en_layer_act[2];
+    }
+    r.rms = sqrt(s / (m ? m : 1));
+    r.hi = band(mono + SR, 2 * SR, 1000.0);
+    r.early = rms(mono + SR / 50, SR / 10);     /* (20 .. 120 ms) */
+    r.late = rms(mono + 3 * SR, SR / 2);
+    r.tail = rms(mono + (int)(4.3 * SR), SR / 5);
+    r.rel = rms(mono + (int)(4.03 * SR), SR / 10);   /* (just after the note lets go) */
+    return r;
+}
+static void lead(const char *path)
+{
+    const int k = PT_NLEAD - PT_NPL_LEAD, vp = P_LVOICE;
+    inst_t on, off, mu, t0, t1, r0, r1, e0, e1, v40, v120, g0;
+    char t[64];
+    long n;
+    pc_init();
+    CHECK(pc_plug_slots() == 4 && pc_plug_voice(0) == EN_NBV + k && pc_plug_voice(3) == en_param_info(vp)->hi,
+          "the slots: %d, the first at %d of the Lead's list", pc_plug_slots(), pc_plug_voice(0));
+    en_param_text(vp, pc_plug_voice(2), t);
+    CHECK(!strcmp(t, "Plugin 3") && pc_plug_status(2) == 0, "an empty slot shows %s", t);
+    CHECK(pt_mono(PT_LEAD, k) && pt_plug_slot(PT_LEAD, k) == 0 && pt_plug_slot(PT_LEAD, k - 1) == -1, "a slot: mono, slot 0");
+    on = inst(k, 69, 100, -1, 0, 0);
+    CHECK(on.rms < 1e-6, "an empty slot sounds (%g)", on.rms);
+    CHECK(pc_plug_load(0, path) == 0 && pc_plug_status(0) == 1 && !strcmp(pc_plug_name(0), "NightClaw Test Synth"),
+          "the slot won't take the plugin: %s", pc_plug_error(0));
+    en_param_text(vp, pc_plug_voice(0), t);
+    CHECK(!strcmp(t, "NightClaw") && !strcmp(pc_plug_shown(0), "NightClaw"), "a loaded slot shows %s", t);
+    pc_plug_label_set(0, "Strat Lead Long");
+    en_param_text(vp, pc_plug_voice(0), t);
+    CHECK(!strcmp(t, "Strat Lea") && !strcmp(pc_plug_label(0), "Strat Lea"), "its label shows %s", t);
+    pc_plug_label_set(0, "");
+    /* the whole instrument */
+    on = inst(k, 69, 100, -1, 0, 0), off = inst(k, 69, 100, P_LEAD, 0, 0), mu = inst(k, 69, 100, -1, 0, EN_M_BASS);
+    t0 = inst(k, 93, 100, P_LTONE, en_param_info(P_LTONE)->lo, 0), t1 = inst(k, 93, 100, P_LTONE, en_param_info(P_LTONE)->hi, 0);
+    r0 = inst(k, 69, 100, P_LDREV, 0, 0), r1 = inst(k, 69, 100, P_LDREV, en_param_info(P_LDREV)->hi, 0);
+    e0 = inst(k, 69, 100, P_LDECHO, 0, 0), e1 = inst(k, 69, 100, P_LDECHO, en_param_info(P_LDECHO)->hi, 0);
+    CHECK(on.rms > 1e-3 && on.act > 0.05, "the plugin silent in the instrument (%g, meter %g)", on.rms, on.act);
+    CHECK(off.rms < on.rms * 0.01 && mu.rms < on.rms * 0.01, "level 0 or muted, it sounds (%g, %g of %g)", off.rms, mu.rms, on.rms);
+    CHECK(db(t0.late, t1.late) < -20.0,
+          "Tone: a 1760 Hz note at the knob's bottom only %.1f dB under its top", db(t0.late, t1.late));
+    CHECK(r1.tail > r0.tail * 1.2 && e1.tail > e0.tail * 1.2, "reverb or echo don't reach it (tails %.2g/%.2g, %.2g/%.2g)", r0.tail,
+          r1.tail, e0.tail, e1.tail);
+    /* the key's velocity: the plugin's own (velocity 40 against 120: its 9.5 dB), no gain of the Lead's on top */
+    v40 = inst(k, 69, 40, -1, 0, 0);
+    n = probe(2);
+    v120 = inst(k, 69, 120, -1, 0, 0);
+    CHECK(n == 315 && probe(2) == 945, "velocities reached it as %.3f and %.3f", n / 1000.0, probe(2) / 1000.0);
+    CHECK(fabs(db(v40.rms, v120.rms) + 9.54) < 0.5, "velocity 40 against 120: %.2f dB (the plugin's own: -9.54)", db(v40.rms, v120.rms));
+    v40 = inst(k, 69, 0, -1, 0, 0);
+    CHECK(probe(2) == 787, "the Lead's own lines at velocity %.3f, not 100", probe(2) / 1000.0);
+    /* the slot's Gain */
+    pc_plug_gain_set(0, -12);
+    g0 = inst(k, 69, 100, -1, 0, 0);
+    CHECK(fabs(db(g0.rms, on.rms) + 12.0) < 0.3 && pc_plug_gain_get(0) == -12, "Gain -12: %.2f dB", db(g0.rms, on.rms));
+    pc_plug_gain_set(0, 40);
+    CHECK(pc_plug_gain_get(0) == 12, "Gain past +12 taken");
+    pc_plug_gain_set(0, 0);
+    /* the bend at the slot's range, and the Vibrato knob, as the plugin's pitch bend */
+    en_init();
+    en_set(P_LVOICE, EN_NBV + k), en_set(P_VIB, 0);
+    en_desktop_lead_note(57, 100);
+    en_render(ob, 256, 2048);
+    en_desktop_lead_bend(1.0f);
+    en_render(ob, 256, 2048);
+    CHECK(probe(3) == 750, "a semitone up, range 2: %.3f", probe(3) / 1000.0);
+    pc_plug_bend_set(0, 12);
+    en_desktop_lead_bend(-6.0f);
+    en_render(ob, 256, 2048);
+    CHECK(probe(3) == 250 && pc_plug_bend_get(0) == 12, "six down, range 12: %.3f", probe(3) / 1000.0);
+    pc_plug_bend_set(0, 2);
+    en_desktop_lead_bend(0.0f);
+    en_set(P_VIB, en_param_info(P_VIB)->hi);
+    {
+        long lo = 1000, hi = 0, early = 0;
+        int b;
+        en_desktop_lead_note(60, 100);
+        for (b = 0; b < (int)(1.6 * SR / 256); b++) {
+            en_render(ob, 256, 2048);
+            if (b * 256 < SR / 4 && labs(probe(3) - 500) > early)
+                early = labs(probe(3) - 500);
+            if (b * 256 > SR) {
+                lo = probe(3) < lo ? probe(3) : lo;
+                hi = probe(3) > hi ? probe(3) : hi;
+            }
+        }
+        CHECK(early <= 1 && lo < 450 && hi > 550, "the Vibrato knob: %ld early, %.3f .. %.3f after a second", early, lo / 1000.0, hi / 1000.0);
+        en_desktop_lead_note(60, 0);
+    }
+    /* the envelope: none set, the plugin as it plays; a slow attack swells it; a short release cuts its tail */
+    {
+        inst_t a0, a1, r2;
+        pc_init();
+        pc_plug_load(0, path);
+        a0 = inst(k, 69, 100, -1, 0, 0);
+        env_stage = 0, env_value = 100;           /* (a long attack) */
+        a1 = inst(k, 69, 100, -1, 0, 0);
+        CHECK(a0.early > a0.late * 0.7 && a1.early < a1.late * 0.1 && a1.late > a0.late * 0.5,
+              "a slow attack: %.3g early, %.3g late (as it plays: %.3g, %.3g)", a1.early, a1.late, a0.early, a0.late);
+        env_stage = 3, env_value = 0, dry = 1;    /* (the shortest release, dry) */
+        r2 = inst(k, 69, 100, -1, 0, 0);
+        env_stage = -1;
+        r0 = inst(k, 69, 100, -1, 0, 0);
+        dry = 0;
+        CHECK(r2.rel < r0.rel * 0.1 && r0.rel > 1e-3, "a short release leaves its tail (%.3g, as it plays %.3g)", r2.rel, r0.rel);
+    }
+    /* Quiet (a panic), and another sound after it */
+    {
+        int b, any = 0;
+        n = probe(1);
+        en_init();
+        en_set(P_LVOICE, EN_NBV + k);
+        en_set(P_LDREV, 0), en_set(P_LDECHO, 0), en_set(P_REVERB, 0), en_set(P_ECHO, 0);
+        en_set(P_CHORD, 0), en_set(P_SEQ, 0), en_set(P_SEQ2, 0), en_set(P_CRACKLE, 0), en_set(P_SKLEVEL, 0), en_set(P_CLLEVEL, 0);
+        en_desktop_lead_note(57, 100);
+        for (b = 0; b < 40; b++)
+            en_render(ob, 256, 2048);
+        en_panic();
+        for (b = 0; b < 16; b++)                 /* (the engine's own panic fade: 90 ms) */
+            en_render(ob, 256, 2048);
+        for (b = 0; b < 20; b++) {
+            int j;
+            en_render(ob, 256, 2048);
+            for (j = 0; j < 512; j++)
+                any |= ob[j] > 64 || ob[j] < -64;
+        }
+        CHECK(probe(1) > n && !any, "a panic leaves the plugin sounding (resets %ld)", probe(1) - n);
+        n = probe(1);
+        en_set(P_LVOICE, EN_NBV + 3);
+        en_render(ob, 256, 2048);
+        CHECK(probe(1) > n && !pt_is_plug(PT_LEAD), "another sound: the plugin not stopped");
+    }
+    printf("ok: a slot on the Lead: its label on the list, velocity (its own, no gain on top), level, mute, meter, Tone, "
+           "reverb, echo, Gain, bend at its range, vibrato, the envelope when set, Quiet; an empty slot silent\n");
+}
+
+/* ---- the project */
+static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
+static void seal(uint8_t *d, uint32_t ver, int len)
+{
+    uint32_t h;
+    memcpy(d + 4, &ver, 4);
+    memcpy(d + 8, &len, 4);
+    h = fnv(d + 16, len - 16);
+    memcpy(d + 12, &h, 4);
+}
+static uint8_t file[1 << 21], file2[1 << 21];
+static void project(const char *path)
+{
+    const int k = PT_NLEAD - PT_NPL_LEAD;
+    int n, n2, i, off;
+    pc_init();
+    pc_plug_load(1, path);
+    edit(0.75);                                  /* (its sound: Level 0.75) */
+    en_render(ob, 256, 2048);
+    pc_plug_label_set(1, "Stratus");
+    pc_plug_gain_set(1, -5);
+    pc_plug_bend_set(1, 7);
+    pc_set(P_LVOICE, EN_NBV + k + 1);
+    n = pc_save_size();
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 11, "saved %d bytes, version %d", n, file[4]);
+    CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
+    pc_init();
+    CHECK(pc_plug_status(1) == 0, "a new project keeps a plugin");
+    CHECK(pc_load(file, n) == 0 && pc_plug_status(1) == 1 && !strcmp(pc_plug_path(1), path) && !strcmp(pc_plug_label(1), "Stratus") &&
+          pc_plug_gain_get(1) == -5 && pc_plug_bend_get(1) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
+          pc_plug_status(0) == 0, "v11: slot 2 not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(1), pc_plug_label(1),
+          pc_plug_gain_get(1), pc_plug_bend_get(1), probe(7));
+    {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
+        for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
+            ;
+        CHECK(off < n - 15, "the path in the file");
+        memcpy(file2, file, (size_t)n);
+        file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
+        seal(file2, 11u, n);
+        pc_init();
+        CHECK(pc_load(file2, n) == 0 && pc_plug_status(1) == 2 && strstr(pc_plug_error(1), "would not load") &&
+              strstr(pc_plug_path(1), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(1), pc_plug_error(1));
+        en_set(P_LVOICE, EN_NBV + k + 1);
+        en_desktop_lead_note(60, 100);
+        en_render(ob, 256, 2048);                /* (a missing plugin: silence, nothing worse) */
+        n2 = pc_save_size();
+        for (i = n - 1; i > 16 && memcmp(file2 + i, "NCPL", 4); i--)
+            ;
+        CHECK(n2 == n && pc_save(file, sizeof file) == n && !memcmp(file + i, file2 + i, (size_t)(n - i)),
+              "a missing plugin's part not saved as it was");
+    }
+    {   /* damaged plugin parts refused, the project as it was */
+        int cut;
+        pc_init();
+        pc_load(file2, n);
+        memcpy(file, file2, (size_t)n);
+        for (cut = 1; cut < 140; cut += 23) {
+            seal(file, 11u, n - cut);
+            CHECK(pc_load(file, n - cut) != 0, "a v11 project %d bytes short opens", cut);
+        }
+        memcpy(file, file2, (size_t)n);
+        for (i = n - 1; i > 16 && memcmp(file + i, "NCPL", 4); i--)
+            ;
+        file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
+        seal(file, 11u, n);
+        CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(1) == -5, "a bend range of 49 opens");
+        memcpy(file, file2, (size_t)n);
+        file[i + 16] = 1;                         /* (slot 1's label: a control character) */
+        seal(file, 11u, n);
+        CHECK(pc_load(file, n) != 0, "a label with a control character opens");
+    }
+    {   /* v10: no plugins */
+        pc_init();
+        pc_plug_load(0, path);
+        pc_set(P_LVOICE, EN_NBV + 5);
+        n = pc_save(file, sizeof file);
+        n2 = n - (8 + 4 * 32 + (int)strlen(path) + 36);
+        seal(file, 10u, n2);
+        CHECK(pc_load(file, n2) == 0 && pc_plug_status(0) == 0 && pc_get(P_LVOICE) == EN_NBV + 5, "a v10 project keeps a plugin");
+    }
+    pc_plug_clear(0);
+    CHECK(pc_plug_status(0) == 0 && !pc_plug_path(0)[0], "a cleared slot");
+    printf("ok: v11 keeps each slot's plugin, its sound, label, Gain and bend range; a plugin not installed keeps what was "
+           "saved and saves it again unchanged; damaged plugin parts refused; v10 opens with none\n");
+}
+
+/* ---- another plugin (Surge XT): loads, plays in tune, its state round trip */
+static void other(const char *path)
+{
+    char err[256];
+    vh_inst *p = vh_create(path, 32, err, sizeof err);
+    uint8_t *st;
+    int n, i;
+    double f;
+    clock_t c0;
+    CHECK(p != 0, "%s won't load: %s", path, err);
+    if (!p)
+        return;
+    vh_note(p, 57, 100, 1);
+    c0 = clock();
+    for (i = 0; i < 2; i++)
+        run(p, SR);
+    f = freq(L + SR / 2, SR / 4);
+    CHECK(rms(L + SR / 2, SR / 2) > 1e-3, "%s silent", vh_name(p));
+    CHECK(!vh_get_state(p, &st, &n) && n > 64 && !vh_set_state(p, st, n), "%s: its state (%d bytes)", vh_name(p), n);
+    printf("ok: %s (%s) plays (note 57: %.1f Hz by crossings, %.4f RMS), its state %d bytes, %.2f s CPU for 2 s, bend %d mod %d\n",
+           vh_name(p), vh_vendor(p), f, rms(L + SR / 2, SR / 2), n, (double)(clock() - c0) / CLOCKS_PER_SEC, vh_has_bend(p),
+           vh_has_mod(p));
+    free(st);
+    vh_destroy(p);
+}
+
+int main(int argc, char **argv)
+{
+    const char *path = argc > 1 ? argv[1] : "build/host/plug/NightClaw Test Synth.vst3";
+    char *abs_path = realpath(path, 0);
+    if (!abs_path) {
+        printf("FAIL: no test plugin at %s\n", path);
+        return 1;
+    }
+    host(abs_path);
+    if (probe) {
+        lead(abs_path);
+        project(abs_path);
+    }
+    if (argc > 2)
+        other(argv[2]);
+    printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
+    free(abs_path);
+    return fails != 0;
+}

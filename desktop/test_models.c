@@ -308,7 +308,8 @@ static void dino(void)
         int i, j, n;
         double cen, med[64], worst = 0.0;
         int nm = 0;
-        CHECK(k == PT_N[l] - 1 && !strcmp(pt_name(l, k), NM[d]), "%s: %s not last (%d of %d: %s)", LNAME[l], NM[d], k,
+        CHECK(k == PT_N[l] - 1 - (l == PT_LEAD ? PT_NPL_LEAD : 0) && !strcmp(pt_name(l, k), NM[d]),
+              "%s: %s not last but the plugin slots (%d of %d: %s)", LNAME[l], NM[d], k,
               PT_N[l], pt_name(l, k));
         pt_sound(l, k);
         CHECK(pt_is(l) == k + 1 && !pt_is_model(l), "%s %s: loads as a modelled sound, or not at all", LNAME[l], NM[d]);
@@ -381,6 +382,15 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
 /* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
+/* a v11 file as v10: the plugin slots (pc_plugins.c, every one empty here: 8 bytes, then 32 each) left out */
+static int as_v10(const uint8_t *v11, int n11, uint8_t *out)
+{
+    const int n10 = n11 - (8 + 32 * PT_NPL_LEAD);
+    CHECK(v11[4] == 11 && !memcmp(v11 + n10, "NCPL", 4), "as_v10: not a v11 file with empty plugin slots");
+    memmove(out, v11, (size_t)n10);
+    seal(out, 10u, n10);
+    return n10;
+}
 static int as_v8(const uint8_t *v9, int n9, uint8_t *out)
 {
     const int n8 = n9 - EN_NPIECES * 7 * PT_NSAU * 2;
@@ -448,7 +458,7 @@ static void files(void)
         pc_answers_set(73);
         pc_scene(3);
         pc_cast_set(2, 8);
-        n8 = as_v8(d8, pc_save(d8, sizeof d8), d8);   /* (v9's SAURUS controls: test_saurus.c) */
+        n8 = as_v8(d8, as_v10(d8, pc_save(d8, sizeof d8), d8), d8);   /* (v9's SAURUS controls: test_saurus.c) */
         pc_init();
         CHECK(pc_load(d8, n8) == 0 && pc_answers_get() == 73, "v8: Answers not kept (%d)", pc_answers_get());
         CHECK(pc_cast_get(2) == 8, "v8: scene 3's Creature 3 not kept (%d)", pc_cast_get(2));
@@ -471,7 +481,7 @@ static void files(void)
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: a creature past the list opens");
         CHECK(pc_load(d8, n8 - 1) != 0, "a short v8 project opens");
-        n = as_v8(data, n, data);
+        n = as_v8(data, as_v10(data, n, data), data);
         n = as_v7(data, n, old);                 /* (v7: no cast, no answers, as it sounded) */
         memcpy(data, old, (size_t)n);
         pc_init();
@@ -532,7 +542,7 @@ static void files(void)
            "ten desktop scenes at their recipes\n");
     {   /* v10 (the guitars after the Whistler): a guitar kept; a v9 project's Rex Roar, on the Lead and in a scene,
          * opens as Rex Roar (five on); its other Lead voices where they were */
-        const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1, whis = EN_NBV + MEND[2] - 6;
+        const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1 - PT_NPL_LEAD, whis = EN_NBV + MEND[2] - 6;
         pc_init();
         pc_scene(4);
         pc_set(p, g0);
@@ -540,7 +550,10 @@ static void files(void)
         pc_set(p, g0);
         n = pc_save(data, sizeof data);
         pc_init();
-        CHECK(data[4] == 10 && pc_load(data, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));
+        CHECK(data[4] == 11 && pc_load(data, n) == 0 && pc_get(p) == g0, "v11: MetalGtr not kept (%d)", pc_get(p));
+        n = as_v10(data, n, data);
+        pc_init();
+        CHECK(pc_load(data, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));
         seal(data, 9u, n);                       /* (the same as v9: g0 was Rex Roar's place) */
         pc_init();
         CHECK(pc_load(data, n) == 0 && pc_get(p) == rex, "v9: Rex Roar opens as %d, not Rex Roar (%d)", pc_get(p), rex);
@@ -549,7 +562,7 @@ static void files(void)
         pc_init();
         pc_scene(2);
         pc_set(p, whis);
-        n = pc_save(data, sizeof data);
+        n = as_v10(data, pc_save(data, sizeof data), data);
         seal(data, 9u, n);
         pc_init();
         CHECK(pc_load(data, n) == 0 && pc_get(p) == whis, "v9: the Whistler opens as %d", pc_get(p));
@@ -882,7 +895,7 @@ static void guitars(void)
                 for (k = BASE[j]; k < MEND[j]; k++)
                     CHECK(strcmp(pt_name(j, k), GTR[g]) != 0, "%s on %s's list", GTR[g], LNAME[j]);
     }
-    CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1), "Rex Roar"),
+    CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1 - PT_NPL_LEAD), "Rex Roar"),
           "the guitars not between the Whistler and Rex Roar");
     for (g = 0; g < 5; g++)
         hold[g] = 0.0;

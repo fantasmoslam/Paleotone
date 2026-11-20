@@ -8,7 +8,7 @@ lists, so a family is fitted to the voice it lands on.
 Measured (profile.c, through the whole instrument at the engine's own settings): how fast a note speaks (onset), whether
 it holds, fades or dies when held, how long it takes to fall 20 dB, and which octaves around the part's register sound
 within 12 dB of the middle one. From the modelled instruments' data (model_data.h): the range their recordings cover.
-Set by hand, for the blown and bowed models only, from how the instruments are played and how long the players held
+Set by hand, for the blown and bowed models (and the Lead's plugin slots, whose sound is the plugin's), from how the instruments are played and how long the players held
 the recorded notes (the median held note of each articulation's recordings): the longest note and the breath or bow
 gap. Everything else plays any length, needs no gap, and can take every mark it can sound.
 """
@@ -90,6 +90,12 @@ def main(argv):
                 marks |= MARK_SLUR
         if gap:
             marks |= MARK_BREATH
+        if part == "lead" and re.fullmatch(r"Plugin \d", name):
+            # a VST3 plugin's slot (pc_plugins.c): its sound is whatever plugin and patch is loaded, so nothing measured
+            # here holds for it (an empty slot is silent); set as a sound that holds, in its register, and slurs (the
+            # plugin's own legato or glide decides what a slur does)
+            onset, hold, decay, cls, olo, ohi = 0, 0.0, 0, 0, 0, 0
+            marks, why = MARK_SHORT | MARK_ACCENT | MARK_SCOOP | MARK_SLUR, "a VST3 plugin's slot: its own sound, set by hand"
         rows[part].append(dict(idx=idx, name=name, onset=max(onset, 0), hold=hold, decay=decay, rel=rel, cls=cls,
                                olo=olo, ohi=ohi, lo=lo, hi=hi, longest=longest, gap=gap, why=why, marks=marks,
                                model=is_model, odd=onset < 0))

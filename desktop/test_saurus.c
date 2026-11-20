@@ -32,7 +32,7 @@ static const char *const NAME[PT_NSAU] = {"CALL", "SIZE", "SWOOP", "LEN", "GROWL
 static float buf[N + 64];
 static const int OWN[4] = {EN_NCV, EN_NSV, EN_NBV, EN_NS2V};
 #define SAUROPOD (PT_NDRONE - 1)
-#define REXROAR (PT_NLEAD - 1)
+#define REXROAR (PT_NLEAD - 1 - PT_NPL_LEAD)   /* (after it, the Lead's plugin slots) */
 
 /* the layer alone on pt.c: sound k, what's set (pairs of control and value, -1 ending them), a chord or a note held
  * 0.1 s in for secs; an optional change at `at` s (control, value). Returns a hash of the samples */
@@ -227,7 +227,7 @@ static void live_and_others(void)
     after = bright((int)(2.2 * SR), 4 * SR);
     CHECK(after < before - 1.0, "a held note: SIZE big at 2 s, %.1f dB above 500 Hz before, %.1f after", before, after);
     {   /* (a Lead model and a Drone synth sound with every control set: as with none) */
-        static const int L2[2] = {PT_LEAD, PT_DRONE}, K2[2] = {PT_NLEAD - PT_NDN_LEAD - PT_NMD_LEAD, 0};
+        static const int L2[2] = {PT_LEAD, PT_DRONE}, K2[2] = {PT_NLEAD - PT_NPL_LEAD - PT_NDN_LEAD - PT_NMD_LEAD, 0};
         static int16_t p0[512];
         int v, bad;
         for (i = 0; i < PT_NSAU; i++) {
@@ -327,8 +327,17 @@ static void app(void)
     CHECK(strstr(t, " Hz") != 0, "RATE shows %s", t);
     pc_saurus_text(0, TOPIT, -64, t);
     CHECK(!strcmp(t, "-100 %"), "LFO to pitch -64 shows %s", t);
-    n = pc_save(d, sizeof d);                       /* the project: v10 (v9's layout) */
-    CHECK(n == pc_save_size() && d[4] == 10, "saved %d bytes, version %d", n, d[4]);
+    n = pc_save(d, sizeof d);                       /* the project: v11 (v9's layout, then the plugin slots) */
+    CHECK(n == pc_save_size() && d[4] == 11 && !memcmp(d + n - (8 + 32 * PT_NPL_LEAD), "NCPL", 4), "saved %d bytes, version %d", n, d[4]);
+    n -= 8 + 32 * PT_NPL_LEAD;                      /* (as v10, v9's layout: the plugin slots, every one empty, left out) */
+    {
+        uint32_t h = 2166136261u, v = 10, len = (uint32_t)n;
+        int i;
+        memcpy(d + 4, &v, 4), memcpy(d + 8, &len, 4);
+        for (i = 16; i < n; i++)
+            h = (h ^ d[i]) * 16777619u;
+        memcpy(d + 12, &h, 4);
+    }
     pc_init();
     CHECK(pc_load(d, n) == 0, "v9 does not open");
     pc_scene(3);

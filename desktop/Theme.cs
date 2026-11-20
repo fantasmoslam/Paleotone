@@ -81,7 +81,7 @@ sealed class ScrollRail:Control {
 }
 // The main page tabs: each as wide as its Clayborn caption, drawn like the performance banks' tabs.
 sealed class PageStrip:Control {
- readonly TabControl pages;const int Gap=4,Side=18;
+ readonly TabControl pages;const int Gap=4,Side=14;   /* eight pages fit the minimum window (1008 wide) */
  public PageStrip(TabControl target){pages=target;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);TabStop=true;Font=Ui.Font(11);BackColor=Ui.Bg;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.PageTabList;AccessibleName="Pages";pages.SelectedIndexChanged+=(o,e)=>Invalidate();pages.ControlAdded+=(o,e)=>Invalidate();}
  public int TabCount{get{return pages.TabCount;}}
  public string Caption(int i){return pages.TabPages[i].Text;}

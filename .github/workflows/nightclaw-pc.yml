@@ -34,7 +34,7 @@ jobs:
           build/host/test_midi_out   # (every scene's notes out on MIDI, each let go; STAMPEDE's held Sequence 2 notes too)
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
         run: |
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
           build/host/test_models
           gcc -DEN_LEGACY_TEST_BANK -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/twr_voice_desktop tests/host/twr_voice_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/twr_voice_desktop 3
@@ -44,8 +44,14 @@ jobs:
           build/host/wild_desktop
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_calls desktop/test_calls.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_calls
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_saurus desktop/test_saurus.c desktop/pc_engine.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_saurus desktop/test_saurus.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
           build/host/test_saurus   # (SAURUS's controls on the dinosaur voices and the creature calls: every control, the LFO's timing, live, others untouched, the cast's slots, scenes, v9)
+      - name: VST3 plugins on the Lead (the host with a test instrument; a slot through the whole Lead; projects keep them)
+        run: |
+          mkdir -p "build/host/plug/NightClaw Test Synth.vst3/Contents/x86_64-linux"
+          gcc -std=gnu99 -O2 -Wall -Wextra -shared -fPIC -fvisibility=hidden -Idesktop/vst3 -o "build/host/plug/NightClaw Test Synth.vst3/Contents/x86_64-linux/NightClaw Test Synth.so" desktop/vst3/test_synth.c -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_plugins desktop/test_plugins.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
+          build/host/test_plugins "build/host/plug/NightClaw Test Synth.vst3"
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
@@ -66,7 +72,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nightclaw-engine
-          path: build/nightclaw-pc/nightclaw-engine.dll
+          path: |
+            build/nightclaw-pc/nightclaw-engine.dll
+            build/nightclaw-pc/qa/
   windows:
     needs: engine
     runs-on: windows-latest
@@ -79,7 +87,7 @@ jobs:
       - name: Build Windows interface
         shell: pwsh
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiCatalog.cs desktop\MidiDestinations.cs desktop\MidimixSurface.cs desktop\MidiMapper.cs desktop\MappingTests.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs desktop\Saurus.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiCatalog.cs desktop\MidiDestinations.cs desktop\MidimixSurface.cs desktop\MidiMapper.cs desktop\MappingTests.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs desktop\Saurus.cs desktop\Plugins.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
           (Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash | Set-Content build/nightclaw-pc/ENGINE-SHA256.txt
@@ -97,7 +105,7 @@ jobs:
           if ($p.ExitCode) { throw "UI checks failed" }
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File desktop/test_ui.ps1 -BuildDirectory build/nightclaw-pc -OfflineAudio
           if ($LASTEXITCODE) { throw "Live UI regression checks failed" }
-      - name: Capture all six pages at minimum size
+      - name: Capture every page at minimum size
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build/nightclaw-pc/interface-preview | Out-Null

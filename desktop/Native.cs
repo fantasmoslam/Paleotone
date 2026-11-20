@@ -103,4 +103,38 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_audio_stop();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_audio_error();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern float pc_audio_load();
+ // The Lead's plugin slots (20 November 2026, pc_plugins.c): four VST3 instruments, last on the Lead's list. Paths and
+ // labels go across as UTF-8. Status: 0 empty, 1 playing a plugin, 2 its plugin would not load (its saved sound kept).
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_slots();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_voice(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_plug_load(int slot,byte[] path);
+ public static int PlugLoad(int slot,string path){return pc_plug_load(slot,Utf8z(path));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_clear(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_status(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_path(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_name(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_vendor(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_error(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_label(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_shown(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern void pc_plug_label_set(int slot,byte[] text);
+ public static string PlugPath(int s){return Utf8(pc_plug_path(s));}
+ public static string PlugName(int s){return Utf8(pc_plug_name(s));}
+ public static string PlugVendor(int s){return Utf8(pc_plug_vendor(s));}
+ public static string PlugError(int s){return Utf8(pc_plug_error(s));}
+ public static string PlugLabel(int s){return Utf8(pc_plug_label(s));}
+ public static string PlugShown(int s){return Utf8(pc_plug_shown(s));}
+ public static void PlugLabelSet(int s,string t){pc_plug_label_set(s,Utf8z(t));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_bend_get(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_bend_set(int slot,int semis);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_gain_get(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_gain_set(int slot,int db);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_has_bend(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_mod(int value);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_editor_open(int slot,IntPtr parent,out int w,out int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_close(int slot);
+ [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void PlugResize(IntPtr parent,int w,int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_resized(PlugResize fn);
+ static byte[] Utf8z(string s){return Encoding.UTF8.GetBytes((s??"")+"\0");}
+ static string Utf8(IntPtr p){if(p==IntPtr.Zero)return "";int n=0;while(Marshal.ReadByte(p,n)!=0)n++;var b=new byte[n];Marshal.Copy(p,b,0,n);return Encoding.UTF8.GetString(b);}
 }

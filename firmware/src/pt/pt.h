@@ -30,9 +30,14 @@ enum { PT_CALLS = PT_NLAYER, PT_NPART };
 #define PT_NDN_DRONE 0
 #define PT_NDN_LEAD 0
 #endif
+#ifdef EN_DESKTOP                               /* NightClaw PC: the plugin slots (desktop/vst_host.c), after everything */
+#define PT_NPL_LEAD 4
+#else
+#define PT_NPL_LEAD 0
+#endif
 #define PT_NDRONE (30 + PT_NMD_DRONE + PT_NDN_DRONE)
 #define PT_NSEQ (26 + PT_NMD_SEQ)
-#define PT_NLEAD (22 + PT_NMD_LEAD + PT_NDN_LEAD)
+#define PT_NLEAD (22 + PT_NMD_LEAD + PT_NDN_LEAD + PT_NPL_LEAD)
 #define PT_NSEQ2 (38 + PT_NMD_SEQ)
 extern const uint8_t PT_N[PT_NPART];
 
@@ -52,6 +57,26 @@ void pt_bend(int layer, float semis);            /* NightClaw PC: pitch bend, se
  * glide (ms), its key velocity (0..1). Other sounds ignore it */
 void pt_desktop_expr(int layer, float tone, float vib, float glide_ms, float vel);
 int pt_is_model(int layer);                     /* 1: the layer plays a modelled instrument */
+/* NightClaw PC (20 November 2026): the Lead's plugin slots, last on its list ("Plugin 1" .. "Plugin 4"), each a VST3
+ * instrument the app loads (pc_engine.c, vst_host.c). pt.c plays them through these, set once by the app (none set,
+ * or a slot empty: silence). The plugin's own patch is its sound; around it the Lead's Level and the slot's trim, its
+ * Tone (a 24 dB an octave low-pass, as the guitars'), its envelope (a volume envelope, each stage the plugin's own until
+ * it is set), the key's velocity, the pitch bend and the Vibrato knob (both as the plugin's pitch bend), the scene's
+ * tempo; mono legato, as the Lead's other sounds (a note's new attack, then the old one let go) */
+typedef struct {
+    void (*note)(int slot, int note, int vel, int on);   /* note -1, off: every note it holds */
+    void (*bend)(int slot, float semis);         /* the bend and vibrato together, semitones */
+    void (*tempo)(int slot, int bpm);
+    void (*reset)(int slot);                     /* every note let go and its sound stopped */
+    int (*render)(int slot, float *l, float *r, int n);   /* 1: it sounded */
+    const char *(*name)(int slot);               /* its label, 0 or "": the list's own ("Plugin 1") */
+} pt_plug_ops_t;
+void pt_plug_ops(const pt_plug_ops_t *ops);
+int pt_plug_slot(int layer, int k);             /* sound k of the layer's list: its plugin slot, -1: not one */
+int pt_is_plug(int layer);                      /* the slot the layer plays + 1, 0: not a plugin */
+void pt_desktop_note_vel(int layer, int vel);   /* the velocity its next notes reach a plugin at (1..127) */
+/* the next n samples of the layer in stereo (a plugin's own stereo; any other sound the same on both) */
+int pt_render2(int layer, float *l, float *r, uint32_t n);
 #endif
 void pt_notes_off(int layer);                   /* everything it holds let go (its tails ring on) */
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */

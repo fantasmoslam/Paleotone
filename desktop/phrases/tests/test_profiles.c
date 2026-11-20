@@ -65,6 +65,9 @@ static void list(const char *what, int p, const pb_profile_t *t, const char *con
                 CHECK(!r->longest_ms && !r->gap_ms && !(r->marks & PB_SLUR), "%s %s: plucked or struck: no breath, no slur", what, b);
         } else
             CHECK(!r->lo && !r->hi && !r->longest_ms && !r->gap_ms, "%s %s: a synth voice has no recorded range or breath", what, b);
+        if (p == P_LVOICE && v > pi->hi - PT_NPL_LEAD)   /* (the plugin slots: a sound that holds and slurs, set by hand) */
+            CHECK(!strncmp(b, "Plugin ", 7) && r->cls == PB_HOLDS && (r->marks & PB_SLUR) && !r->olo && !r->ohi,
+                  "%s %s: a plugin slot holds, slurs and stays in its register", what, b);
     }
     CHECK(models == n_models, "%s: %d modelled voices, the list has %d", what, models, n_models);
     CHECK(p == P_LVOICE || !(t[0].marks & PB_SLUR), "%s: only the Lead slurs", what);
