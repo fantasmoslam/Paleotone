@@ -20,7 +20,8 @@ Standing preferences from Dylan, the owner. Follow them in every session.
 
 ## Working style
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
-- This is a personal project, not a product for sale.
+- This is a personal project, not a product for sale. Nothing is distributed and the repo is private, so don't
+  research or raise software or sample licences (Dylan, 20 November 2026).
 - Keep `desktop/ROADMAP.md` current with every status change.
 - Don't merge, deploy or flash unless Dylan asks.
 

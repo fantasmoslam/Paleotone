@@ -80,15 +80,19 @@ can sit low, and it sits about 3 dB under the other modelled Lead voices.
 
 The **electric guitars** are five guitars recorded straight from their pickups (METAL-GTX and Standard Guitar from
 Unreal Instruments, Karoryfer's Emilyguitar and Shinyguitar, Boyss's Guitar DI Lite; Dylan's own downloads, not
-CC0), each measured like the other instruments and played into a high-gain amp and a 4x12 cabinet built into the
-engine, for a singing, sustaining lead:
+CC0), each measured like the other instruments and played into a rig of its own built into the engine, for a
+singing, sustaining lead. Every rig is the same kind of amp (a boost in front, two gain stages run at four times the
+sample rate so the clipping doesn't alias, a fixed tone stack, a power amp), set differently, and a cabinet
+convolved with no added latency; after the last note the cabinet rings out, then the amp rests. A note holds at nearly
+full level for as long as the key is held, as a guitar does through a high-gain amp.
 
-- **The amp:** a tight low cut and a mid boost in front (as a lead player's boost pedal), two gain stages run at four
-  times the sample rate (no aliasing from the clipping), a fixed tone stack (lows down, a broad presence lift) and a
-  soft power-amp saturation. A note holds at nearly full level for as long as the key is held, as a guitar does
-  through a high-gain amp.
-- **The cabinet:** Origin Effects' Modern Boutique 4x12 (Celestion Vintage 30s, close mic'd), the dark mix, convolved
-  in the engine with no added latency. After the last note the cabinet rings out, then the amp rests.
+- **MetalGtr:** a modern high-gain head, tight, into a Bogner 4x12 with Vintage 30s (Origin Effects).
+- **Std Gtr:** a cranked plexi, the power amp working, fuller lows, into a Marshall 1960 4x12 (Origin Effects).
+- **Emily Gtr:** a fuzz, hard and woolly, into a Marshall 1960 with Greenbacks (Redwirez).
+- **Shiny Gtr:** a class A chime, the warmest and darkest, into an alnico 2x12 (Origin Effects).
+- **DI Gtr:** a hot-rodded British head with a mid boost in front, the brightest, into a checkerboard 4x12 (Origin
+  Effects).
+
 - **The track's ADSR and velocity** act after the preamp, as a volume pedal in the amp's loop: a slow attack is a
   swell through the gain (into the gain, it would be flattened), and a soft key plays quieter. Tone is the amp's
   treble, and Movement moves it. A slur is a hammer-on: the string goes on at the new pitch, no new pick. Bend,

@@ -133,11 +133,11 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
     {ENGI_MODEL, "MD WHISTLE L", "Whistler", 0.692f},   /* (synthesised: desktop/sound-library/synth/whistle.py;
                                                   * pt_levels.py --desktop's 0.977, then 3 dB under: a near-pure tone
                                                   * carries further than its RMS says, err quiet) */
-    {ENGI_MODEL, "MD EGTR METAL L", "MetalGtr", 1.535f}, {ENGI_MODEL, "MD EGTR STD L", "Std Gtr", 1.681f},
-    {ENGI_MODEL, "MD EGTR EMILY L", "Emily Gtr", 1.793f}, {ENGI_MODEL, "MD EGTR SHINY L", "Shiny Gtr", 1.673f},
-    {ENGI_MODEL, "MD EGTR DI L", "DI Gtr", 1.791f},   /* (20 November 2026: electric guitars recorded direct, played
-                                                  * through gtr_amp.c's amp and 4x12 cabinet; pt_levels.py --desktop's
-                                                  * 2.168 .. 2.532, then 3 dB under: through the amp a note holds at
+    {ENGI_MODEL, "MD EGTR METAL L", "MetalGtr", 1.542f}, {ENGI_MODEL, "MD EGTR STD L", "Std Gtr", 1.364f},
+    {ENGI_MODEL, "MD EGTR EMILY L", "Emily Gtr", 1.156f}, {ENGI_MODEL, "MD EGTR SHINY L", "Shiny Gtr", 1.275f},
+    {ENGI_MODEL, "MD EGTR DI L", "DI Gtr", 1.964f},   /* (20 November 2026: electric guitars recorded direct, each played
+                                                  * through its own amp and cabinet, gtr_amp.c; pt_levels.py --desktop's
+                                                  * 1.633 .. 2.774, then 3 dB under: through the amp a note holds at
                                                   * full level, louder to the ear than its RMS says, err quiet) */
     {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
@@ -441,7 +441,7 @@ void pt_sound(int layer, int k)
     pt_env_post[layer] = lay[layer].gtr;
     lay[layer].glv = 0.0f;
     if (lay[layer].gtr)
-        ga_clear();                               /* (a new guitar: the amp from rest, nothing of the sound before) */
+        ga_rig(s->preset);                        /* (a new guitar: its own rig, from rest, nothing of the sound before) */
 #endif
 #ifdef EN_DESKTOP
     if (pt_sau_on(layer)) {                       /* (a SAURUS voice: its own, then what was set) */

@@ -1,24 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The Lead guitar's amp and cabinet (NightClaw PC only, EN_DESKTOP; 20 November 2026). The electric guitars on the
- * Lead's list (eng_model.c's EGTR models, measured from guitars recorded direct) play into it as a guitar plays into
- * its amp: the string at the key's velocity into the preamp; the track's ADSR, its tremolo and the velocity again (by
- * its square root) after the preamp, as a volume pedal in the amp's loop (voice.c, pt_post_lvl: through this much gain
- * a swell into the amp would be flattened); the Lead's Tone there too, as the amp's treble; then LEVEL (the amp's
- * master) and the layer's echo and plate (amb.c), the effects after the amp.
- *   - the input: a low cut at 110 Hz (a tight bottom before the gain) and a mid push, +5 dB at 800 Hz (the boost a
- *     lead player puts in front of a high-gain amp: the notes sing and the lows don't blur);
- *   - two gain stages run four times oversampled (no aliasing from the clipping): the first asymmetric (even
- *     harmonics, as a triode), about 32 dB; the second about 18 dB, a little asymmetric; between them the coupling's
- *     low cut at 700 Hz (as a high-gain preamp's: the second stage clips the mids, not the lows, so low notes stay
- *     tight and their upper harmonics come through) and a gentle low-pass after each, as the preamp's own;
- *   - the tone stack, fixed: the lows under 500 Hz down 12 dB and a presence lift, +10 dB about 2.8 kHz, broad. The
- *     cabinet is the dark mix of a close mic'd 4x12: its 125 Hz resonance sits 11 to 13 dB over 1 to 1.5 kHz, and
- *     without these the notes drown in boom (a measured guitar's A3 centred near 800 Hz). With them it is about
- *     1.1 kHz, an octave darker than a bright recorded high-gain lead (Bread's distortion guitar, 2.4 kHz) and
- *     with 15 dB less above 4 kHz: dark, not muffled;
+/* The Lead guitars' amps and cabinets (NightClaw PC only, EN_DESKTOP; 20 November 2026). The electric guitars on the
+ * Lead's list (eng_model.c's EGTR models, measured from guitars recorded direct) each play into a rig of their own
+ * (GA_RIG), as a guitar plays into its amp: the string at the key's velocity into the preamp; the track's ADSR, its
+ * tremolo and the velocity again (by its square root) after the preamp, as a volume pedal in the amp's loop (voice.c,
+ * pt_post_lvl: through this much gain a swell into the amp would be flattened); the Lead's Tone there too, as the
+ * amp's treble; then LEVEL (the amp's master) and the layer's echo and plate (amb.c), the effects after the amp.
+ * Every rig is the same circuit, set differently:
+ *   - the input: a low cut (a tight bottom before the gain) and a boost in front, as a lead player's pedal;
+ *   - two gain stages run four times oversampled (no aliasing from the clipping): the first biased (even harmonics, as
+ *     a triode) or not (a fuzz's hard, symmetric square), the coupling's low cut after it (high: the second stage
+ *     clips the mids, low notes stay tight; low: woolly) and a low-pass after each, as the preamp's own;
+ *   - the tone stack, fixed: a low shelf down and a broad presence lift. The cabinets are close mic'd dark mixes, whose
+ *     low resonance (about 125 Hz) would otherwise bury the notes in boom; through each rig a guitar's A3 centres
+ *     between 0.5 and 1.6 kHz, darker than a bright recorded high-gain lead (Bread's distortion guitar, 2.4 kHz):
+ *     dark, not muffled;
  *   - the Lead's Tone (24 dB an octave, eng_model.c's on the string as well) and the loop's level;
- *   - the power amp: a soft saturation;
- *   - the cabinet (gtr_cab.h: a measured 4x12, 200 ms), by uniformly partitioned convolution in the frequency
+ *   - the power amp: a soft saturation, driven harder in the rigs whose power amp works (the plexi, the class A);
+ *   - the cabinet (gtr_cab.h: five measured cabinets, 200 ms), by uniformly partitioned convolution in the frequency
  *     domain, 32 samples a partition: the block's own 32 come out at once, no latency.
  * After the last note the amp runs on silence until the cabinet's tail has rung out, then rests (state cleared). */
 #include "gtr_cab.h"
@@ -40,36 +38,53 @@ static struct {
     float dn[GA_TAPS];                           /* the oversampled stream's last samples (for the decimation) */
     int dpos;
     float lcut_x, lcut_y;                        /* the input's low cut (one pole) */
+    int rig;                                     /* GA_RIG's: the guitar's own amp and cabinet */
+    float a_lc, a_dc, k1, k2, tb1, tb2;          /* (the rig's: its filters' coefficients, its stages' offsets) */
     ga_bq_t push, stack, pres;
     float tz[2][2];                              /* the Tone's low-pass (after the preamp: the amp's treble) */
     float dc1_x, dc1_y, lp1, lp2;                /* between the stages (at the oversampled rate): the coupling's low cut,
                                                   * the two low-passes */
     float cr[GA_NBIN], ci[GA_NBIN];              /* (the FFT's twiddles) */
-    float Hr[GA_NPART][GA_NBIN], Hi[GA_NPART][GA_NBIN];   /* the cabinet's partitions, in frequency */
+    float Hr[GTR_NCAB][GA_NPART][GA_NBIN], Hi[GTR_NCAB][GA_NPART][GA_NBIN];   /* the cabinets' partitions, in
+                                                                                * frequency */
     float Xr[GA_NPART][GA_NBIN], Xi[GA_NPART][GA_NBIN];   /* the last inputs' spectra (a ring) */
     int xpos;
     float prev[GA_B];                            /* the block before (overlap-save) */
     uint32_t tail;                               /* samples left to ring after the last sound (0: resting) */
 } ga;
 
-#ifndef GA_G1
-#define GA_G1 40.0f                              /* the gain stages: their gains (about 32 and 18 dB), the first's bias */
-#define GA_G2 8.0f
-#define GA_COUPLE_HZ 700.0f                      /* the coupling between the stages */
-#define GA_LOW_HZ 500.0f                         /* the tone stack */
-#define GA_LOW_DB -12.0f
-#define GA_PRES_HZ 2800.0f
-#define GA_PRES_DB 10.0f
-#endif
-#ifndef GA_B2
-#define GA_B2 0.15f
-#endif
-#ifndef GA_LP1_HZ
-#define GA_LP1_HZ 7500.0f                        /* the preamp's own low-passes, after each stage */
-#define GA_LP2_HZ 6000.0f
-#endif
-static const float GA_B1 = 0.25f;
-static const float GA_PRE = 1.0f, GA_OUT = 0.7f;                 /* into the amp (full voice +-1), out of it */
+/* each guitar's rig (Dylan, 20 November 2026: "they all sound identical"; through one rig at high gain the five
+ * guitars' own tones were mostly lost, so each plays its own amp and cabinet, as real players' differ) */
+typedef struct {
+    const char *preset;                          /* the guitar (pt.c's LEAD_SND) */
+    float lcut;                                  /* the input's low cut, Hz */
+    float push_hz, push_q, push_db;              /* the boost in front */
+    float g1, b1, couple, lp1;                   /* the first stage: gain, bias (0: symmetric), the coupling's low cut
+                                                  * after it, its low-pass (Hz) */
+    float g2, b2, lp2;                           /* the second */
+    float low_hz, low_db, pres_hz, pres_q, pres_db;   /* the tone stack: the lows' shelf, the presence */
+    float power;                                 /* the power amp's drive */
+    float out;                                   /* out of the amp */
+    int cab;                                     /* gtr_cab.h's */
+} ga_rig_t;
+static const ga_rig_t GA_RIG[] = {
+    /* MetalGtr: a modern high-gain head, tight, the boost in front, into a Bogner 4x12 with Vintage 30s */
+    {"MD EGTR METAL L", 110.0f, 800.0f, 0.9f, 5.0f, 40.0f, 0.25f, 700.0f, 7500.0f, 8.0f, 0.15f, 6000.0f,
+     500.0f, -12.0f, 2800.0f, 0.8f, 10.0f, 1.4f, 0.7f, GTR_CAB_BOUTIQUE},
+    /* Std Gtr: a cranked plexi, less preamp gain, the power amp working, fuller lows, into a Marshall 1960 */
+    {"MD EGTR STD L", 70.0f, 1000.0f, 0.7f, 6.0f, 2.5f, 0.15f, 250.0f, 9000.0f, 1.5f, 0.05f, 6500.0f,
+     250.0f, -6.0f, 2200.0f, 0.7f, 10.0f, 2.2f, 0.7f, GTR_CAB_STRAIGHT},
+    /* Emily Gtr: a fuzz (symmetric, hard, woolly lows) into a Marshall with Greenbacks */
+    {"MD EGTR EMILY L", 60.0f, 1000.0f, 0.7f, 0.0f, 120.0f, 0.0f, 150.0f, 6000.0f, 3.0f, 0.1f, 6000.0f,
+     250.0f, -6.0f, 1800.0f, 0.9f, 7.0f, 1.6f, 0.7f, GTR_CAB_GREENBACK},
+    /* Shiny Gtr: a class A chime, mid gain, more even harmonics and a sagging power amp, into an alnico 2x12 */
+    {"MD EGTR SHINY L", 70.0f, 1500.0f, 0.8f, 5.0f, 2.5f, 0.3f, 300.0f, 10000.0f, 1.5f, 0.25f, 9000.0f,
+     200.0f, -4.0f, 3000.0f, 0.7f, 10.0f, 2.5f, 0.7f, GTR_CAB_ALNICO},
+    /* DI Gtr: a hot-rodded British head with a mid boost in front, tight and scooped, into a checkerboard 4x12 */
+    {"MD EGTR DI L", 120.0f, 700.0f, 1.2f, 7.0f, 25.0f, 0.2f, 900.0f, 7000.0f, 5.0f, 0.2f, 6000.0f,
+     600.0f, -14.0f, 2500.0f, 0.8f, 9.0f, 1.6f, 0.7f, GTR_CAB_CHECKER},
+};
+#define GA_NRIG ((int)(sizeof GA_RIG / sizeof GA_RIG[0]))
 
 /* a radix-2 FFT in place, n = GA_NFFT (inv: the inverse, unscaled) */
 static float ga_tw_r[GA_NFFT / 2], ga_tw_i[GA_NFFT / 2];
@@ -152,7 +167,7 @@ static double ga_i0(double x)                    /* the Bessel function I0 (for 
 
 static void ga_init(void)
 {
-    int i, p;
+    int i, p, c;
     const double fc = 18000.0 / (double)(FS * GA_OS);      /* the oversampling low-pass: 18 kHz, Kaiser (beta 8) */
     double sum = 0.0;
     for (i = 0; i < GA_NFFT / 2; i++)
@@ -165,37 +180,57 @@ static void ga_init(void)
     }
     for (i = 0; i < GA_TAPS; i++)
         ga.h[i] = (float)(ga.h[i] / sum);
-    for (p = 0; p < GA_NPART; p++) {             /* the cabinet in frequency: each partition zero-padded to GA_NFFT */
-        float re[GA_NFFT], im[GA_NFFT];
-        for (i = 0; i < GA_NFFT; i++) {
-            const int n = p * GA_B + i;
-            re[i] = i < GA_B && n < GTR_CAB_N ? GTR_CAB[n] : 0.0f;
-            im[i] = 0.0f;
+    for (c = 0; c < GTR_NCAB; c++)
+        for (p = 0; p < GA_NPART; p++) {         /* each cabinet in frequency: each partition zero-padded to GA_NFFT */
+            float re[GA_NFFT], im[GA_NFFT];
+            for (i = 0; i < GA_NFFT; i++) {
+                const int n = p * GA_B + i;
+                re[i] = i < GA_B && n < GTR_CAB_N ? GTR_CAB[c][n] : 0.0f;
+                im[i] = 0.0f;
+            }
+            ga_fft(re, im, 0);
+            for (i = 0; i < GA_NBIN; i++)
+                ga.Hr[c][p][i] = re[i], ga.Hi[c][p][i] = im[i];
         }
-        ga_fft(re, im, 0);
-        for (i = 0; i < GA_NBIN; i++)
-            ga.Hr[p][i] = re[i], ga.Hi[p][i] = im[i];
-    }
-    ga_bq_peak(&ga.push, 800.0f, 0.9f, 5.0f);
-    ga_bq_lowshelf(&ga.stack, GA_LOW_HZ, GA_LOW_DB);
-    ga_bq_peak(&ga.pres, GA_PRES_HZ, 0.8f, GA_PRES_DB);
-    ga_clear();
     ga.ready = 1;
+}
+/* the guitar's rig (its LEAD_SND preset; 0, the first, for any other), from rest */
+static void ga_rig(const char *preset)
+{
+    const ga_rig_t *r;
+    int k;
+    if (!ga.ready)
+        ga_init();
+    for (k = GA_NRIG - 1; k > 0; k--) {
+        const char *a = preset, *b = GA_RIG[k].preset;
+        while (*a && *a == *b)
+            a++, b++;
+        if (*a == *b)
+            break;
+    }
+    r = &GA_RIG[k];
+    ga.rig = k;
+    ga.a_lc = 1.0f / (1.0f + 6.28318531f * r->lcut / (float)FS);
+    ga.a_dc = 1.0f / (1.0f + 6.28318531f * r->couple / (float)(FS * GA_OS));
+    ga.k1 = 1.0f - expf(-6.28318531f * r->lp1 / (float)(FS * GA_OS));
+    ga.k2 = 1.0f - expf(-6.28318531f * r->lp2 / (float)(FS * GA_OS));
+    ga.tb1 = tanhf(r->b1), ga.tb2 = tanhf(r->b2);
+    ga_bq_peak(&ga.push, r->push_hz, r->push_q, r->push_db);
+    ga_bq_lowshelf(&ga.stack, r->low_hz, r->low_db);
+    ga_bq_peak(&ga.pres, r->pres_hz, r->pres_q, r->pres_db);
+    ga_clear();
 }
 
 /* one sample through the preamp (input, oversampling, the two stages, back down) */
 static inline float ga_pre(float x)
 {
-    const float a_lc = 1.0f / (1.0f + 6.28318531f * 110.0f / (float)FS);
-    const float a_dc = 1.0f / (1.0f + 6.28318531f * GA_COUPLE_HZ / (float)(FS * GA_OS));
-    const float k1 = 1.0f - expf(-6.28318531f * GA_LP1_HZ / (float)(FS * GA_OS));
-    const float k2 = 1.0f - expf(-6.28318531f * GA_LP2_HZ / (float)(FS * GA_OS));
-    const float tb = tanhf(GA_B1), tb2 = tanhf(GA_B2);
+    const ga_rig_t *r = &GA_RIG[ga.rig];
+    const float a_lc = ga.a_lc, a_dc = ga.a_dc, k1 = ga.k1, k2 = ga.k2, tb = ga.tb1, tb2 = ga.tb2;
     float y, acc;
     int p, j;
     y = a_lc * (ga.lcut_y + x - ga.lcut_x);                    /* the low cut */
     ga.lcut_x = x, ga.lcut_y = y;
-    y = ga_bq(&ga.push, y * GA_PRE);
+    y = ga_bq(&ga.push, y);
     for (j = GA_TAPS / GA_OS - 1; j > 0; j--)
         ga.up[j] = ga.up[j - 1];
     ga.up[0] = y;
@@ -204,14 +239,14 @@ static inline float ga_pre(float x)
         for (j = 0; j < GA_TAPS / GA_OS; j++)
             u += ga.h[p + GA_OS * j] * ga.up[j];
         u *= (float)GA_OS;
-        s = tanhf(GA_G1 * u + GA_B1) - tb;                     /* the first stage, asymmetric */
+        s = tanhf(r->g1 * u + r->b1) - tb;                     /* the first stage (biased: asymmetric) */
         {
             const float d = a_dc * (ga.dc1_y + s - ga.dc1_x);  /* (the coupling: its offset and lows taken away) */
             ga.dc1_x = s, ga.dc1_y = d;
             s = d;
         }
         ga.lp1 += k1 * (s - ga.lp1);
-        s = tanhf(GA_G2 * ga.lp1 + GA_B2) - tb2;               /* the second, a little asymmetric too */
+        s = tanhf(r->g2 * ga.lp1 + r->b2) - tb2;               /* the second */
         ga.lp2 += k2 * (s - ga.lp2);
         ga.dn[ga.dpos] = ga.lp2;
         ga.dpos = (ga.dpos + 1) % GA_TAPS;
@@ -231,6 +266,7 @@ static void ga_amp(float *x, float l0, float l1, float fc)
 {
     static const float TK[2] = {1.8477591f, 0.76536686f};   /* (a fourth-order Butterworth: its two 1/Q) */
     const float tg = fc > 0.0f ? tanf(3.14159265f * (fc < 0.45f * FS ? fc : 0.45f * FS) / (float)FS) : 0.0f;
+    const float pw = GA_RIG[ga.rig].power;
     int i, q;
     for (i = 0; i < GA_B; i++) {
         float y = ga_bq(&ga.pres, ga_bq(&ga.stack, ga_pre(x[i])));
@@ -243,7 +279,7 @@ static void ga_amp(float *x, float l0, float l1, float fc)
                 y = lp;
             }
         y *= l0 + (l1 - l0) * (float)(i + 1) / GA_B;
-        x[i] = tanhf(1.4f * y) * (1.0f / 1.4f);
+        x[i] = tanhf(pw * y) * (1.0f / pw);
     }
 }
 
@@ -263,7 +299,7 @@ static void ga_cab(float *x)
         ga.Xr[ga.xpos][i] = re[i], ga.Xi[ga.xpos][i] = im[i], yr[i] = yi[i] = 0.0f;
     for (p = 0; p < GA_NPART; p++) {                           /* each partition against the input it is due */
         const int q = (ga.xpos + p) % GA_NPART;
-        const float *hr = ga.Hr[p], *hi = ga.Hi[p], *xr = ga.Xr[q], *xi = ga.Xi[q];
+        const float *hr = ga.Hr[GA_RIG[ga.rig].cab][p], *hi = ga.Hi[GA_RIG[ga.rig].cab][p], *xr = ga.Xr[q], *xi = ga.Xi[q];
         for (i = 0; i < GA_NBIN; i++) {
             yr[i] += xr[i] * hr[i] - xi[i] * hi[i];
             yi[i] += xr[i] * hi[i] + xi[i] * hr[i];
@@ -287,7 +323,7 @@ static int ga_block(float *x, int live, float l0, float l1, float fc)
 {
     int i;
     if (!ga.ready)
-        ga_init();
+        ga_rig(GA_RIG[0].preset);
     if (live)
         ga.tail = GA_TAIL;
     else if (!ga.tail)
@@ -297,7 +333,7 @@ static int ga_block(float *x, int live, float l0, float l1, float fc)
     ga_amp(x, l0, l1, fc);
     ga_cab(x);
     for (i = 0; i < GA_B; i++)
-        x[i] *= GA_OUT;
+        x[i] *= GA_RIG[ga.rig].out;
     if (!live && !ga.tail) {
         ga_clear();
         return 0;

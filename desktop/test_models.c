@@ -838,12 +838,14 @@ static void whistler(void)
 }
 
 /* ---- the electric guitars (20 November 2026): five guitars recorded direct, measured, the Lead's last five modelled
- * sounds (after the Whistler; Rex Roar after them), played into gtr_amp.c's amp and 4x12 cabinet. The amp after the
+ * sounds (after the Whistler; Rex Roar after them), each played into its own amp and cabinet (gtr_amp.c). The amp after the
  * track's ADSR, before LEVEL; the Lead's other sounds not through it; it compresses (the note sustains, its peaks
  * held down) and its cabinet leaves little above 7 kHz; the tail rings out, then silence; Quiet stops it at once;
  * the ADSR after the preamp (a swell through the gain); a soft key quieter; the bend and glide reach it; in tune (the generic check); the controls through the
  * instrument (whole_one) */
 static const char *const GTR[5] = {"MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr"};
+static const int GAIN[5] = {3, 1, 3, 0, 2};      /* (their rigs, gtr_amp.c GA_RIG: 0 near clean, 1 crunch, 2 high gain,
+                                                  * 3 the most) */
 static double crest(const float *x, int a, int b)
 {
     double pk = 0.0;
@@ -870,6 +872,7 @@ static void guitars(void)
     static const int A2[] = {45}, A3[] = {57}, E4[] = {64};
     static const int *const NOTE[3] = {A2, A3, E4};
     int g, k, i, j, kg[5];
+    double hold[5];
     for (g = 0; g < 5; g++) {
         kg[g] = MEND[PT_LEAD] - 5 + g;
         CHECK(!strcmp(pt_name(PT_LEAD, kg[g]), GTR[g]), "the Lead's modelled sound %d is %s, not %s", kg[g],
@@ -881,6 +884,8 @@ static void guitars(void)
     }
     CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1), "Rex Roar"),
           "the guitars not between the Whistler and Rex Roar");
+    for (g = 0; g < 5; g++)
+        hold[g] = 0.0;
     for (g = 0; g < 5; g++) {
         double sus[2], cr[2], top = 0.0, lo_note = 0.0;
         for (i = 0; i < 3; i++) {
@@ -897,16 +902,56 @@ static void guitars(void)
                 }
             }
             ga_off = 0;
-            CHECK(sus[1] > sus[0] * 1.4, "%s note %d: the amp holds it no longer (%.1f vs %.1f dB at 1.5 s)", GTR[g],
-                  NOTE[i][0], 20.0 * log10(sus[1]), 20.0 * log10(sus[0]));
-            CHECK(cr[1] < cr[0], "%s note %d: the amp lets its peaks through (crest %.1f vs %.1f)", GTR[g], NOTE[i][0],
-                  cr[1], cr[0]);
+            if (GAIN[g] >= 2)     /* (the high-gain rigs hold the note: the crunch and the near-clean let it die
+                                   * away, as below) */
+                CHECK(sus[1] > sus[0] * 1.4, "%s note %d: the amp holds it no longer (%.1f vs %.1f dB at 1.5 s)", GTR[g],
+                      NOTE[i][0], 20.0 * log10(sus[1]), 20.0 * log10(sus[0]));
+            if (GAIN[g] >= 3)     /* (and the most gain its peaks) */
+                CHECK(cr[1] < cr[0], "%s note %d: the amp lets its peaks through (crest %.1f vs %.1f)", GTR[g],
+                      NOTE[i][0], cr[1], cr[0]);
+            hold[g] += 20.0 * log10(sus[1]) / 3.0;
             printf("%s note %d: at 1.5 s %.1f dB (straight %.1f), crest %.1f (%.1f)\n", GTR[g], NOTE[i][0],
                    20.0 * log10(sus[1]), 20.0 * log10(sus[0]), cr[1], cr[0]);
         }
         CHECK(top < -35.0, "%s: %.1f dB of it above 7 kHz (the cabinet)", GTR[g], top);
-        printf("ok: %s through the amp: it sustains and its peaks are held, %.1f dB above 7 kHz at most, A2 %.1f dB "
-               "above 1 kHz\n", GTR[g], top, lo_note);
+        printf("ok: %s through its amp: %.1f dB at 1.5 s (mean), %.1f dB above 7 kHz at most, A2 %.1f dB above 1 kHz\n",
+               GTR[g], hold[g], top, lo_note);
+    }
+    /* (and how far each rig holds a note follows its gain: Dylan heard the five rigs as one while all five held every
+     * note flat; the near-clean dies away most, the crunch less, the high gain least) */
+    CHECK(hold[3] < hold[1] - 3.0 && hold[1] < hold[4] - 1.0 && hold[1] < hold[0] - 1.0 && hold[1] < hold[2] - 1.0,
+          "the rigs hold a note alike (Shiny %.1f, Std %.1f, DI %.1f, Metal %.1f, Emily %.1f dB at 1.5 s)", hold[3],
+          hold[1], hold[4], hold[0], hold[2]);
+    printf("ok: the rigs hold a note as their gain: Shiny %.1f, Std %.1f, DI %.1f, Metal %.1f, Emily %.1f dB at 1.5 s\n",
+           hold[3], hold[1], hold[4], hold[0], hold[2]);
+    {   /* each its own rig (gtr_amp.c GA_RIG: Dylan heard the five as one through a shared rig): A3 through each, the
+         * power in six bands (dB of the whole); every two of them at least 6 dB apart in some band */
+        static const double BA[7] = {0, 250, 500, 1000, 2000, 4000, 8000};
+        double band[5][6], worst = 1e9;
+        int a, b, q;
+        for (g = 0; g < 5; g++) {
+            double all = 0.0, e[6] = {0};
+            one(PT_LEAD, kg[g], A3, 1, 110, 2.0f, 2.0f);
+            spec(buf, SR / 2, 32768);
+            for (i = 1; i < 16384; i++) {
+                const double f = (double)i * SR / 32768, p = (double)re[i] * re[i];
+                all += p;
+                for (q = 0; q < 6; q++)
+                    if (f >= BA[q] && f < BA[q + 1])
+                        e[q] += p;
+            }
+            for (q = 0; q < 6; q++)
+                band[g][q] = 10.0 * log10(e[q] / (all + 1e-30) + 1e-30);
+        }
+        for (a = 0; a < 5; a++)
+            for (b = a + 1; b < 5; b++) {
+                double d = 0.0;
+                for (q = 0; q < 6; q++)
+                    d = fabs(band[a][q] - band[b][q]) > d ? fabs(band[a][q] - band[b][q]) : d;
+                CHECK(d >= 6.0, "%s and %s through their rigs: within %.1f dB in every band", GTR[a], GTR[b], d);
+                worst = d < worst ? d : worst;
+            }
+        printf("ok: each guitar its own rig: every two at least %.1f dB apart in some band\n", worst);
     }
     {   /* the tail: let go, it rings out with the cabinet, then nothing; Quiet: nothing at once */
         const int n = one(PT_LEAD, kg[0], A3, 1, 100, 1.0f, 4.0f);
