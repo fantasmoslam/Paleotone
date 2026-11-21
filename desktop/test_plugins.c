@@ -216,26 +216,26 @@ static inst_t inst(int k, int note, int vel, int p, int v, uint32_t mute)
 }
 static void lead(const char *path)
 {
-    const int k = PT_NLEAD - PT_NPL_LEAD, vp = P_LVOICE;
+    const int k = PT_NLEAD - 1, vp = P_LVOICE;   /* (the Lead's Surge: last on its list, slot 2) */
     inst_t on, off, mu, t0, t1, r0, r1, e0, e1, v40, v120, g0;
     char t[64];
     long n;
     pc_init();
-    CHECK(pc_plug_slots() == 4 && pc_plug_voice(0) == EN_NBV + k && pc_plug_voice(3) == en_param_info(vp)->hi,
-          "the slots: %d, the first at %d of the Lead's list", pc_plug_slots(), pc_plug_voice(0));
+    CHECK(pc_plug_slots() == 4 && pc_plug_voice(2) == EN_NBV + k && pc_plug_voice(2) == en_param_info(vp)->hi,
+          "the slots: %d, the Lead's at %d of its list", pc_plug_slots(), pc_plug_voice(2));
     en_param_text(vp, pc_plug_voice(2), t);
-    CHECK(!strcmp(t, "Plugin 3") && pc_plug_status(2) == 0, "an empty slot shows %s", t);
-    CHECK(pt_mono(PT_LEAD, k) && pt_plug_slot(PT_LEAD, k) == 0 && pt_plug_slot(PT_LEAD, k - 1) == -1, "a slot: mono, slot 0");
+    CHECK(!strcmp(t, "Surge") && pc_plug_status(2) == 0, "an empty slot shows %s", t);
+    CHECK(pt_mono(PT_LEAD, k) && pt_plug_slot(PT_LEAD, k) == 2 && pt_plug_slot(PT_LEAD, k - 1) == -1, "the Lead's: mono, slot 2");
     on = inst(k, 69, 100, -1, 0, 0);
     CHECK(on.rms < 1e-6, "an empty slot sounds (%g)", on.rms);
-    CHECK(pc_plug_load(0, path) == 0 && pc_plug_status(0) == 1 && !strcmp(pc_plug_name(0), "NightClaw Test Synth"),
-          "the slot won't take the plugin: %s", pc_plug_error(0));
-    en_param_text(vp, pc_plug_voice(0), t);
-    CHECK(!strcmp(t, "NightClaw") && !strcmp(pc_plug_shown(0), "NightClaw"), "a loaded slot shows %s", t);
-    pc_plug_label_set(0, "Strat Lead Long");
-    en_param_text(vp, pc_plug_voice(0), t);
-    CHECK(!strcmp(t, "Strat Lea") && !strcmp(pc_plug_label(0), "Strat Lea"), "its label shows %s", t);
-    pc_plug_label_set(0, "");
+    CHECK(pc_plug_load(2, path) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_name(2), "NightClaw Test Synth"),
+          "the slot won't take the plugin: %s", pc_plug_error(2));
+    en_param_text(vp, pc_plug_voice(2), t);
+    CHECK(!strcmp(t, "NightClaw") && !strcmp(pc_plug_shown(2), "NightClaw"), "a loaded slot shows %s", t);
+    pc_plug_label_set(2, "Strat Lead Long");
+    en_param_text(vp, pc_plug_voice(2), t);
+    CHECK(!strcmp(t, "Strat Lea") && !strcmp(pc_plug_label(2), "Strat Lea"), "its label shows %s", t);
+    pc_plug_label_set(2, "");
     /* the whole instrument */
     on = inst(k, 69, 100, -1, 0, 0), off = inst(k, 69, 100, P_LEAD, 0, 0), mu = inst(k, 69, 100, -1, 0, EN_M_BASS);
     t0 = inst(k, 93, 100, P_LTONE, en_param_info(P_LTONE)->lo, 0), t1 = inst(k, 93, 100, P_LTONE, en_param_info(P_LTONE)->hi, 0);
@@ -256,12 +256,12 @@ static void lead(const char *path)
     v40 = inst(k, 69, 0, -1, 0, 0);
     CHECK(probe(2) == 787, "the Lead's own lines at velocity %.3f, not 100", probe(2) / 1000.0);
     /* the slot's Gain */
-    pc_plug_gain_set(0, -12);
+    pc_plug_gain_set(2, -12);
     g0 = inst(k, 69, 100, -1, 0, 0);
-    CHECK(fabs(db(g0.rms, on.rms) + 12.0) < 0.3 && pc_plug_gain_get(0) == -12, "Gain -12: %.2f dB", db(g0.rms, on.rms));
-    pc_plug_gain_set(0, 40);
-    CHECK(pc_plug_gain_get(0) == 12, "Gain past +12 taken");
-    pc_plug_gain_set(0, 0);
+    CHECK(fabs(db(g0.rms, on.rms) + 12.0) < 0.3 && pc_plug_gain_get(2) == -12, "Gain -12: %.2f dB", db(g0.rms, on.rms));
+    pc_plug_gain_set(2, 40);
+    CHECK(pc_plug_gain_get(2) == 12, "Gain past +12 taken");
+    pc_plug_gain_set(2, 0);
     /* the bend at the slot's range, and the Vibrato knob, as the plugin's pitch bend */
     en_init();
     en_set(P_LVOICE, EN_NBV + k), en_set(P_VIB, 0);
@@ -270,11 +270,11 @@ static void lead(const char *path)
     en_desktop_lead_bend(1.0f);
     en_render(ob, 256, 2048);
     CHECK(probe(3) == 750, "a semitone up, range 2: %.3f", probe(3) / 1000.0);
-    pc_plug_bend_set(0, 12);
+    pc_plug_bend_set(2, 12);
     en_desktop_lead_bend(-6.0f);
     en_render(ob, 256, 2048);
-    CHECK(probe(3) == 250 && pc_plug_bend_get(0) == 12, "six down, range 12: %.3f", probe(3) / 1000.0);
-    pc_plug_bend_set(0, 2);
+    CHECK(probe(3) == 250 && pc_plug_bend_get(2) == 12, "six down, range 12: %.3f", probe(3) / 1000.0);
+    pc_plug_bend_set(2, 2);
     en_desktop_lead_bend(0.0f);
     en_set(P_VIB, en_param_info(P_VIB)->hi);
     {
@@ -297,7 +297,7 @@ static void lead(const char *path)
     {
         inst_t a0, a1, r2;
         pc_init();
-        pc_plug_load(0, path);
+        pc_plug_load(2, path);
         a0 = inst(k, 69, 100, -1, 0, 0);
         env_stage = 0, env_value = 100;           /* (a long attack) */
         a1 = inst(k, 69, 100, -1, 0, 0);
@@ -353,25 +353,25 @@ static void seal(uint8_t *d, uint32_t ver, int len)
 static uint8_t file[1 << 21], file2[1 << 21];
 static void project(const char *path)
 {
-    const int k = PT_NLEAD - PT_NPL_LEAD;
+    const int k = PT_NLEAD - 2;   /* (k + 1: the Lead's Surge, slot 2) */
     int n, n2, i, off;
     pc_init();
-    pc_plug_load(1, path);
+    pc_plug_load(2, path);
     edit(0.75);                                  /* (its sound: Level 0.75) */
     en_render(ob, 256, 2048);
-    pc_plug_label_set(1, "Stratus");
-    pc_plug_gain_set(1, -5);
-    pc_plug_bend_set(1, 7);
+    pc_plug_label_set(2, "Stratus");
+    pc_plug_gain_set(2, -5);
+    pc_plug_bend_set(2, 7);
     pc_set(P_LVOICE, EN_NBV + k + 1);
     n = pc_save_size();
     CHECK(pc_save(file, sizeof file) == n && file[4] == 11, "saved %d bytes, version %d", n, file[4]);
     CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
     pc_init();
-    CHECK(pc_plug_status(1) == 0, "a new project keeps a plugin");
-    CHECK(pc_load(file, n) == 0 && pc_plug_status(1) == 1 && !strcmp(pc_plug_path(1), path) && !strcmp(pc_plug_label(1), "Stratus") &&
-          pc_plug_gain_get(1) == -5 && pc_plug_bend_get(1) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
-          pc_plug_status(0) == 0, "v11: slot 2 not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(1), pc_plug_label(1),
-          pc_plug_gain_get(1), pc_plug_bend_get(1), probe(7));
+    CHECK(pc_plug_status(2) == 0, "a new project keeps a plugin");
+    CHECK(pc_load(file, n) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_path(2), path) && !strcmp(pc_plug_label(2), "Stratus") &&
+          pc_plug_gain_get(2) == -5 && pc_plug_bend_get(2) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
+          pc_plug_status(0) == 0, "v11: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
+          pc_plug_gain_get(2), pc_plug_bend_get(2), probe(7));
     {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
         for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
             ;
@@ -380,8 +380,8 @@ static void project(const char *path)
         file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
         seal(file2, 11u, n);
         pc_init();
-        CHECK(pc_load(file2, n) == 0 && pc_plug_status(1) == 2 && strstr(pc_plug_error(1), "would not load") &&
-              strstr(pc_plug_path(1), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(1), pc_plug_error(1));
+        CHECK(pc_load(file2, n) == 0 && pc_plug_status(2) == 2 && strstr(pc_plug_error(2), "would not load") &&
+              strstr(pc_plug_path(2), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(2), pc_plug_error(2));
         en_set(P_LVOICE, EN_NBV + k + 1);
         en_desktop_lead_note(60, 100);
         en_render(ob, 256, 2048);                /* (a missing plugin: silence, nothing worse) */
@@ -405,7 +405,7 @@ static void project(const char *path)
             ;
         file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
         seal(file, 11u, n);
-        CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(1) == -5, "a bend range of 49 opens");
+        CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(2) == -5, "a bend range of 49 opens");
         memcpy(file, file2, (size_t)n);
         file[i + 16] = 1;                         /* (slot 1's label: a control character) */
         seal(file, 11u, n);
@@ -413,15 +413,15 @@ static void project(const char *path)
     }
     {   /* v10: no plugins */
         pc_init();
-        pc_plug_load(0, path);
+        pc_plug_load(2, path);
         pc_set(P_LVOICE, EN_NBV + 5);
         n = pc_save(file, sizeof file);
         n2 = n - (8 + 4 * 32 + (int)strlen(path) + 36);
         seal(file, 10u, n2);
-        CHECK(pc_load(file, n2) == 0 && pc_plug_status(0) == 0 && pc_get(P_LVOICE) == EN_NBV + 5, "a v10 project keeps a plugin");
+        CHECK(pc_load(file, n2) == 0 && pc_plug_status(2) == 0 && pc_get(P_LVOICE) == EN_NBV + 5, "a v10 project keeps a plugin");
     }
-    pc_plug_clear(0);
-    CHECK(pc_plug_status(0) == 0 && !pc_plug_path(0)[0], "a cleared slot");
+    pc_plug_clear(2);
+    CHECK(pc_plug_status(2) == 0 && !pc_plug_path(2)[0], "a cleared slot");
     printf("ok: v11 keeps each slot's plugin, its sound, label, Gain and bend range; a plugin not installed keeps what was "
            "saved and saves it again unchanged; damaged plugin parts refused; v10 opens with none\n");
 }

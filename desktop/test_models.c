@@ -308,7 +308,7 @@ static void dino(void)
         int i, j, n;
         double cen, med[64], worst = 0.0;
         int nm = 0;
-        CHECK(k == PT_N[l] - 1 - (l == PT_LEAD ? PT_NPL_LEAD : 0) && !strcmp(pt_name(l, k), NM[d]),
+        CHECK(k == PT_N[l] - 1 - PT_NPL && !strcmp(pt_name(l, k), NM[d]),
               "%s: %s not last but the plugin slots (%d of %d: %s)", LNAME[l], NM[d], k,
               PT_N[l], pt_name(l, k));
         pt_sound(l, k);
@@ -385,7 +385,7 @@ static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d
 /* a v11 file as v10: the plugin slots (pc_plugins.c, every one empty here: 8 bytes, then 32 each) left out */
 static int as_v10(const uint8_t *v11, int n11, uint8_t *out)
 {
-    const int n10 = n11 - (8 + 32 * PT_NPL_LEAD);
+    const int n10 = n11 - (8 + 32 * PT_NLAYER);
     CHECK(v11[4] == 11 && !memcmp(v11 + n10, "NCPL", 4), "as_v10: not a v11 file with empty plugin slots");
     memmove(out, v11, (size_t)n10);
     seal(out, 10u, n10);
@@ -542,7 +542,7 @@ static void files(void)
            "ten desktop scenes at their recipes\n");
     {   /* v10 (the guitars after the Whistler): a guitar kept; a v9 project's Rex Roar, on the Lead and in a scene,
          * opens as Rex Roar (five on); its other Lead voices where they were */
-        const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1 - PT_NPL_LEAD, whis = EN_NBV + MEND[2] - 6;
+        const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1 - PT_NPL, whis = EN_NBV + MEND[2] - 6;
         pc_init();
         pc_scene(4);
         pc_set(p, g0);
@@ -895,7 +895,7 @@ static void guitars(void)
                 for (k = BASE[j]; k < MEND[j]; k++)
                     CHECK(strcmp(pt_name(j, k), GTR[g]) != 0, "%s on %s's list", GTR[g], LNAME[j]);
     }
-    CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1 - PT_NPL_LEAD), "Rex Roar"),
+    CHECK(!strcmp(pt_name(PT_LEAD, MEND[PT_LEAD] - 6), "Whistler") && !strcmp(pt_name(PT_LEAD, PT_NLEAD - 1 - PT_NPL), "Rex Roar"),
           "the guitars not between the Whistler and Rex Roar");
     for (g = 0; g < 5; g++)
         hold[g] = 0.0;

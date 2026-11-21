@@ -8,7 +8,7 @@ typedef struct { uint8_t cls, marks; int8_t olo, ohi; uint8_t lo, hi; uint16_t o
 /* (cls: holds, fades or short; marks: the marks it can sound (PB_SHORT ..); olo, ohi: the octaves around the part's
  * register within 12 dB; lo, hi: a modelled instrument's recorded range (0: none); fall: 20 dB under its peak, held
  * (0: not within 3 s); longest, gap: a blown or bowed model's longest note and breath or bow gap (0: none)) */
-#define PB_PROF_LEAD_N 61
+#define PB_PROF_LEAD_N 58
 static const pb_profile_t PB_PROF_LEAD[PB_PROF_LEAD_N] = {
     {0, 15, -2, 2, 0, 0, 10, 0, 0, 0},   /* 0 Odyssey */
     {0, 15, -2, 2, 0, 0, 10, 0, 0, 0},   /* 1 Mini */
@@ -67,12 +67,9 @@ static const pb_profile_t PB_PROF_LEAD[PB_PROF_LEAD_N] = {
     {0, 15, -2, 2, 34, 87, 0, 0, 0, 0},   /* 54 Shiny Gtr */
     {0, 15, -2, 2, 33, 84, 0, 0, 0, 0},   /* 55 DI Gtr */
     {0, 15, -2, 2, 0, 0, 20, 0, 0, 0},   /* 56 Rex Roar */
-    {0, 15, 0, 0, 0, 0, 0, 0, 0, 0},   /* 57 Plugin 1 */
-    {0, 15, 0, 0, 0, 0, 0, 0, 0, 0},   /* 58 Plugin 2 */
-    {0, 15, 0, 0, 0, 0, 0, 0, 0, 0},   /* 59 Plugin 3 */
-    {0, 15, 0, 0, 0, 0, 0, 0, 0, 0},   /* 60 Plugin 4 */
+    {0, 15, 0, 0, 0, 0, 0, 0, 0, 0},   /* 57 Surge */
 };
-#define PB_PROF_SEQ_N 61
+#define PB_PROF_SEQ_N 62
 static const pb_profile_t PB_PROF_SEQ[PB_PROF_SEQ_N] = {
     {2, 3, -2, 2, 0, 0, 0, 65, 0, 0},   /* 0 2600 */
     {2, 3, -2, 2, 0, 0, 0, 65, 0, 0},   /* 1 Moog */
@@ -135,8 +132,9 @@ static const pb_profile_t PB_PROF_SEQ[PB_PROF_SEQ_N] = {
     {2, 3, -2, 2, 84, 116, 10, 100, 0, 0},   /* 58 Anvil */
     {1, 3, -2, 2, 59, 65, 35, 1080, 0, 0},   /* 59 Gong */
     {2, 3, -2, 2, 43, 49, 0, 175, 0, 0},   /* 60 Slapstick */
+    {0, 3, 0, 0, 0, 0, 0, 0, 0, 0},   /* 61 Surge */
 };
-#define PB_PROF_SEQ2_N 74
+#define PB_PROF_SEQ2_N 75
 static const pb_profile_t PB_PROF_SEQ2[PB_PROF_SEQ2_N] = {
     {2, 3, -2, 2, 0, 0, 0, 35, 0, 0},   /* 0 2600 */
     {2, 3, -2, 2, 0, 0, 0, 35, 0, 0},   /* 1 Moog */
@@ -212,9 +210,10 @@ static const pb_profile_t PB_PROF_SEQ2[PB_PROF_SEQ2_N] = {
     {2, 3, -2, 2, 84, 116, 5, 90, 0, 0},   /* 71 Anvil */
     {1, 3, -2, 2, 59, 65, 40, 335, 0, 0},   /* 72 Gong */
     {2, 3, -2, 2, 43, 49, 0, 115, 0, 0},   /* 73 Slapstick */
+    {0, 3, 0, 0, 0, 0, 0, 0, 0, 0},   /* 74 Surge */
 };
 #ifdef EN_HOST
-static const char *const PB_PROF_LEAD_NAME[PB_PROF_LEAD_N] = {"Odyssey", "Mini", "Flute", "Theremin", "Synthi", "FM Lead", "FM Reed", "FM Brass", "Choir", "Piano", "Mammoth", "Mammoth 2", "Bronto", "Canyon", "Whistle", "Cave Echo", "Shaman", "Vox Lead", "Fossil", "Wind", "Titan", "Lava", "FM Brass", "Amber", "Saw Lead", "Reso", "Wave Lead", "Sync Lead", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Trumpet", "Tpt Vib", "Tpt Mute", "Harmon", "Tpt Stac", "Harmonica", "Special20", "Spec Vib", "Super 64", "Super Vib", "Cellos", "Tremolo", "SoloCello", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "Whistler", "MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr", "Rex Roar", "Plugin 1", "Plugin 2", "Plugin 3", "Plugin 4"};
-static const char *const PB_PROF_SEQ_NAME[PB_PROF_SEQ_N] = {"2600", "Moog", "Synthi", "Pulse", "Glass", "Pluck", "FM Keys", "FM Bell", "FM EP", "FM Clav", "FM Guitar", "FMMarimba", "FM Vibes", "FM Metal", "FM Bass", "FM Sub", "Piano", "Kalimba", "Log Bars", "Marimba", "Tusk Tine", "Geode", "Bell Tree", "Waterdrop", "Harp", "Vale Harp", "Sitar", "Pluck", "Slit Drum", "Amber", "FM Bell", "Tine EP", "Bell", "Wire", "Crystal", "Egg Arp", "Ring Bell", "Primal", "Sine Key", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Pizz", "Spiccato", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "VI Mute", "VI Finger", "Tpt Stac", "Timpani", "Bass Drum", "Frame Drm", "Tom", "Log Drum", "Anvil", "Gong", "Slapstick"};
-static const char *const PB_PROF_SEQ2_NAME[PB_PROF_SEQ2_N] = {"2600", "Moog", "Synthi", "Pulse", "Glass", "Sub", "Pluck", "FM Keys", "FM Bell", "FM EP", "FM Clav", "FM Guitar", "FMMarimba", "FM Vibes", "FM Metal", "FM Bass", "FM Sub", "Piano", "Tar Bass", "Tar Growl", "Sub Bass", "Swamp", "Stomp", "Pulse", "Wave Bass", "Wow Bass", "Fat Bass", "FM Bass", "Sqr Bass", "Acid", "Kalimba", "Log Bars", "Marimba", "Tusk Tine", "Geode", "Bell Tree", "Waterdrop", "Harp", "Vale Harp", "Sitar", "Pluck", "Slit Drum", "Amber", "FM Bell", "Tine EP", "Bell", "Wire", "Crystal", "Egg Arp", "Ring Bell", "Primal", "Sine Key", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Pizz", "Spiccato", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "VI Mute", "VI Finger", "Tpt Stac", "Timpani", "Bass Drum", "Frame Drm", "Tom", "Log Drum", "Anvil", "Gong", "Slapstick"};
+static const char *const PB_PROF_LEAD_NAME[PB_PROF_LEAD_N] = {"Odyssey", "Mini", "Flute", "Theremin", "Synthi", "FM Lead", "FM Reed", "FM Brass", "Choir", "Piano", "Mammoth", "Mammoth 2", "Bronto", "Canyon", "Whistle", "Cave Echo", "Shaman", "Vox Lead", "Fossil", "Wind", "Titan", "Lava", "FM Brass", "Amber", "Saw Lead", "Reso", "Wave Lead", "Sync Lead", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Trumpet", "Tpt Vib", "Tpt Mute", "Harmon", "Tpt Stac", "Harmonica", "Special20", "Spec Vib", "Super 64", "Super Vib", "Cellos", "Tremolo", "SoloCello", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "Whistler", "MetalGtr", "Std Gtr", "Emily Gtr", "Shiny Gtr", "DI Gtr", "Rex Roar", "Surge"};
+static const char *const PB_PROF_SEQ_NAME[PB_PROF_SEQ_N] = {"2600", "Moog", "Synthi", "Pulse", "Glass", "Pluck", "FM Keys", "FM Bell", "FM EP", "FM Clav", "FM Guitar", "FMMarimba", "FM Vibes", "FM Metal", "FM Bass", "FM Sub", "Piano", "Kalimba", "Log Bars", "Marimba", "Tusk Tine", "Geode", "Bell Tree", "Waterdrop", "Harp", "Vale Harp", "Sitar", "Pluck", "Slit Drum", "Amber", "FM Bell", "Tine EP", "Bell", "Wire", "Crystal", "Egg Arp", "Ring Bell", "Primal", "Sine Key", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Pizz", "Spiccato", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "VI Mute", "VI Finger", "Tpt Stac", "Timpani", "Bass Drum", "Frame Drm", "Tom", "Log Drum", "Anvil", "Gong", "Slapstick", "Surge"};
+static const char *const PB_PROF_SEQ2_NAME[PB_PROF_SEQ2_N] = {"2600", "Moog", "Synthi", "Pulse", "Glass", "Sub", "Pluck", "FM Keys", "FM Bell", "FM EP", "FM Clav", "FM Guitar", "FMMarimba", "FM Vibes", "FM Metal", "FM Bass", "FM Sub", "Piano", "Tar Bass", "Tar Growl", "Sub Bass", "Swamp", "Stomp", "Pulse", "Wave Bass", "Wow Bass", "Fat Bass", "FM Bass", "Sqr Bass", "Acid", "Kalimba", "Log Bars", "Marimba", "Tusk Tine", "Geode", "Bell Tree", "Waterdrop", "Harp", "Vale Harp", "Sitar", "Pluck", "Slit Drum", "Amber", "FM Bell", "Tine EP", "Bell", "Wire", "Crystal", "Egg Arp", "Ring Bell", "Primal", "Sine Key", "Cello", "Cello Low", "Sub Pad", "Fat Pad", "Pizz", "Spiccato", "Cello Stc", "Cello Plk", "Nylon Gtr", "Bass VI", "VI Flat", "VI Mute", "VI Finger", "Tpt Stac", "Timpani", "Bass Drum", "Frame Drm", "Tom", "Log Drum", "Anvil", "Gong", "Slapstick", "Surge"};
 #endif

@@ -99,6 +99,7 @@ static const pt_snd_t DRONE_SND[PT_NDRONE] = {
     {ENGI_MODEL, "MD TIMPANI ROLL", "Timp Roll", 2.087f}, {ENGI_MODEL, "MD GONG", "Gong", 8.000f},
     {ENGI_SAURUS2, "SAUROPOD BELLOW", "Sauropod", 1.184f},   /* (19 November 2026: the playable dinosaur Drone, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
+    {PT_E_PLUG, "SURGE", "Surge", PT_PLUG_G},   /* (the Drone's Surge: chords) */
 #endif
 };
 static const pt_snd_t SEQ_SND[PT_NSEQ] = {
@@ -118,6 +119,7 @@ static const pt_snd_t SEQ_SND[PT_NSEQ] = {
     {ENGI_MODEL, "MD TRUMPET STAC", "Tpt Stac", 1.013f}, {ENGI_MODEL, "MD TIMPANI", "Timpani", 1.315f}, {ENGI_MODEL, "MD BASS DRUM", "Bass Drum", 0.920f},
     {ENGI_MODEL, "MD FRAME DRUM", "Frame Drm", 0.909f}, {ENGI_MODEL, "MD TOM", "Tom", 1.240f}, {ENGI_MODEL, "MD SLIT DRUM", "Log Drum", 0.951f},
     {ENGI_MODEL, "MD ANVIL", "Anvil", 1.421f}, {ENGI_MODEL, "MD GONG", "Gong", 0.520f}, {ENGI_MODEL, "MD SLAPSTICK", "Slapstick", 1.811f},
+    {PT_E_PLUG, "SURGE", "Surge", PT_PLUG_G},   /* (the Sequence's Surge, and Sequence 2's: the list's tail is theirs) */
 #endif
 };
 static const pt_snd_t LEAD_SND[PT_NLEAD] = {
@@ -147,12 +149,9 @@ static const pt_snd_t LEAD_SND[PT_NLEAD] = {
                                                   * full level, louder to the ear than its RMS says, err quiet) */
     {ENGI_SAURUS2, "REX ROAR LEAD", "Rex Roar", 0.342f},   /* (19 November 2026: the playable dinosaur Lead, eng_saurus2.c;
                                                   * pt_levels.py --desktop, 3 dB under the synth) */
-    {PT_E_PLUG, "PLUGIN 1", "Plugin 1", PT_PLUG_G}, {PT_E_PLUG, "PLUGIN 2", "Plugin 2", PT_PLUG_G},
-    {PT_E_PLUG, "PLUGIN 3", "Plugin 3", PT_PLUG_G}, {PT_E_PLUG, "PLUGIN 4", "Plugin 4", PT_PLUG_G},
-                                                  /* (20 November 2026: the plugin slots, desktop/vst_host.c; Surge XT's
-                                                  * eight electric guitar patches at 0.5 came within 1 dB of the modelled
-                                                  * guitars' median (-36 .. -26 dB on the Lead), so 0.45, a little under;
-                                                  * the slot's own Gain levels a patch from there) */
+    {PT_E_PLUG, "SURGE", "Surge", PT_PLUG_G},   /* (20 November 2026: the layer's Surge, desktop/vst_host.c; Surge XT's eight
+                                                  * electric guitar patches at 0.5 came within 1 dB of the modelled guitars'
+                                                  * median on the Lead (-36 .. -26 dB), so 0.45, a little under) */
 #endif
 };
 static const pt_snd_t BASS_SND[PT_NSEQ2 - PT_NSEQ] = {   /* (Sequence 2's: these, then the Sequence's) */
@@ -217,7 +216,7 @@ void pt_plug_ops(const pt_plug_ops_t *ops) { plug_ops = ops; }
 int pt_plug_slot(int layer, int k)
 {
     const pt_snd_t *s = snd_of(layer, k);
-    return s && s->e == PT_E_PLUG ? s->preset[7] - '1' : -1;
+    return s && s->e == PT_E_PLUG && layer < PT_NLAYER ? layer : -1;
 }
 #endif
 const char *pt_name(int layer, int k)
@@ -238,7 +237,7 @@ int pt_mono(int layer, int k)
     int pi;
 #ifdef EN_DESKTOP
     if (s && s->e == PT_E_PLUG)
-        return 1;                                 /* (a plugin on the Lead: one line, as its other sounds) */
+        return layer == PT_LEAD;                  /* (the Lead's: one line, as its other sounds; the others' chords) */
 #endif
     pi = s ? preset_of(s) : -1;
     return pi >= 0 && ENGINES[s->e % NENGINES]->presets[pi].mono;
@@ -258,7 +257,7 @@ typedef struct {
     uint8_t pstage;                  /* its volume envelope's stage: 0 rest, 1 attack, 2 decay and sustain, 3 release */
     uint8_t pq_n;                    /* its notes on their way to the plugin, at its next block (the velocity then) */
     int16_t pheld;                   /* the notes it holds */
-    struct { uint8_t note, on; } pq[64];
+    struct { uint8_t note, on, vel; } pq[64];   /* (vel 0: the layer's velocity at the block, the Lead's) */
     float penv, pvt, pvph;           /* the envelope's level; the vibrato's time since the attack and its phase */
     float plp[2][4];                 /* the Tone's low-pass, left and right */
     float bufr[CTL];                 /* (the right, for pt_render2: a plugin's own; the others' buf again) */
@@ -276,7 +275,7 @@ void pt_desktop_note_vel(int layer, int vel)
     if ((unsigned)layer < PT_NPART)
         pt_plug_vel[layer] = vel < 1 ? 1 : vel > 127 ? 127 : vel;
 }
-static void plug_queue(int layer, int note, int on)
+static void plug_queue(int layer, int note, int on, int vel)
 {
     pt_layer_t *L = &lay[layer];
     if (L->pq_n == sizeof L->pq / sizeof L->pq[0]) {   /* (full, the plugin not rendered: the oldest dropped) */
@@ -286,6 +285,7 @@ static void plug_queue(int layer, int note, int on)
         L->pq_n--;
     }
     L->pq[L->pq_n].note = (uint8_t)(note < 0 ? 255 : note), L->pq[L->pq_n].on = (uint8_t)on;
+    L->pq[L->pq_n].vel = (uint8_t)(layer == PT_LEAD || vel < 1 ? 0 : vel > 127 ? 127 : vel);
     L->pq_n++;
     if (on) {                                     /* (an attack from silence: the envelope from its start) */
         if (L->pheld <= 0)
@@ -602,8 +602,8 @@ void pt_note_on(int layer, int note, int vel, uint32_t gate)
             L->gl[i] = 0;
 #ifdef EN_DESKTOP
     if (L->plug) {
-        (void)vel;                                /* (a plugin's velocity: pt_desktop_note_vel's, at its next block) */
-        plug_queue(layer, note, 1);
+        plug_queue(layer, note, 1, vel);          /* (the Lead's velocity: pt_desktop_note_vel's, at its next block;
+                                                  * the others' their notes' own) */
     } else
 #endif
     trk_note_on(&trk[layer], (uint32_t)note, (uint32_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel));
@@ -619,7 +619,7 @@ void pt_note_on(int layer, int note, int vel, uint32_t gate)
                 f = i;
 #ifdef EN_DESKTOP
         if (L->plug)
-            plug_queue(layer, L->gn[f], 0);
+            plug_queue(layer, L->gn[f], 0, 0);
         else
 #endif
         trk_note_off(&trk[layer], L->gn[f]);
@@ -638,7 +638,7 @@ void pt_note_off(int layer, int note)
             lay[layer].gl[i] = 0;
 #ifdef EN_DESKTOP
     if (lay[layer].plug) {
-        plug_queue(layer, note, 0);
+        plug_queue(layer, note, 0, 0);
         return;
     }
 #endif
@@ -654,7 +654,7 @@ void pt_notes_off(int layer)
     memset(lay[layer].gl, 0, sizeof lay[layer].gl);
 #ifdef EN_DESKTOP
     if (lay[layer].plug) {                        /* (every note it holds let go: its tails ring on) */
-        plug_queue(layer, -1, 0);                 /* (-1: every note the plugin holds) */
+        plug_queue(layer, -1, 0, 0);                 /* (-1: every note the plugin holds) */
         lay[layer].pheld = 0;
         if (lay[layer].pstage == 1 || lay[layer].pstage == 2)
             lay[layer].pstage = 3;
@@ -715,7 +715,7 @@ static int plug_block(int layer)
         return 0;
     }
     for (i = 0; i < L->pq_n; i++)
-        plug_ops->note(slot, L->pq[i].note == 255 ? -1 : L->pq[i].note, pt_plug_vel[layer], L->pq[i].on);
+        plug_ops->note(slot, L->pq[i].note == 255 ? -1 : L->pq[i].note, L->pq[i].vel ? L->pq[i].vel : pt_plug_vel[layer], L->pq[i].on);
     L->pq_n = 0;
     {   /* the bend, and the Vibrato knob as the Lead's synth's: 0.004 semitones a step at 5.5 Hz, coming in from 0.4 s
          * after the attack to 0.8 s */
@@ -790,7 +790,7 @@ static int block(int layer)                         /* the layer's next 32 sampl
                 L->gl[i] = 0;
 #ifdef EN_DESKTOP
                 if (L->plug)
-                    plug_queue(layer, L->gn[i], 0);
+                    plug_queue(layer, L->gn[i], 0, 0);
                 else
 #endif
                 trk_note_off(t, L->gn[i]);

@@ -7614,6 +7614,22 @@ static void render_plucks(uint32_t n)           /* (and Pluck's strings: render_
         pt_desktop_expr(i ? PT_SEQ2 : PT_SEQ, (i ? sq2_cut * fo_mul(FO_SEQ2) : sq_cut * fo_mul(FO_SEQ) * (perf & EN_PF_SWEEP ? 4.0f : 1.0f))
                         * fx_swm * (1.0f / 740.0f), -1.0f, 0.0f, 1.0f);
 #endif
+#ifdef EN_DESKTOP
+        if (pt_is_plug(i ? PT_SEQ2 : PT_SEQ)) {  /* (its Surge: its own stereo) */
+            static float pr[BLK];
+            if (!pt_render2(i ? PT_SEQ2 : PT_SEQ, pt_buf, pr, n))
+                continue;
+            desktop_pt_meter(i ? 3 : 1, pt_buf, n, g);
+            for (j = 0; j < n; j++) {
+                const float a = pt_buf[j] * g, b = pr[j] * g;
+                mixl[j] += a;
+                mixr[j] += b;
+                rsend[j] += 0.5f * (a + b) * 0.35f * sq_rev[i];
+                esend[j] += 0.5f * (a + b) * es;
+            }
+            continue;
+        }
+#endif
         if (!pt_render(i ? PT_SEQ2 : PT_SEQ, pt_buf, n))
             continue;
 #ifdef EN_DESKTOP
@@ -7857,6 +7873,28 @@ static void render_drone(uint32_t n)
         float lvl = pt_dlvl, bp;
 
         ch_live = 0;
+#ifdef EN_DESKTOP
+        if (pt_is_plug(PT_DRONE)) {              /* (its Surge: its own stereo, envelope and filter; the chord let go
+                                                  * when the Drone stops, Surge's release its tail) */
+            if (to <= 0.0f && pt_dheld) {
+                pt_dheld = 0;
+                pt_notes_off(PT_DRONE);
+            }
+            pt_dlvl = to;
+            if (!pt_render2(PT_DRONE, drl, drr, n))
+                return;
+            for (j = 0; j < n; j++)
+                drl[j] *= gg, drr[j] *= gg;
+            desktop_pt_meter(0, drl, n, 1.0f);
+            for (j = 0; j < n; j++) {
+                mixl[j] += drl[j];
+                mixr[j] += drr[j];
+                rsend[j] += 0.5f * dr_rev * (drl[j] + drr[j]);
+                esend[j] += 0.12f * dr_echo * (drl[j] + drr[j]);
+            }
+            return;
+        }
+#endif
         if (!pt_render(PT_DRONE, drl, n)) {
             pt_dlvl = to > 0.0f ? pt_dlvl : 0.0f;
             return;

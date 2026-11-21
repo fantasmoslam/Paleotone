@@ -68,6 +68,10 @@ def main(argv):
     path, md, h = argv[0], argv[argv.index("--md") + 1], argv[argv.index("--h") + 1]
     mods = models()
     rows = {"lead": [], "seq": [], "seq2": []}
+    last = {}
+    for line in open(path):
+        v = line.split()
+        last[v[0]] = max(last.get(v[0], -1), int(v[1]))
     for line in open(path):
         v = line.split()
         part, idx, name = v[0], int(v[1]), v[2].replace("_", " ")
@@ -90,12 +94,13 @@ def main(argv):
                 marks |= MARK_SLUR
         if gap:
             marks |= MARK_BREATH
-        if part == "lead" and re.fullmatch(r"Plugin \d", name):
-            # a VST3 plugin's slot (pc_plugins.c): its sound is whatever plugin and patch is loaded, so nothing measured
-            # here holds for it (an empty slot is silent); set as a sound that holds, in its register, and slurs (the
-            # plugin's own legato or glide decides what a slur does)
+        if name == "Surge" and idx == last[part]:
+            # the track's Surge (pc_plugins.c): its sound is whatever patch is loaded, so nothing measured here holds for
+            # it (an empty slot is silent); set as a sound that holds, in its register; on the Lead it slurs (the patch's
+            # own legato or glide decides what a slur does)
             onset, hold, decay, cls, olo, ohi = 0, 0.0, 0, 0, 0, 0
-            marks, why = MARK_SHORT | MARK_ACCENT | MARK_SCOOP | MARK_SLUR, "a VST3 plugin's slot: its own sound, set by hand"
+            marks = MARK_SHORT | MARK_ACCENT | (MARK_SCOOP | MARK_SLUR if part == "lead" else 0)
+            why = "the track's Surge: its patch's own sound, set by hand"
         rows[part].append(dict(idx=idx, name=name, onset=max(onset, 0), hold=hold, decay=decay, rel=rel, cls=cls,
                                olo=olo, ohi=ohi, lo=lo, hi=hi, longest=longest, gap=gap, why=why, marks=marks,
                                model=is_model, odd=onset < 0))

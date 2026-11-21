@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* NightClaw PC (20 November 2026): the Lead's four plugin slots (pt.h PT_NPL_LEAD), each a VST3 instrument
- * (vst_host.c) with the app's own settings around it: a label (its name on the Lead's list, 9 characters), its Gain
- * (dB, -24..+12: a patch levelled against the others) and its bend range (the plugin's own, in semitones: the Lead's
- * pitch bend and vibrato reach it as that much of the plugin's bend). Kept with the project (v11), its patch and every
- * setting as the plugin keeps them. A slot whose plugin won't load (not installed on this PC) keeps what was saved,
- * and saves it again as it was. Part of pc_engine.c (its lock, its project). */
+/* NightClaw PC (20 November 2026): each melodic track's Surge (pt.h PT_NPL: the last of the Drone's, Sequence's, Lead's
+ * and Sequence 2's lists; slot l is layer l's), a VST3 instrument (vst_host.c) with the app's own settings around it: a
+ * label (its name on the track's list, 9 characters), its Gain (dB, -24..+12: a patch levelled against the others) and
+ * its bend range (the plugin's own, in semitones: pitch bend reaches it as that much of the plugin's bend). Kept with
+ * the project (v11), its patch and every setting as the plugin keeps them. A slot whose plugin won't load (not on this
+ * PC) keeps what was saved, and saves it again as it was. Part of pc_engine.c (its lock, its project). */
 #include <stdio.h>
 #include <stdlib.h>
 #include "vst_host.h"
-#define NSLOT PT_NPL_LEAD
+#define NSLOT PT_NLAYER                           /* (slot l: layer l's, pt.h: the Drone, Sequence, Lead, Sequence 2) */
 #define PLUG_BLOCK 32                             /* (pt.c's CTL) */
 typedef struct {
     vh_inst *inst;
@@ -122,7 +122,10 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
 }
 
 API int pc_plug_slots(void) { return NSLOT; }
-API int pc_plug_voice(int i) { return i >= 0 && i < NSLOT ? EN_NBV + PT_NLEAD - NSLOT + i : -1; }   /* (its P_LVOICE) */
+static const int SLOT_OWN[NSLOT] = {EN_NCV, EN_NSV, EN_NBV, EN_NS2V};   /* (each layer's own voices, before its pt.c list) */
+static const int SLOT_PARAM[NSLOT] = {P_CVOICE, P_SVOICE, P_LVOICE, P_S2VOICE};
+API int pc_plug_voice(int i) { return i >= 0 && i < NSLOT ? SLOT_OWN[i] + PT_N[i] - 1 : -1; }   /* (its track's voice value) */
+API int pc_plug_param(int i) { return i >= 0 && i < NSLOT ? SLOT_PARAM[i] : -1; }   /* (its track's voice parameter) */
 API int pc_plug_load(int i, const char *path) { return i >= 0 && i < NSLOT ? slot_load(i, path, 0, 0) : -1; }
 API void pc_plug_clear(int i) { if (i >= 0 && i < NSLOT) slot_load(i, 0, 0, 0); }
 /* 0 empty, 1 playing a plugin, 2 a plugin that would not load (pc_plug_error says why; its saved sound kept) */
@@ -132,7 +135,7 @@ API const char *pc_plug_name(int i) { return i >= 0 && i < NSLOT && slots[i].ins
 API const char *pc_plug_vendor(int i) { return i >= 0 && i < NSLOT && slots[i].inst ? vh_vendor(slots[i].inst) : ""; }
 API const char *pc_plug_error(int i) { return i >= 0 && i < NSLOT ? slots[i].err : ""; }
 API const char *pc_plug_label(int i) { return i >= 0 && i < NSLOT ? slots[i].label : ""; }
-API const char *pc_plug_shown(int i) { return i >= 0 && i < NSLOT ? pt_name(PT_LEAD, PT_NLEAD - NSLOT + i) : ""; }
+API const char *pc_plug_shown(int i) { return i >= 0 && i < NSLOT ? pt_name(i, PT_N[i] - 1) : ""; }
 API void pc_plug_label_set(int i, const char *t)
 {
     int k = 0;

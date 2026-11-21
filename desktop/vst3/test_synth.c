@@ -181,10 +181,19 @@ static tresult CALL a_process(void *t, struct Steinberg_Vst_ProcessData *d)
                     k = 0;
                 s->v[k].note = n->pitch, s->v[k].on = 1, s->v[k].ph = 0.0f, s->v[k].amp = n->velocity, s->v[k].env = 1.0f;
                 probe[2] = (long)(n->velocity * 1000.0f + 0.5f);
+                probe[10]++;
             } else if (e.type == Steinberg_Vst_Event_EventTypes_kNoteOffEvent)
                 for (k = 0; k < 8; k++)
                     if (s->v[k].on && s->v[k].note == e.Steinberg_Vst_Event_noteOff.pitch)
                         s->v[k].on = 0;
+            {   /* (how many it holds now, and the most at once) */
+                int held = 0;
+                for (k = 0; k < 8; k++)
+                    held += s->v[k].on;
+                probe[11] = held;
+                if (held > probe[12])
+                    probe[12] = held;
+            }
         }
     }
     if (d->numOutputs < 1 || d->outputs[0].numChannels < 1)
