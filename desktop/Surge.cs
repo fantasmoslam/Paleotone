@@ -105,15 +105,15 @@ partial class NightClaw {
  void RefreshKnobs(){RefreshAll();if(tabs.SelectedTab==plugTab)RefreshPlugins();}   // (RefreshAll: the Instrument page too)
  // the voice row's cells: the label, the track's own voices, the Creature cast (two), Surge's category, patch and window
  void LayoutVoiceRow(){bool calls=selected==6,surge=SurgeTrack,kits=KitRow;
-  var w=new[]{surge?new ColumnStyle(SizeType.Absolute,0):new ColumnStyle(SizeType.Percent,calls?34:kits?40:100),
+  var w=new[]{surge?new ColumnStyle(SizeType.Absolute,0):new ColumnStyle(SizeType.Percent,calls?34:kits?38:100),
    calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),
    surge?new ColumnStyle(SizeType.Percent,44):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Percent,56):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Absolute,104):new ColumnStyle(SizeType.Absolute,0),
-   kits?new ColumnStyle(SizeType.Percent,60):new ColumnStyle(SizeType.Absolute,0),kits?new ColumnStyle(SizeType.Absolute,104):new ColumnStyle(SizeType.Absolute,0)};
+   kits?new ColumnStyle(SizeType.Percent,62):new ColumnStyle(SizeType.Absolute,0),kits?new ColumnStyle(SizeType.Absolute,84):new ColumnStyle(SizeType.Absolute,0)};
   voiceRow.SuspendLayout();   /* (one layout, and only the columns that change: each change redrew the row) */
-  SetColumn(0,new ColumnStyle(SizeType.Absolute,surge?96:140));   /* (room for a category's whole name at the smallest window) */
+  SetColumn(0,new ColumnStyle(SizeType.Absolute,surge||kits?96:140));   /* (room for a category's whole name at the smallest window) */
   for(int i=0;i<8;i++)SetColumn(1+i,w[i]);
   voice.Visible=!surge;for(int s=0;s<2;s++)castCombos[s].Visible=calls;surgeCat.Visible=surgePatch.Visible=surgeOpen.Visible=surge;kitCombo.Visible=kitOpen.Visible=kits;
-  if(surge)voiceLabel.Text="Patch";else if(kits)voiceLabel.Text="Beat · kit";   /* (one line in the label cell) */
+  if(surge)voiceLabel.Text="Patch";   /* (one line in the label cell) */
   instrumentHint.Text=!SurgeOn&&selected<4?"Surge XT is not in NightClaw's folder: these are NightClaw's own voices.":"Hover to learn. Arrow keys make small changes.";
   voiceRow.ResumeLayout(true);
   if(surge)RefreshSurgeRow();if(kits)RefreshKitRow();}
