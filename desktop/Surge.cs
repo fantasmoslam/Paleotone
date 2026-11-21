@@ -61,7 +61,8 @@ partial class NightClaw {
  void LayoutVoiceRow(){bool calls=selected==6,surge=SurgeTrack;
   var w=new[]{surge?new ColumnStyle(SizeType.Absolute,0):new ColumnStyle(SizeType.Percent,calls?34:100),
    calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),
-   surge?new ColumnStyle(SizeType.Percent,38):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Percent,62):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Absolute,118):new ColumnStyle(SizeType.Absolute,0)};
+   surge?new ColumnStyle(SizeType.Percent,44):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Percent,56):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Absolute,104):new ColumnStyle(SizeType.Absolute,0)};
+  voiceRow.ColumnStyles[0]=new ColumnStyle(SizeType.Absolute,surge?96:140);   /* (room for a category's whole name at the smallest window) */
   for(int i=0;i<6;i++)voiceRow.ColumnStyles[1+i]=w[i];
   voice.Visible=!surge;for(int s=0;s<2;s++)castCombos[s].Visible=calls;surgeCat.Visible=surgePatch.Visible=surgeOpen.Visible=surge;
   if(surge)voiceLabel.Text="Surge patch";
