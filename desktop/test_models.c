@@ -382,10 +382,11 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
 /* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
-/* a v11 file as v10: the plugin slots (pc_plugins.c, every one empty here: 8 bytes, then 32 each) left out */
+/* a v11 file as v10: the plugin slots (pc_plugins.c, every one empty here: 8 bytes, then each 36 and a length for each
+ * scene's sound) left out */
 static int as_v10(const uint8_t *v11, int n11, uint8_t *out)
 {
-    const int n10 = n11 - (8 + 32 * PT_NLAYER);
+    const int n10 = n11 - (8 + (36 + 4 * EN_NPIECES) * PT_NLAYER);
     CHECK(v11[4] == 11 && !memcmp(v11 + n10, "NCPL", 4), "as_v10: not a v11 file with empty plugin slots");
     memmove(out, v11, (size_t)n10);
     seal(out, 10u, n10);

@@ -31,6 +31,7 @@ enum { P_LEVEL, P_BEND, P_MOD };
  * level (x1000), the controller's own state seen on loading, the sample rate */
 static long probe[16];
 EXPORT long ts_probe(int k) { return k >= 0 && k < 16 ? probe[k] : 0; }
+EXPORT void ts_probe_set(int k, long v) { if (k >= 0 && k < 16) probe[k] = v; }
 
 /* ---- the processor */
 typedef struct {
@@ -265,7 +266,9 @@ typedef struct {
     double v[3];
 } ctrl_t;
 #define CTRL_OF(t, m) ((ctrl_t *)((char *)(t) - offsetof(ctrl_t, m)))
-static ctrl_t *the_ctrl;                        /* (for ts_edit) */
+static ctrl_t *the_ctrl;                        /* (for ts_edit: the newest controller still alive) */
+static ctrl_t *live[16];
+static int nlive;
 static tresult qi_ctrl(ctrl_t *s, const Steinberg_TUID iid, void **o)
 {
     if (eq(iid, Steinberg_FUnknown_iid) || eq(iid, Steinberg_IPluginBase_iid) || eq(iid, Steinberg_Vst_IEditController_iid))
@@ -285,15 +288,28 @@ static u32 rel_ctrl(ctrl_t *s)
 {
     if (--s->refs > 0)
         return (u32)s->refs;
-    if (the_ctrl == s)
-        the_ctrl = 0;
+    {
+        int i, j = 0;
+        for (i = 0; i < nlive; i++)
+            if (live[i] != s)
+                live[j++] = live[i];
+        nlive = j;
+        the_ctrl = nlive ? live[nlive - 1] : 0;
+    }
     free(s);
     return 0;
 }
 static tresult CALL e_qi(void *t, const Steinberg_TUID iid, void **o) { return qi_ctrl(CTRL_OF(t, e), iid, o); }
 static u32 CALL e_add(void *t) { return (u32)++CTRL_OF(t, e)->refs; }
 static u32 CALL e_rel(void *t) { return rel_ctrl(CTRL_OF(t, e)); }
-static tresult CALL e_init(void *t, struct Steinberg_FUnknown *c) { (void)c; the_ctrl = CTRL_OF(t, e); return OK; }
+static tresult CALL e_init(void *t, struct Steinberg_FUnknown *c)
+{
+    (void)c;
+    the_ctrl = CTRL_OF(t, e);
+    if (nlive < 16)
+        live[nlive++] = the_ctrl;
+    return OK;
+}
 static tresult CALL e_term(void *t) { (void)t; return OK; }
 static tresult CALL e_setcomp(void *t, struct Steinberg_IBStream *st)
 {

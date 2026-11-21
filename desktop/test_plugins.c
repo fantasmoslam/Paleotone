@@ -31,10 +31,11 @@
 
 void pc_init(void); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int); int pc_load(const uint8_t *, int);
 int pc_save_size(void); void pc_panic(void); void pc_envelope_set(int, int, int);
-int pc_plug_load(int, const char *); void pc_plug_clear(int); int pc_plug_status(int); const char *pc_plug_path(int);
+int pc_plug_load(int, const char *); int pc_surge_start(const char *); int pc_surge_engine(void); void pc_scene(int); int pc_scene_current(void); void pc_plug_clear(int); int pc_plug_status(int); const char *pc_plug_path(int);
 const char *pc_plug_name(int); const char *pc_plug_error(int); const char *pc_plug_shown(int); void pc_plug_label_set(int, const char *);
 const char *pc_plug_label(int); int pc_plug_bend_get(int); void pc_plug_bend_set(int, int); int pc_plug_gain_get(int);
 void pc_plug_gain_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); int pc_plug_slots(void);
+void pc_play(int); void pc_render(float *, int); int pc_plug_preset(int, const char *); const char *pc_plug_patch(int);
 
 void en_desktop_lead_note(int note, int velocity);
 void en_desktop_lead_bend(float semis);
@@ -43,6 +44,7 @@ static int fails, checks;
 #define SR 44100
 static long (*probe)(int);
 static int (*edit)(double);
+static void (*probe_set)(int, long);
 
 static double rms(const float *x, int n)
 {
@@ -95,8 +97,9 @@ static void host(const char *path)
         void *h = dlopen(so, RTLD_NOW | RTLD_NOLOAD);
         probe = h ? (long (*)(int))dlsym(h, "ts_probe") : 0;
         edit = h ? (int (*)(double))dlsym(h, "ts_edit") : 0;
+        probe_set = h ? (void (*)(int, long))dlsym(h, "ts_probe_set") : 0;
     }
-    CHECK(probe && edit, "the test plugin's probes (%s)", so);
+    CHECK(probe && edit && probe_set, "the test plugin's probes (%s)", so);
     if (!probe || !edit)
         return;
     CHECK(!strcmp(vh_name(p), "NightClaw Test Synth") && !strcmp(vh_vendor(p), "NightClaw"), "its name: %s, %s", vh_name(p), vh_vendor(p));
@@ -416,7 +419,8 @@ static void project(const char *path)
         pc_plug_load(2, path);
         pc_set(P_LVOICE, EN_NBV + 5);
         n = pc_save(file, sizeof file);
-        n2 = n - (8 + 4 * 32 + (int)strlen(path) + 36);
+        for (n2 = n - 4; n2 > 16 && memcmp(file + n2, "NCPL", 4); n2--)
+            ;                                    /* (v10: all but the plugin part) */
         seal(file, 10u, n2);
         CHECK(pc_load(file, n2) == 0 && pc_plug_status(2) == 0 && pc_get(P_LVOICE) == EN_NBV + 5, "a v10 project keeps a plugin");
     }
@@ -424,6 +428,109 @@ static void project(const char *path)
     CHECK(pc_plug_status(2) == 0 && !pc_plug_path(2)[0], "a cleared slot");
     printf("ok: v11 keeps each slot's plugin, its sound, label, Gain and bend range; a plugin not installed keeps what was "
            "saved and saves it again unchanged; damaged plugin parts refused; v10 opens with none\n");
+}
+
+
+/* ---- Surge as the engine: every melodic track on its own slot (0 the Drone, 1 the Sequence, 2 the Lead, 3 Sequence
+ * 2), whatever its voice is set to; the Drone in chords; a track's level and mute; each scene's own sound */
+static void pc_render_test(int n)                /* (the app's render, into ob as the engine's integers) */
+{
+    static float f[512];
+    int j;
+    pc_render(f, n);
+    for (j = 0; j < 2 * n; j++)
+        ob[j] = (int32_t)(f[j] * 8388608.0f);
+}
+static long held_end;                            /* (the most notes held at a block's end, in track_run) */
+static double track_run(int secs, int lvl_p, uint32_t mute)   /* (the piece playing, only lvl_p up: its RMS) */
+{
+    static const int LV[4] = {P_CHORD, P_SEQ, P_LEAD, P_SEQ2};
+    double s = 0.0;
+    int b, j, i;
+    for (i = 0; i < 4; i++)
+        pc_set(LV[i], LV[i] == lvl_p ? 70 : 0);
+    pc_set(P_CRACKLE, 0), pc_set(P_SKLEVEL, 0), pc_set(P_CLLEVEL, 0);
+    en_mute(mute);
+    pc_play(1);
+    held_end = 0;
+    for (b = 0; b < (int)((double)secs * SR / 256); b++) {
+        pc_render_test(256);
+        if (probe(11) > held_end)
+            held_end = probe(11);
+        for (j = 0; j < 512; j++)
+            s += (double)ob[j] / 8388608.0 * ((double)ob[j] / 8388608.0);
+    }
+    pc_play(0);
+    pc_panic();
+    for (b = 0; b < (int)(4.0 * SR / 256); b++)   /* (its tail let ring out before the next run) */
+        pc_render_test(256);
+    en_mute(0);
+    return sqrt(s / ((double)secs * SR * 2));
+}
+static void tracks(const char *path)
+{
+    static const char *const NM[4] = {"Drone", "Sequence", "Lead", "Sequence 2"};
+    static const int LV[4] = {P_CHORD, P_SEQ, P_LEAD, P_SEQ2}, VP[4] = {P_CVOICE, P_SVOICE, P_LVOICE, P_S2VOICE};
+    static const uint32_t MU[4] = {EN_M_CHORD, EN_M_PINGS, EN_M_BASS, EN_M_KICK};
+    int t;
+    for (t = 0; t < 4; t++) {                     /* (one track's slot at a time: the test plugin's probes are its module's) */
+        double on, off, mu;
+        long n0;
+        pc_init();
+        pc_scene(0);
+        CHECK(pc_plug_load(t, path) == 0, "%s's slot won't take the plugin", NM[t]);
+        CHECK(pc_surge_start(path) == 0 && pc_surge_engine(), "Surge as the engine: slots left empty");
+        for (n0 = 0; n0 < 4; n0++)
+            if (n0 != t)
+                pc_plug_clear((int)n0);           /* (only this track's, for its probes) */
+        pc_set(VP[t], 3);                         /* (a knob turned to another voice: Surge plays on) */
+        n0 = probe(10);
+        probe_set(12, 0);                         /* (the most held at once, from here) */
+        on = track_run(t == 2 ? 60 : 30, LV[t], 0);   /* (the Lead comes in after its bars of Emerge) */
+        CHECK(pt_is_plug(t) == t + 1, "%s plays slot %d, not its own", NM[t], pt_is_plug(t) - 1);
+        CHECK(probe(10) > n0 && on > 1e-4, "%s: %ld notes reached its Surge, RMS %g", NM[t], probe(10) - n0, on);
+        if (t == 0)
+            CHECK(probe(12) >= 3, "the Drone's chords: at most %ld notes held at once", probe(12));
+        if (t == 2)                               /* (legato: the next note on, then the last let go, in one block) */
+            CHECK(probe(12) <= 2 && held_end == 1, "the Lead's one line: %ld notes held at once, %ld at a block's end",
+                  probe(12), held_end);
+        off = track_run(3, -1, 0);
+        mu = track_run(3, LV[t], MU[t]);
+        CHECK(off < on * 0.05 && mu < on * 0.05, "%s: level 0 or muted still sounds (%g, %g of %g)", NM[t], off, mu, on);
+    }
+    /* each scene's own sound: the Lead's slot, Level 0.25 in scene 0, 0.75 in scene 1 (its editor's knob) */
+    pc_init();
+    pc_scene(0);
+    pc_plug_load(2, path);
+    pc_surge_start(path);
+    pc_plug_clear(0), pc_plug_clear(1), pc_plug_clear(3);
+    edit(0.25);
+    pc_render_test(256);
+    pc_scene(1);
+    pc_render_test(256);
+    CHECK(probe(7) == 250, "a new scene with nothing kept: the sound plays on (%ld)", probe(7));
+    edit(0.75);
+    pc_render_test(256);
+    pc_scene(0);
+    pc_render_test(256);
+    CHECK(probe(7) == 250, "back in scene 1: level %ld, not its 250", probe(7));
+    pc_scene(1);
+    pc_render_test(256);
+    CHECK(probe(7) == 750, "back in scene 2: level %ld, not its 750", probe(7));
+    {
+        const int n = pc_save_size();
+        CHECK(pc_save(file, sizeof file) == n, "saved");
+        pc_init();
+        CHECK(pc_load(file, n) == 0 && pc_scene_current() == 1, "a project with each scene's sound won't open");
+        pc_surge_start(path);
+        pc_render_test(256);
+        CHECK(probe(7) == 750, "opened in scene 2: level %ld", probe(7));
+        pc_scene(0);
+        pc_render_test(256);
+        CHECK(probe(7) == 250, "opened, scene 1: level %ld", probe(7));
+    }
+    printf("ok: Surge as the engine: each melodic track plays its own slot whatever its voice is set to (the Drone in "
+           "chords, the Lead one line), its level and mute; each scene keeps its own sound, in the project too\n");
 }
 
 /* ---- another plugin (Surge XT): loads, plays in tune, its state round trip */
@@ -452,6 +559,110 @@ static void other(const char *path)
     vh_destroy(p);
 }
 
+/* ---- Surge XT as the engine: a copy on every melodic track, each heard on its own; a scene change's time */
+static double now_s(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+static void surge_engine(const char *path)
+{
+    static const char *const NM[4] = {"Drone", "Sequence", "Lead", "Sequence 2"};
+    static const int LV[4] = {P_CHORD, P_SEQ, P_LEAD, P_SEQ2};
+    double t0, start, cpu, sw = 0.0, r[4];
+    clock_t c0;
+    int t, k;
+    pc_init();
+    pc_scene(0);
+    t0 = now_s();
+    CHECK(pc_surge_start(path) == 0, "Surge on every track: slots left empty");
+    start = now_s() - t0;
+    for (t = 0; t < 4; t++)
+        CHECK(pc_plug_status(t) == 1 && pt_is_plug(t) == t + 1, "%s isn't on its Surge", NM[t]);
+    c0 = clock();
+    for (t = 0; t < 4; t++) {
+        r[t] = track_run(t == 2 ? 60 : 30, LV[t], 0);
+        CHECK(r[t] > 1e-4, "%s's Surge silent (%g)", NM[t], r[t]);
+    }
+    cpu = (double)(clock() - c0) / CLOCKS_PER_SEC / (150.0 + 16.0);   /* (CPU per second of music, tails included) */
+    for (k = 0; k < 6; k++) {                     /* (scene changes: every track's sound kept and the next put in) */
+        t0 = now_s();
+        pc_scene((k + 1) % 2);
+        sw = fmax(sw, now_s() - t0);
+    }
+    {                                             /* a factory patch on the Lead: its name, its sound, kept in the scene */
+        char fx[1200];
+        const char *slash = strrchr(path, '/');
+        double tr;
+        char fx2[1200];
+        snprintf(fx, sizeof fx, "%.*s/SurgeXTData/patches_factory/Leads/Tolk.fxp", (int)(slash - path), path);
+        snprintf(fx2, sizeof fx2, "%.*s/SurgeXTData/patches_factory/Templates/Init Saw.fxp", (int)(slash - path), path);
+        CHECK(pc_plug_preset(2, fx) == 0, "a Surge patch (%s) won't load", fx);
+        CHECK(!strcmp(pc_plug_patch(2), "Tolk"), "the Lead's patch is \"%s\", not Tolk", pc_plug_patch(2));
+        CHECK(pc_plug_preset(2, path) == -1 && pc_plug_preset(0, "/no/such.fxp") == -1, "not a patch, taken");
+        {                                         /* (a key on the Lead: Tolk sounds) */
+            int b2, j;
+            double q = 0.0;
+            pc_set(P_LEAD, 70);
+            en_mute(0);
+            pc_play(1);
+            en_desktop_lead_note(57, 100);
+            for (b2 = 0; b2 < 3 * SR / 256; b2++) {   /* (its attack, then a second and more of it held) */
+                pc_render_test(256);
+                for (j = 0; j < 512 && b2 >= SR / 256; j++)
+                    q += (double)ob[j] / 8388608.0 * ((double)ob[j] / 8388608.0);
+            }
+            en_desktop_lead_note(57, 0);
+            pc_play(0);
+            pc_panic();
+            tr = sqrt(q / (2 * SR / 256 * 512));
+        }
+        CHECK(tr > 1e-4, "Tolk on the Lead silent (%g)", tr);
+        pc_scene(1);                              /* (a scene with no sound kept: Tolk plays on there) */
+        pc_plug_preset(2, fx2);
+        pc_render_test(256);                      /* (a patch while Surge plays: taken in its next block) */
+        CHECK(!strcmp(pc_plug_patch(2), "Init Saw"), "scene 2's Lead is \"%s\", not Init Saw", pc_plug_patch(2));
+        pc_scene(0);
+        CHECK(!strcmp(pc_plug_patch(2), "Tolk"), "back in scene 1: the Lead is \"%s\", not Tolk", pc_plug_patch(2));
+        /* a project saved with Surge in another folder (its path in the file changed: a folder never loaded) opens
+         * with this Surge, its sounds kept */
+        {
+            static uint8_t moved[sizeof file];
+            const char *gone = "/no/such/folder/Surge/Surge XT.vst3";
+            const int pl = (int)strlen(path), gl = (int)strlen(gone);
+            int n = pc_save_size(), m = 0, k, swaps = 0;
+            uint32_t h = 2166136261u;
+            CHECK(pc_save(file, sizeof file) == n, "saved");
+            for (k = 0; k < n;) {
+                if (k + 4 + pl <= n && file[k] == (uint8_t)pl && !file[k + 1] && !file[k + 2] && !file[k + 3] &&
+                    !memcmp(file + k + 4, path, (size_t)pl)) {
+                    moved[m] = (uint8_t)gl, moved[m + 1] = moved[m + 2] = moved[m + 3] = 0;
+                    memcpy(moved + m + 4, gone, (size_t)gl);
+                    m += 4 + gl, k += 4 + pl, swaps++;
+                } else
+                    moved[m++] = file[k++];
+            }
+            moved[8] = (uint8_t)m, moved[9] = (uint8_t)(m >> 8), moved[10] = (uint8_t)(m >> 16), moved[11] = (uint8_t)(m >> 24);
+            for (k = 16; k < m; k++)
+                h = (h ^ moved[k]) * 16777619u;
+            moved[12] = (uint8_t)h, moved[13] = (uint8_t)(h >> 8), moved[14] = (uint8_t)(h >> 16), moved[15] = (uint8_t)(h >> 24);
+            CHECK(swaps == 4, "the saved project's four Surge paths (%d)", swaps);
+            pc_init();
+            pc_surge_start(path);
+            CHECK(pc_load(moved, m) == 0, "a project with Surge elsewhere won't open");
+            for (t = 0; t < 4; t++)
+                CHECK(pc_plug_status(t) == 1 && !strcmp(pc_plug_path(t), path), "%s: not on this Surge (%d, %s)", NM[t],
+                      pc_plug_status(t), pc_plug_path(t));
+            CHECK(!strcmp(pc_plug_patch(2), "Tolk"), "opened here: the Lead is \"%s\", not Tolk", pc_plug_patch(2));
+        }
+    }
+    printf("ok: Surge XT as the engine: a copy on every track (%.2f s to start all four), each heard (RMS %.4f %.4f "
+           "%.4f %.4f), %.2f s CPU a second, a scene change at most %.0f ms; a factory patch by its file, its name, kept "
+           "in its scene; a project saved with Surge elsewhere opens on this one, its sounds kept\n", start, r[0], r[1],
+           r[2], r[3], cpu, sw * 1000.0);
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "build/host/plug/NightClaw Test Synth.vst3";
@@ -464,9 +675,15 @@ int main(int argc, char **argv)
     if (probe) {
         lead(abs_path);
         project(abs_path);
+        tracks(abs_path);
     }
-    if (argc > 2)
+    if (argc > 2) {
+        char *surge = realpath(argv[2], 0);
         other(argv[2]);
+        if (surge)
+            surge_engine(surge);
+        free(surge);
+    }
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
     free(abs_path);
     return fails != 0;

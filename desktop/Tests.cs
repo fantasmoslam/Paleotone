@@ -81,24 +81,40 @@ static class Tests {
   // Drone and the Lead, the dinosaur voice after them): each track on its last three plays audibly, finite and bounded,
   // and a project keeps the choice.
   Engine.pc_direction_set(0,0);Engine.pc_scene(2);
-  for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p)-(tr==2?Engine.pc_plug_slots():0);   /* (the Lead's list ends in its plugin slots) */for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"last voices audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
+  for(int tr=0;tr<4;tr++){int p=Engine.pc_voice_param(tr),top=Engine.pc_max(p)-1;   /* (each melodic track's list ends in its Surge) */for(int v=top;v>top-3;v--){Engine.pc_set(p,v);Engine.pc_play(1);if(tr==2){Engine.pc_note(57,1);}Check(Render(44100*3)>.0001,"last voices audible: "+Engine.ValueText(p,v));if(tr==2)Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);}
    var md=new byte[Engine.pc_save_size()];Check(Engine.pc_save(md,md.Length)==md.Length,"save a last voice");Engine.pc_set(p,0);Check(Engine.pc_load(md,md.Length)==0&&Engine.pc_get(p)==top-2,"last voice persisted: "+Engine.ValueText(p,top-2));Engine.pc_set(p,0);}
   log.AppendLine("PASS: the modelled instruments and the dinosaur voices play on the Drone, Sequence, Lead and Sequence 2 and are saved.");
-  // The Lead's plugin slots on Windows (vst_host.c through the DLL): the self-test's own instrument from qa\ beside the
-  // exe (build-engine.sh builds it) plays on the Lead, keeps its patch and settings in a project, and a missing one
-  // keeps its slot; skipped, and said so, when the build has no qa folder.
+  // Each melodic track's plugin slot on Windows (vst_host.c through the DLL; slot t is track t's, the Lead's slot 2): the
+  // self-test's own instrument from qa\ beside the exe (build-engine.sh builds it) plays on the Lead, keeps its patch and
+  // settings in a project, and a missing one keeps its slot; skipped, and said so, when the build has no qa folder.
   {string ts=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"qa","NightClaw Test Synth.vst3");int lp=Engine.pc_voice_param(2);
-   Check(Engine.pc_plug_slots()==4&&Engine.pc_plug_voice(3)==Engine.pc_max(lp),"four plugin slots, last on the Lead's list");
+   Check(Engine.pc_plug_slots()==4,"a plugin slot for each melodic track");
+   for(int t=0;t<4;t++)Check(Engine.pc_plug_voice(t)==Engine.pc_max(Engine.pc_voice_param(t))&&Engine.pc_plug_param(t)==Engine.pc_voice_param(t),"track "+t+"'s Surge last on its list");
    Check(Engine.PlugLoad(1,Path.Combine(dir,"no such plugin.vst3"))!=0&&Engine.pc_plug_status(1)==2&&Engine.PlugError(1).Length>0,"a missing plugin says why");Engine.pc_plug_clear(1);Check(Engine.pc_plug_status(1)==0,"cleared slot empty");
    if(Directory.Exists(ts)){
-    Check(Engine.PlugLoad(0,ts)==0&&Engine.pc_plug_status(0)==1&&Engine.PlugName(0)=="NightClaw Test Synth"&&Engine.pc_plug_has_bend(0)!=0,"test plugin loads: "+Engine.PlugError(0));
-    Engine.pc_set(lp,Engine.pc_plug_voice(0));Check(Engine.PlugShown(0)=="NightClaw"&&Engine.ValueText(lp,Engine.pc_plug_voice(0)).IndexOf("NightClaw",StringComparison.OrdinalIgnoreCase)>=0,"the Lead names the plugin: "+Engine.ValueText(lp,Engine.pc_plug_voice(0)));
+    Check(Engine.PlugLoad(2,ts)==0&&Engine.pc_plug_status(2)==1&&Engine.PlugName(2)=="NightClaw Test Synth"&&Engine.pc_plug_has_bend(2)!=0,"test plugin loads: "+Engine.PlugError(2));
+    Engine.pc_set(lp,Engine.pc_plug_voice(2));Check(Engine.ValueText(lp,Engine.pc_plug_voice(2)).IndexOf("NightClaw",StringComparison.OrdinalIgnoreCase)>=0,"the Lead names the plugin: "+Engine.ValueText(lp,Engine.pc_plug_voice(2)));
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100);Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);Check(on>.001f,"the plugin plays on the Lead ("+on+")");   /* (letting go, tails and every control: test_plugins.c) */
-    Engine.pc_plug_gain_set(0,-6);Engine.pc_plug_bend_set(0,12);Engine.PlugLabelSet(0,"Strat");Check(Engine.PlugShown(0)=="Strat","label shown");
-    var pd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(pd,pd.Length)==pd.Length&&pd[4]==11,"save with a plugin");Engine.pc_plug_clear(0);Engine.pc_set(lp,0);
-    Check(Engine.pc_load(pd,pd.Length)==0&&Engine.pc_plug_status(0)==1&&Engine.pc_get(lp)==Engine.pc_plug_voice(0)&&Engine.pc_plug_gain_get(0)==-6&&Engine.pc_plug_bend_get(0)==12&&Engine.PlugLabel(0)=="Strat","the plugin and its settings persisted");
-    Engine.pc_plug_clear(0);Engine.pc_set(lp,0);log.AppendLine("PASS: a VST3 instrument on the Lead: loads, plays, saved with its settings; a missing one says why.");}
+    Engine.pc_plug_gain_set(2,-6);Engine.pc_plug_bend_set(2,12);
+    var pd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(pd,pd.Length)==pd.Length&&pd[4]==11,"save with a plugin");Engine.pc_plug_clear(2);Engine.pc_set(lp,0);
+    Check(Engine.pc_load(pd,pd.Length)==0&&Engine.pc_plug_status(2)==1&&Engine.pc_get(lp)==Engine.pc_plug_voice(2)&&Engine.pc_plug_gain_get(2)==-6&&Engine.pc_plug_bend_get(2)==12,"the plugin and its settings persisted");
+    Engine.pc_plug_clear(2);Engine.pc_set(lp,0);log.AppendLine("PASS: a VST3 instrument on the Lead's slot: loads, plays, saved with its settings; a missing one says why.");}
    else log.AppendLine("No qa\\NightClaw Test Synth.vst3 beside the exe: the plugin playback test skipped (the slots and a missing plugin checked).");}
+  // Surge XT as the engine on Windows (when the build ships it, Surge\ beside the exe): it starts on all four melodic
+  // tracks, each plays it, a factory patch loads by its file and is named, NightClaw's skin is Surge's default; then
+  // the engine is set back to the tracks' own voices for the tests after
+  {string sp=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","Surge XT.vst3");
+   if(Directory.Exists(sp)){Engine.pc_init();
+    Check(Engine.SurgeStart(sp)==0&&Engine.pc_surge_engine()!=0,"Surge starts on every melodic track: "+Engine.PlugError(0));
+    for(int t=0;t<4;t++){Check(Engine.pc_plug_status(t)==1&&Engine.PlugName(t)=="Surge XT","track "+t+" on Surge XT ("+Engine.PlugName(t)+")");}
+    string tolk=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","patches_factory","Leads","Tolk.fxp");
+    Check(Engine.PlugPreset(2,tolk)==0&&Engine.PlugPatch(2)=="Tolk","a factory patch on the Lead: "+Engine.PlugPatch(2));
+    Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100*2);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);Check(on>.001f,"Surge plays on the Lead ("+on+")");
+    string ud=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTUserData","SurgeXTUserDefaults.xml");
+    Check(File.Exists(ud)&&File.ReadAllText(ud).Contains("NightClaw.surge-skin")&&Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","skins","NightClaw.surge-skin")),"NightClaw's skin is Surge's default");
+    Engine.pc_surge_stop();for(int t=0;t<4;t++)Engine.pc_plug_clear(t);Engine.pc_init();Render(256);
+    log.AppendLine("PASS: Surge XT beside the exe: on every melodic track, a factory patch by its file, it plays, NightClaw's skin its default.");}
+   else log.AppendLine("No Surge beside the exe: the Surge engine test skipped.");}
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}
   else{Engine.pc_audio_stop();log.AppendLine("No output device available: live audio test skipped.");}

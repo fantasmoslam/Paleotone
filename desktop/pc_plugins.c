@@ -23,6 +23,9 @@ typedef struct {
     int saved_len;
     uint8_t *snap;                                /* (pc_save_size's: the state pc_save writes) */
     int snap_len;
+    uint8_t *sc[NPIECES];                         /* (each scene's sound: its state when the scene was last left or saved;
+                                                   * 0: none kept, the sound plays on as it was) */
+    int sc_len[NPIECES];
 } plug_slot;
 static plug_slot slots[NSLOT];
 
@@ -57,6 +60,12 @@ static int op_render(int i, float *l, float *r, int n)
 static const char *op_name(int i) { return i >= 0 && i < NSLOT ? slots[i].shown : ""; }
 static const pt_plug_ops_t PLUG_OPS = {op_note, op_bend, op_tempo, op_reset, op_render, op_name};
 
+static void scenes_free(plug_slot *s)
+{
+    int k;
+    for (k = 0; k < NPIECES; k++)
+        free(s->sc[k]), s->sc[k] = 0, s->sc_len[k] = 0;
+}
 static void slot_free(int i)                      /* (the app's thread; the lock taken around the swap) */
 {
     plug_slot *s = &slots[i];
@@ -68,6 +77,7 @@ static void slot_free(int i)                      /* (the app's thread; the lock
     vh_destroy(old);
     free(s->saved), s->saved = 0, s->saved_len = 0;
     free(s->snap), s->snap = 0, s->snap_len = 0;
+    scenes_free(s);
 }
 static void plugins_init(void)                    /* (a new project: every slot empty) */
 {
@@ -94,6 +104,8 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
         return 0;
     }
     vh_editor_close(s->inst);
+    if (strcmp(path, s->path))
+        scenes_free(s);                           /* (another plugin: the scenes' sounds were the old one's) */
     p = vh_create(path, PLUG_BLOCK, err, sizeof err);
     if (p && state && len > 0 && vh_set_state(p, state, len)) {
         snprintf(err, sizeof err, "%s", "its saved sound would not load into it");
@@ -122,6 +134,107 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
 }
 
 API int pc_plug_slots(void) { return NSLOT; }
+/* Surge as the engine (20 November 2026): path, the Surge XT bundle beside NightClaw (its SurgeXTData folder beside it,
+ * Surge's portable layout), loaded into every slot that has nothing yet, then every melodic track plays its slot
+ * (amb.c en_desktop_surge). Returns how many slots have no plugin after it (0: all four play Surge) */
+static int surge_engine;
+static char surge_path[1024];
+static void slot_settle(int i);
+static const char *base_name(const char *p)
+{
+    const char *b = p;
+    for (; *p; p++)
+        if ((*p == '/' || *p == '\\') && p[1])
+            b = p + 1;
+    return b;
+}
+static int surge_fill(void)                       /* (every empty slot Surge; a Surge saved elsewhere, this one) */
+{
+    int i, missing = 0;
+    for (i = 0; i < NSLOT; i++) {
+        plug_slot *s = &slots[i];
+        if (!s->inst && !s->path[0])
+            slot_load(i, surge_path, 0, 0);
+        else if (!s->inst && !strcmp(base_name(s->path), base_name(surge_path)) && strcmp(s->path, surge_path)) {
+            uint8_t *keep = s->saved;              /* (a project from another folder: its Surge, its sound, here) */
+            const int n = s->saved_len;
+            s->saved = 0, s->saved_len = 0;
+            if (slot_load(i, surge_path, keep, n) && !s->saved)
+                s->saved = keep, s->saved_len = n;
+            else
+                free(keep);
+        }
+        missing += !s->inst;
+    }
+    return missing;
+}
+API int pc_surge_start(const char *path)
+{
+    snprintf(surge_path, sizeof surge_path, "%s", path ? path : "");
+    surge_engine = 1;
+    en_desktop_surge(1);
+    return surge_fill();
+}
+/* a Surge patch file (.fxp: "CcnK", "FPCh", "cjs3", 60 bytes, then the patch as Surge keeps it) as the slot's sound:
+ * the app's thread, the lock not held. 0, or -1 (no plugin, not a Surge patch, or it refused it) */
+API int pc_plug_preset(int i, const char *path)
+{
+    FILE *f;
+    long n;
+    uint8_t *h = 0, *o = 0;
+    int r = -1;
+    if (i < 0 || i >= NSLOT || !slots[i].inst || !path || !(f = fopen(path, "rb")))
+        return -1;
+    if (!fseek(f, 0, SEEK_END) && (n = ftell(f)) > 60 && n < (64L << 20) && !fseek(f, 0, SEEK_SET) &&
+        (h = malloc((size_t)n)) && fread(h, 1, (size_t)n, f) == (size_t)n) {
+        const uint32_t cs = (uint32_t)h[56] << 24 | (uint32_t)h[57] << 16 | (uint32_t)h[58] << 8 | h[59];
+        if (!memcmp(h, "CcnK", 4) && !memcmp(h + 8, "FPCh", 4) && !memcmp(h + 16, "cjs3", 4) && cs > 0 &&
+            cs <= (uint32_t)n - 60 && (o = malloc((size_t)cs + 16))) {   /* (NCV3, version 1, the patch, no controller) */
+            memcpy(o, "NCV3", 4);
+            o[4] = 1, o[5] = o[6] = o[7] = 0;
+            o[8] = (uint8_t)cs, o[9] = (uint8_t)(cs >> 8), o[10] = (uint8_t)(cs >> 16), o[11] = (uint8_t)(cs >> 24);
+            memcpy(o + 12, h + 60, cs);
+            memset(o + 12 + cs, 0, 4);
+            vh_note(slots[i].inst, -1, 0, 0);
+            r = vh_set_state(slots[i].inst, o, (int)cs + 16);
+            slot_settle(i);
+        }
+    }
+    free(o);
+    free(h);
+    fclose(f);
+    return r;
+}
+/* the slot's patch's name, as Surge keeps it in its patch (<meta name="...">); "" for another plugin or none */
+API const char *pc_plug_patch(int i)
+{
+    static char name[NSLOT][96];
+    uint8_t *d;
+    int n, k;
+    if (i < 0 || i >= NSLOT)
+        return "";
+    name[i][0] = 0;
+    if (slots[i].inst && !vh_get_state(slots[i].inst, &d, &n)) {
+        const char *key = "<meta name=\"";
+        const int kl = (int)strlen(key);
+        for (k = 0; k + kl < n && k < 4096; k++)
+            if (!memcmp(d + k, key, (size_t)kl)) {
+                int j = 0;
+                for (k += kl; k < n && d[k] != '"' && j < (int)sizeof name[i] - 1; k++)
+                    name[i][j++] = (char)d[k];
+                name[i][j] = 0;
+                break;
+            }
+        free(d);
+    }
+    return name[i];
+}
+API int pc_surge_engine(void) { return surge_engine; }
+API void pc_surge_stop(void)                      /* (the tracks back on their own voices; the slots keep their plugins) */
+{
+    surge_engine = 0;
+    en_desktop_surge(0);
+}
 static const int SLOT_OWN[NSLOT] = {EN_NCV, EN_NSV, EN_NBV, EN_NS2V};   /* (each layer's own voices, before its pt.c list) */
 static const int SLOT_PARAM[NSLOT] = {P_CVOICE, P_SVOICE, P_LVOICE, P_S2VOICE};
 API int pc_plug_voice(int i) { return i >= 0 && i < NSLOT ? SLOT_OWN[i] + PT_N[i] - 1 : -1; }   /* (its track's voice value) */
@@ -176,19 +289,62 @@ API void pc_plug_editor_close(int i) { if (i >= 0 && i < NSLOT) vh_editor_close(
  * thread, under the lock, after each render; and before its state is taken */
 static void plug_idle(int all)
 {
-    const int now = pt_is_plug(PT_LEAD) - 1;
     float l[PLUG_BLOCK], r[PLUG_BLOCK];
     int i;
-    for (i = 0; i < NSLOT; i++)
-        if (slots[i].inst && (all || i != now) && vh_pending(slots[i].inst))
+    for (i = 0; i < NSLOT; i++)                   /* (slot i plays when its track plays its Surge) */
+        if (slots[i].inst && (all || pt_is_plug(i) - 1 != i) && vh_pending(slots[i].inst))
             vh_process(slots[i].inst, l, r, PLUG_BLOCK);
+}
+/* a sound just set (a patch, a scene's): one block of the slot, unheard, under the lock, so the plugin takes it now
+ * (Surge takes a new patch at its next block, and a note in that same block would be lost) and reads of it after see it */
+static void slot_settle(int i)
+{
+    float l[PLUG_BLOCK], r[PLUG_BLOCK];
+    if (i < 0 || i >= NSLOT || !slots[i].inst)
+        return;
+    pc_lock();
+    vh_process(slots[i].inst, l, r, PLUG_BLOCK);
+    pc_unlock();
+}
+/* the scenes' sounds (the app's thread, the lock not held: a plugin's state in or out can take a while, and the engine
+ * plays on meanwhile; setState and getState are the app thread's by VST3's rules): the scene left keeps each slot's
+ * sound as it is now; the scene entered plays the sound it kept, if it kept one */
+static void scene_keep(int sc)
+{
+    int i;
+    if (sc < 0 || sc >= NPIECES)
+        return;
+    pc_lock();
+    plug_idle(1);
+    pc_unlock();
+    for (i = 0; i < NSLOT; i++) {
+        plug_slot *s = &slots[i];
+        uint8_t *d;
+        int n;
+        if (s->inst && !vh_get_state(s->inst, &d, &n)) {
+            free(s->sc[sc]);
+            s->sc[sc] = d, s->sc_len[sc] = n;
+        }
+    }
+}
+static void scene_enter(int sc)
+{
+    int i;
+    if (sc < 0 || sc >= NPIECES)
+        return;
+    for (i = 0; i < NSLOT; i++) {
+        plug_slot *s = &slots[i];
+        if (s->inst && s->sc[sc]) {
+            if (vh_set_state(s->inst, s->sc[sc], s->sc_len[sc]))
+                snprintf(s->err, sizeof s->err, "%s", "this scene's sound would not load into it");
+            slot_settle(i);
+        }
+    }
 }
 static void plug_snapshot(void)
 {
     int i;
-    pc_lock();
-    plug_idle(1);
-    pc_unlock();
+    scene_keep(proj.piece);                       /* (the scene playing: as it sounds now) */
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
         free(s->snap), s->snap = 0, s->snap_len = 0;
@@ -202,7 +358,12 @@ static int plug_size(void)
 {
     int i, n = 8;
     for (i = 0; i < NSLOT; i++)
-        n += 4 + 4 + 16 + 4 + (int)strlen(slots[i].path) + 4 + slots[i].snap_len;
+    {
+        int k;
+        n += 4 + 4 + 16 + 4 + (int)strlen(slots[i].path) + 4 + slots[i].snap_len + 4;
+        for (k = 0; k < NPIECES; k++)
+            n += 4 + slots[i].sc_len[k];
+    }
     return n;
 }
 static void w32(uint8_t **d, uint32_t v) { (*d)[0] = (uint8_t)v, (*d)[1] = (uint8_t)(v >> 8), (*d)[2] = (uint8_t)(v >> 16), (*d)[3] = (uint8_t)(v >> 24); *d += 4; }
@@ -222,6 +383,15 @@ static void plug_write(uint8_t *d)
         w32(&d, (uint32_t)s->snap_len);
         if (s->snap_len)
             memcpy(d, s->snap, (size_t)s->snap_len), d += s->snap_len;
+        w32(&d, NPIECES);                         /* (each scene's sound) */
+        {
+            int k;
+            for (k = 0; k < NPIECES; k++) {
+                w32(&d, (uint32_t)s->sc_len[k]);
+                if (s->sc_len[k])
+                    memcpy(d, s->sc[k], (size_t)s->sc_len[k]), d += s->sc_len[k];
+            }
+        }
     }
 }
 /* a file's plugin part, checked whole before anything is taken (0: good, its slots in out) */
@@ -231,6 +401,8 @@ typedef struct {
     char path[1024];
     const uint8_t *state;
     int len;
+    const uint8_t *sc[NPIECES];
+    int sc_len[NPIECES];
 } plug_read;
 static int plug_parse(const uint8_t *d, int len, plug_read *out)
 {
@@ -262,6 +434,17 @@ static int plug_parse(const uint8_t *d, int len, plug_read *out)
         if ((uint32_t)(e - d) < sl || (sl && !pl))
             return -1;
         out[i].state = sl ? d : 0, out[i].len = (int)sl, d += sl;
+        if (e - d < 4 || r32(d) != NPIECES)
+            return -1;
+        d += 4;
+        for (k = 0; k < NPIECES; k++) {
+            if (e - d < 4)
+                return -1;
+            sl = r32(d), d += 4;
+            if ((uint32_t)(e - d) < sl || (sl && !pl))
+                return -1;
+            out[i].sc[k] = sl ? d : 0, out[i].sc_len[k] = (int)sl, d += sl;
+        }
     }
     return d == e ? 0 : -1;
 }
@@ -269,7 +452,12 @@ static void plug_apply(const plug_read *in)       /* (the app's thread, the lock
 {
     int i;
     for (i = 0; i < NSLOT; i++) {
+        int k;
         slot_load(i, in[i].path, in[i].state, in[i].len);
+        scenes_free(&slots[i]);
+        for (k = 0; k < NPIECES; k++)
+            if (in[i].sc_len[k] && (slots[i].sc[k] = malloc((size_t)in[i].sc_len[k])))
+                memcpy(slots[i].sc[k], in[i].sc[k], (size_t)in[i].sc_len[k]), slots[i].sc_len[k] = in[i].sc_len[k];
         pc_lock();
         slots[i].bend = in[i].bend, slots[i].gain = in[i].gain;
         memcpy(slots[i].label, in[i].label, sizeof slots[i].label);
@@ -277,4 +465,6 @@ static void plug_apply(const plug_read *in)       /* (the app's thread, the lock
         slot_shown(i);
         pc_unlock();
     }
+    if (surge_engine)
+        surge_fill();                             /* (a track the project left empty, or its Surge elsewhere: Surge) */
 }

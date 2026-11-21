@@ -156,43 +156,52 @@ guitars and the cabinet are put in `build/sources` by hand (`sound-library/acqui
 Not modelled: VCSL's harmonica release samples, the solo cello's noises and the bass drum and tom rolls. Noise bands
 stay at the recorded frequencies when an instrument is played away from its recorded notes.
 
-## Plugins (VST3) on the Lead
+## Surge XT, the melodic tracks' engine
 
-The Lead can play any VST3 instrument, such as Surge XT or RipplerX, as one of its sounds. The Lead's list ends with
-four slots, **Plugin 1** to **Plugin 4**, after Rex Roar. Each one is set on the **PLUGINS** page (the last page):
+NightClaw PC ships with Surge XT in its own folder (`Surge\Surge XT.vst3`, with Surge's `SurgeXTData` and
+`SurgeXTUserData` folders beside it, Surge's portable layout: nothing is installed in Windows). When NightClaw starts it
+loads a copy of Surge on each melodic track: the **Drone** (its chords too), the **Sequence**, the **Lead** and
+**Sequence 2**. NightClaw still writes the music (the Conductor, the phrases, the scenes); Surge makes those tracks'
+sound. The Atmosphere, the Skin drums and the Creature calls keep NightClaw's own sounds.
 
-- **Plugin:** choose an instrument installed in the usual VST3 folder (`C:\Program Files\Common Files\VST3`, or
-  your own `AppData\Local\Programs\Common\VST3`), or **Browse for a .vst3…**. Empty clears the slot.
-- **Editor** opens the plugin's own window. Choose its patch there and change anything it offers. In Surge XT, for
-  example, the electric guitars are in each third-party set's Guitars folder: **Stratus Clean** and **Stratus
-  Overdriven** (LinnStrument MPE, with Overdriven Guitar, LP Bridge and Shrill Distorted Guitar), Electric Guitar
-  (Aleksey Zhehanov) and Distorted Electric Guitar (John Valentine); the factory set has E-Guitar under Plucks.
-- **Play on Lead** makes the slot the Lead's instrument (it is also on the Lead's list on the Instrument page).
-- **Label** is the name on the Lead's list, up to nine letters. Empty uses the plugin's own name.
-- **Gain** (-24 to +12 dB) levels the plugin against the other sounds. At 0 dB a typical Surge guitar patch sits a
-  little under the modelled guitars.
-- **Bend range** (1 to 48 semitones) must match the patch's own pitch-bend range, so that the Lead's bends, the
-  pitch wheel and the vibrato land in tune. Surge's guitar patches use 2, except Distorted Electric Guitar (4).
+On the Instrument page a melodic track's row is its **Surge patch**: a category, then a patch (Surge's factory patches,
+the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Open Surge** opens
+that track's Surge in its own window, in NightClaw's colours (Surge's dark skin, recoloured), where everything Surge has
+is there: its own patch browser, oscillators, filters, envelopes, modulation and effects. The row follows a patch chosen
+in Surge's own browser.
 
-What reaches a plugin: the notes and their velocity (the keys' own, and the Lead's lines: accents a little louder),
-pitch bend and the Lead's vibrato, the mod wheel (CC 1, when no MIDI map uses it), and the scene's tempo for a
-patch's synced LFOs and delays. NightClaw then treats the plugin's sound like any Lead voice: Level, mute, the meter,
-Tone (a 24 dB-per-octave low-pass, open at the top), the reverb and echo sends, and the track's ADSR when it is set
-off *Voice* (on *Voice* the plugin's own envelope plays it). Stop and Silence stop its notes and its tails.
+Each scene keeps its own patches: what each track's Surge sounds like when you leave a scene is what it plays when you
+come back, and the project keeps every scene's patches. A project saved with Surge in another folder opens with the Surge
+beside this NightClaw and keeps its sounds. If the `Surge` folder is missing, the tracks play NightClaw's own voices and
+the Instrument page says so.
 
-Projects keep each slot's plugin, its whole state (patch and every setting), label, Gain and bend range. A project
-whose plugin isn't installed opens with that slot marked missing and keeps its state, so saving it again loses
-nothing; install the plugin and open the project again.
+Your own Surge patches and settings are saved inside `Surge\SurgeXTUserData` in NightClaw's folder. Copy that folder
+somewhere safe before replacing NightClaw's folder with a new build.
 
-Not covered: the Lead's Glide (a patch's own portamento applies), the plugin's own editor on anything but Windows,
-plugin presets as a list on the PLUGINS page (pick them in the editor), plugins on any track but the Lead, and VST2
-or CLAP plugins.
+The **PLUGINS** page (the last page) shows each melodic track's instrument. A track can play another VST3 instrument
+instead of NightClaw's Surge (RipplerX, or anything installed in `C:\Program Files\Common Files\VST3` or your own
+`AppData\Local\Programs\Common\VST3`, or **Browse for a .vst3…**). For each track:
+
+- **Editor** opens the plugin's own window (for Surge, the same as Open Surge).
+- **Gain** (-24 to +12 dB) levels the plugin against the other tracks.
+- **Bend range** (1 to 48 semitones) must match the patch's own pitch-bend range, so that bends, the pitch wheel and
+  the vibrato land in tune (most Surge patches use 2).
+
+What reaches a track's plugin: its notes and their velocity (the Drone's chords as chords; the Lead one line, legato
+notes overlapping by a moment, as a mono synth expects), pitch bend and the Lead's vibrato, the mod wheel (CC 1, when
+no MIDI map uses it), and the scene's tempo for a patch's synced LFOs and delays. NightClaw then still applies the
+track's Level, mute, meter, Tone, reverb and echo sends, and its ADSR when it is set off *Voice*. Stop and Silence stop
+its notes and its tails.
+
+Still to come (the Surge plan's next steps): NightClaw's controls moving Surge's own (Tone onto Surge's filter, the
+ADSR onto its envelope, Movement, the Conductor's filter motion, the Perform macros), Surge's effects in place of
+NightClaw's reverb and echo, the old voices removed from the PC, and new Skins kits built in Surge.
 
 ## Projects
 
 Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.
 
-Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 11 (version 10 added the guitars, version 11 the plugin slots): every scene, the ten desktop scenes too, with the phrase banks (the Lead's, the Sequence's, Sequence 2's and the Skin drums'), the conductor, each scene's creature cast and Answers; they need this build or newer. Version-7 projects open with no cast and Answers 0, as they sounded. Projects from versions 1 to 6 hold the first twenty scenes and open with the ten new scenes at their recipes. Version-3 projects open with every phrase bank off; version-6 projects saved before the other parts' banks open with them off. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
+Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 11 (version 10 added the guitars, version 11 the plugin slots and each scene's plugin sounds): every scene, the ten desktop scenes too, with the phrase banks (the Lead's, the Sequence's, Sequence 2's and the Skin drums'), the conductor, each scene's creature cast and Answers; they need this build or newer. Version-7 projects open with no cast and Answers 0, as they sounded. Projects from versions 1 to 6 hold the first twenty scenes and open with the ten new scenes at their recipes. Version-3 projects open with every phrase bank off; version-6 projects saved before the other parts' banks open with them off. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
 
 ## Build and checks
 
@@ -200,7 +209,7 @@ Run desktop/build.ps1 -Gcc C:/path/to/gcc.exe with native MinGW-w64 GCC. Without
 
 NightClaw.exe --self-test OUTPUT_DIRECTORY checks all thirty scenes both with and without direction, legacy planner, envelopes, project validation, conductor and phrase bank persistence (all four parts), the Lead bank's ideas in all thirty scenes, every part's bank phrases in all thirty scenes, and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
 
-desktop/test_plugins.c checks the VST3 host and the Lead's plugin slots against a test instrument (desktop/vst3/test_synth.c); the self-test loads the same instrument from qa\ beside the exe when the build made one.
+desktop/test_plugins.c checks the VST3 host and the melodic tracks' plugin slots against a test instrument (desktop/vst3/test_synth.c), and, given a Surge XT build as its second argument, Surge on all four tracks (a patch by its file, a project from another folder). The self-test loads the test instrument from qa\ beside the exe when the build made one, and Surge from Surge\ when the build ships it. The CI builds Surge XT for Windows from a pinned commit and adds NightClaw's skin (desktop/surge/nightclaw_skin.py).
 
 desktop/test_conductor.c checks direction permissions and seeds. The Python integration check takes baseline DLL, new DLL, a real version-1 project and output folder; it compares original audio, directed output and project migration. It uses Python standard-library modules only. Automated checks establish behavior and compatibility, not a human listening assessment.
 

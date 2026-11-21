@@ -593,7 +593,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE, C_SAURUS };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE, C_SAURUS, C_SURGE };
 #ifdef EN_DESKTOP
 #define QN 1024u                                /* (NightClaw PC: and the SAURUS controls, 112 more a scene) */
 #else
@@ -622,6 +622,10 @@ void en_saurus(int l, int k, int v) { if ((unsigned)l < PT_NLAYER && (unsigned)k
 /* the creature calls': each slot of the scene's cast its own (0 the scene's creature, 1 and 2 Creature 2 and 3; a pad's
  * creature takes the slot it has in the cast, none: its own), set on the calls' layer as that slot calls */
 void en_saurus_call(int slot, int k, int v) { if ((unsigned)slot < 3u && (unsigned)k < PT_NSAU) post(C_SAURUS, 64 + slot * PT_NSAU + k, v); }
+/* NightClaw PC: Surge as the engine (20 November 2026): every melodic track's voice its Surge, whatever a scene or a
+ * knob sets it to (apply) */
+static uint8_t desktop_surge;
+void en_desktop_surge(int on) { post(C_SURGE, on ? 1 : 0, 0); }
 #endif
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_play(int on) { post(C_PLAY, on, 0); }
@@ -5611,6 +5615,10 @@ static void apply(int p, int v)
         v = pi->lo;
     if (v > pi->hi)
         v = pi->hi;
+#ifdef EN_DESKTOP
+    if (desktop_surge && pt_layer_of(p) >= 0)
+        v = pt_own_n(p) + PT_N[pt_layer_of(p)] - 1;   /* (Surge the engine: the track's Surge, last on its list) */
+#endif
     par[p] = (int16_t)v;
     v = pe(p);                                   /* (as the master actions move it) */
     switch (p) {
@@ -6185,6 +6193,12 @@ static void drain(void)
         case C_BEAT: en_beat=(uint8_t)(a%EN_NBEAT); break;
         case C_ENVELOPE: {int l=a/4,s=a%4;if(l<EN_ENV_LAYERS){env_override[l][s]=(int8_t)b;pt_envelope(l,s,b);envelope_refresh();}} break;
 #ifdef EN_DESKTOP
+        case C_SURGE:
+            desktop_surge = (uint8_t)a;
+            apply(P_CVOICE, par[P_CVOICE]), apply(P_SVOICE, par[P_SVOICE]);
+            apply(P_LVOICE, par[P_LVOICE]), apply(P_S2VOICE, par[P_S2VOICE]);
+            envelope_refresh();
+            break;
         case C_SAURUS:
             if (a < 64)
                 pt_saurus(a / PT_NSAU, a % PT_NSAU, b);

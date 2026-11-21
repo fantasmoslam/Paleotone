@@ -103,9 +103,20 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_audio_stop();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_audio_error();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern float pc_audio_load();
- // The Lead's plugin slots (20 November 2026, pc_plugins.c): four VST3 instruments, last on the Lead's list. Paths and
- // labels go across as UTF-8. Status: 0 empty, 1 playing a plugin, 2 its plugin would not load (its saved sound kept).
+ // Each melodic track's plugin slot (20 November 2026, pc_plugins.c): slot t is track t's (the Drone, Sequence, Lead,
+ // Sequence 2), its Surge XT, last on the track's list. Paths and labels go across as UTF-8. Status: 0 empty, 1 playing a
+ // plugin, 2 its plugin would not load (its saved sound kept). Surge as the engine: SurgeStart loads the bundled Surge
+ // into every empty slot and every melodic track plays its slot (returns how many are left without one).
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_slots();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_surge_start(byte[] path);
+ public static int SurgeStart(string path){return pc_surge_start(Utf8z(path));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_surge_engine();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_surge_stop();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_param(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_plug_preset(int slot,byte[] path);
+ public static int PlugPreset(int slot,string path){return pc_plug_preset(slot,Utf8z(path));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_plug_patch(int slot);
+ public static string PlugPatch(int s){return Utf8(pc_plug_patch(s));}
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_voice(int slot);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_plug_load(int slot,byte[] path);
  public static int PlugLoad(int slot,string path){return pc_plug_load(slot,Utf8z(path));}

@@ -27,7 +27,7 @@ extern void en_lead_auto(int on);
 extern void en_desktop_lead_note(int note,int velocity);
 extern void en_desktop_lead_bend(float semis);
 static pc_planner planner;
-#include "pc_plugins.c"                           /* (the Lead's plugin slots, 20 November 2026) */
+#include "pc_plugins.c"                           /* (each melodic track's plugin slot, its Surge, 20 November 2026) */
 static void tools_release(void);
 static void tools_init(void);
 static void release_note(void);
@@ -132,7 +132,8 @@ API void pc_init(void){
 API int pc_scene_count(void){return NPIECES;}
 API const char *pc_scene_name(int i){return en_piece_name(i);}
 API int pc_scene_current(void){return proj.piece;}
-API void pc_scene(int i){if(i<0||i>=NPIECES)return;pc_lock();tools_release();release_note();project_piece(i);project_apply();apply_cast();apply_saurus();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();}
+API void pc_scene(int i){if(i<0||i>=NPIECES)return;scene_keep(proj.piece);   /* (each track's Surge: the scene left keeps its sound, the scene entered plays its own) */
+ pc_lock();tools_release();release_note();project_piece(i);project_apply();apply_cast();apply_saurus();en_regrow();en_play(playing);reset_clock();flush();pc_unlock();scene_enter(i);}
 API int pc_param_count(void){return P_NPARAMS;}
 API const char *pc_param_name(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->name:"";}
 API int pc_get(int p){return p>=0&&p<P_NPARAMS?proj.par[p]:0;}
