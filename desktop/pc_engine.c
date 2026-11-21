@@ -139,14 +139,14 @@ API const char *pc_param_name(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->
 API int pc_get(int p){return p>=0&&p<P_NPARAMS?proj.par[p]:0;}
 API int pc_min(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->lo:0;}
 API int pc_max(int p){return p>=0&&p<P_NPARAMS?en_param_info(p)->hi:0;}
-API void pc_set(int p,int v){if(p<0||p>=P_NPARAMS)return;pc_lock();const en_param_t *q=en_param_info(p);v=v<q->lo?q->lo:v>q->hi?q->hi:v;if(p==P_CLVOICE&&proj.par[p]!=v)saurus_set_own(4);proj.par[p]=(int16_t)v;en_set(p,v);if(p==P_MODE){proj.pool=EN_MODE_POOL[v];en_pool(proj.pool);}pc_unlock();}
+API void pc_set(int p,int v){if(p<0||p>=P_NPARAMS)return;pc_lock();const en_param_t *q=en_param_info(p);v=v<q->lo?q->lo:v>q->hi?q->hi:v;if(p==P_CLVOICE&&proj.par[p]!=v)saurus_set_own(4);proj.par[p]=(int16_t)v;en_set(p,v);if(p==P_MODE){proj.pool=EN_MODE_POOL[v];en_pool(proj.pool);}pc_unlock();surge_param_set(p,v);}   /* (a Surge track's: Surge's own control with it) */
 API int pc_track_param(int tr,int col){return tr>=0&&tr<7&&col>=0&&col<4?controls[tr][col]:-1;}
 API int pc_voice_param(int tr){return tr>=0&&tr<7?voices[tr]:-1;}
-API void pc_value_text(int p,int v,char *out){if(p>=0&&p<P_NPARAMS)en_param_text(p,v,out);else out[0]=0;}
+API void pc_value_text(int p,int v,char *out){if(p>=0&&p<P_NPARAMS){if(!surge_param_text(p,v,out))en_param_text(p,v,out);}else out[0]=0;}   /* (a Surge track's: as Surge writes it) */
 API uint32_t pc_envelope_ms10(int v){return pt_envelope_ms10(v);}
 API int pc_master_get(void){return master_gain;}
 API int pc_envelope_get(int tr,int s){int l=env_layer(tr);return l>=0&&s>=0&&s<4?project_envelope(l,s):-1;}
-API void pc_envelope_set(int tr,int s,int v){int l=env_layer(tr);if(l<0||s<0||s>3)return;pc_lock();project_envelope_set(l,s,v);pc_unlock();}
+API void pc_envelope_set(int tr,int s,int v){int l=env_layer(tr);if(l<0||s<0||s>3)return;pc_lock();project_envelope_set(l,s,v);pc_unlock();surge_env_set(tr,s,v);}
 API int pc_beat(void){return project_drum_pattern();}
 API const char *pc_beat_name(int i){return en_beat_name(i);}
 API void pc_beat_set(int i){pc_lock();project_drum_pattern_set(i);en_drum_pattern(project_drum_pattern());pc_unlock();}

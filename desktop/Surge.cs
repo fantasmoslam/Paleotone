@@ -37,7 +37,7 @@ partial class NightClaw {
   surgeCat.SelectedIndexChanged+=(o,e)=>{if(refreshing||surgeCat.SelectedIndex<0)return;surgeCatOf[selected]=(string)surgeCat.SelectedItem;FillSurgePatches(null);};
   surgePatch.SelectedIndexChanged+=(o,e)=>{if(refreshing)return;var p=surgePatch.SelectedItem as SurgeItem;if(p==null||p.File==null)return;int s=selected;
    if(Engine.PlugPreset(s,p.File.File)!=0){MessageBox.Show(this,p.File.Shown+" would not load into "+tracks[s]+"'s Surge.","Surge patch");RefreshEditor();return;}
-   lastPatchSeen=Engine.PlugPatch(s);Changed();};
+   lastPatchSeen=Engine.PlugPatch(s);Changed();RefreshKnobs();};   /* (the knobs: the patch's own controls) */
   surgeOpen.Click+=(o,e)=>OpenPlugEditor(selected);
   Tip(surgeCat,"Surge's patch categories: its factory patches, the third-party sets that come with it, and your own (User). Choose one, then a patch.");
   Tip(surgePatch,"This track's Surge patch in this scene. Choosing one loads it now; each scene keeps its own, and the project keeps them all.");
@@ -55,8 +55,13 @@ partial class NightClaw {
   string cat=surgeCatOf[selected]??SurgeStartCat[selected];if(!surgeCats.Contains(cat)&&surgeCats.Count>0)cat=surgeCats[0];
   surgeCat.BeginUpdate();surgeCat.Items.Clear();foreach(var c in surgeCats)surgeCat.Items.Add(c);surgeCat.EndUpdate();surgeCat.SelectedItem=cat;
   FillSurgePatches(now);surgeOpen.Enabled=Engine.pc_plug_status(selected)==1;refreshing=was;}
- // (Surge's own browser in its window changes the patch too: the row follows, once a second while that window is open)
- void FollowSurgePatch(){if(!SurgeTrack||plugEditors[selected]==null)return;string now=Engine.PlugPatch(selected);if(now!=lastPatchSeen){RefreshSurgeRow();Changed();}}
+ // (Surge's own window: what is set there, and a patch chosen in its browser, moves NightClaw's knobs and the row, read
+ // about three times a second while that window is open)
+ void FollowSurgePatch(){bool moved=false;for(int s=0;s<4;s++)if(plugEditors[s]!=null&&Engine.pc_plug_pull(s)!=0)moved=true;
+  if(moved){Changed();RefreshKnobs();return;}
+  if(!SurgeTrack||plugEditors[selected]==null)return;string now=Engine.PlugPatch(selected);if(now!=lastPatchSeen){RefreshSurgeRow();Changed();}}
+ // every knob on screen as the engine has it now (a Surge track's: its Surge's controls)
+ void RefreshKnobs(){RefreshAll();if(tabs.SelectedTab==plugTab)RefreshPlugins();}   // (RefreshAll: the Instrument page too)
  // the voice row's cells: the label, the track's own voices, the Creature cast (two), Surge's category, patch and window
  void LayoutVoiceRow(){bool calls=selected==6,surge=SurgeTrack;
   var w=new[]{surge?new ColumnStyle(SizeType.Absolute,0):new ColumnStyle(SizeType.Percent,calls?34:100),

@@ -168,6 +168,18 @@ A track that has no patch yet (a new project, or one saved before Surge) starts 
 own bare saw (Init Saw): the Drone on **Pad 1**, the Sequence on **Calm**, the Lead on **Classical** and Sequence 2 on
 **Sub 1**. A project that chose its patches keeps them.
 
+On a Surge track NightClaw's knobs are Surge's own controls: one value, kept in Surge's patch (so each scene and the
+project keep it), shown in Surge's units. The **Tone** (the Drone's Colour) is the cutoff of the patch's first low-pass
+filter (else its first filter that is on), the Drone's **Reso** that filter's resonance, **Attack**, **Decay**,
+**Sustain** and **Release** Surge's Amp EG, the Lead's **Glide** Surge's Portamento, and the Plugins page's bend range
+Surge's Pitch Bend Up and Down (at most 24). Surge's scene B moves with scene A. Choosing a patch, changing scene, or
+setting something in Surge's own window moves the knobs to match. The **Movement** and the performance sweeps move
+Surge's cutoff while the music plays (not while that track's Surge window is open: what you set there stays as set).
+NightClaw's own filter and envelope are not used on Surge tracks. The Level stays NightClaw's mix fader; the Vibrato
+reaches Surge as pitch bend; the reverb, echo and the Drone's phaser are still NightClaw's.
+Of Surge's 3,563 factory and third-party patches, 2,716 have a low-pass for the Tone, 544 another kind of filter (the
+Tone moves that one), and 303 none in scene A (the Tone does nothing on them).
+
 On the Instrument page a melodic track's row is its **Surge patch**: a category, then a patch (Surge's factory patches,
 the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Editor** opens
 that track's Surge in its own window, in NightClaw's colours (Surge's dark skin, recoloured), where everything Surge has

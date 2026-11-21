@@ -78,6 +78,11 @@ int pt_is_plug(int layer);                      /* the slot the layer plays + 1,
 void pt_desktop_note_vel(int layer, int vel);   /* the velocity its next notes reach a plugin at (1..127) */
 /* the next n samples of the layer in stereo (a plugin's own stereo; any other sound the same on both) */
 int pt_render2(int layer, float *l, float *r, uint32_t n);
+/* (21 November 2026) a layer whose plugin is NightClaw's Surge, its controls Surge's own (desktop/pc_plugins.c): its
+ * envelope and Tone are the plugin's, none of pt.c's around it (pt_plug_own 1); the Tone's live factor (its Movement,
+ * the sweeps: 1, none) moves the plugin's own cutoff (amb.c sets it, pc_plugins.c reads it) */
+extern uint8_t pt_plug_own[PT_NPART];
+extern float pt_plug_cut_mul[PT_NPART];
 #endif
 void pt_notes_off(int layer);                   /* everything it holds let go (its tails ring on) */
 void pt_quiet(int layer);                       /* everything it plays, now (a voice change, a panic) */

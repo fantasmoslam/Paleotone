@@ -36,6 +36,8 @@ const char *pc_plug_name(int); const char *pc_plug_error(int); const char *pc_pl
 const char *pc_plug_label(int); int pc_plug_bend_get(int); void pc_plug_bend_set(int, int); int pc_plug_gain_get(int);
 void pc_plug_gain_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); int pc_plug_slots(void);
 void pc_play(int); void pc_render(float *, int); int pc_plug_preset(int, const char *); const char *pc_plug_patch(int);
+int pc_plug_mapped(int); int pc_plug_pull(int); double pc_plug_value(int, const char *); double pc_plug_sent(int); const char *pc_plug_value_text(int, const char *);
+void pc_value_text(int, int, char *); int pc_envelope_get(int, int); int pc_min(int); int pc_max(int);
 
 void en_desktop_lead_note(int note, int velocity);
 void en_desktop_lead_bend(float semis);
@@ -666,6 +668,180 @@ static void surge_engine(const char *path)
            r[2], r[3], cpu, sw * 1000.0);
 }
 
+/* a key on the Lead (its Surge), held secs then let go: its RMS over the first 40 ms, over the held part after 0.5 s,
+ * over the 0.3 s after it is let go, and its brightness (the RMS of its first difference against its RMS) */
+static double spread;                             /* (lead_key's: its brightness's most over its least, 0.1 s at a time) */
+static void lead_key(int note, double secs, double *atk, double *held, double *tail, double *bright)
+{
+    double a = 0.0, h = 0.0, t = 0.0, d = 0.0, prev = 0.0, wx = 0.0, wd = 0.0, bmax = 0.0, bmin = 1e9;
+    int b, j, na = 0, nh = 0, nt = 0, wn = 0;
+    const int nb = (int)(secs * SR / 256), nr = (int)(0.3 * SR / 256);
+    pc_set(P_LEAD, 100), pc_set(P_CHORD, 0), pc_set(P_SEQ, 0), pc_set(P_SEQ2, 0);
+    pc_set(P_CRACKLE, 0), pc_set(P_SKLEVEL, 0), pc_set(P_CLLEVEL, 0);
+    en_mute(0);
+    pc_play(0);                                   /* (stopped: the key alone, none of the Conductor's Lead) */
+    en_desktop_lead_note(note, 100);
+    for (b = 0; b < nb + nr; b++) {
+        if (b == nb)
+            en_desktop_lead_note(note, 0);
+        pc_render_test(256);
+        for (j = 0; j < 256; j++) {
+            const double x = ((double)ob[2 * j] + (double)ob[2 * j + 1]) / 16777216.0;
+            const int at = b * 256 + j;
+            if (at < SR * 40 / 1000)
+                a += x * x, na++;
+            else if (b >= SR / 2 / 256 && b < nb) {
+                h += x * x, d += (x - prev) * (x - prev), nh++;
+                wx += x * x, wd += (x - prev) * (x - prev);
+                if (++wn == SR / 10) {
+                    const double br = sqrt(wd / (wx + 1e-18));
+                    bmax = fmax(bmax, br), bmin = fmin(bmin, br), wx = wd = 0.0, wn = 0;
+                }
+            }
+            else if (b >= nb)
+                t += x * x, nt++;
+            prev = x;
+        }
+    }
+    pc_play(0);
+    pc_panic();
+    for (b = 0; b < 3 * SR / 256; b++)
+        pc_render_test(256);
+    *atk = sqrt(a / (na ? na : 1)), *held = sqrt(h / (nh ? nh : 1)), *tail = sqrt(t / (nt ? nt : 1));
+    *bright = sqrt(d / (nh ? nh : 1)) / (*held + 1e-12);
+    spread = bmin < 1e9 && bmin > 0.0 ? bmax / bmin : 1.0;
+}
+/* NightClaw's knobs as Surge's own controls (step 2, 21 November 2026) */
+static void surge_controls(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    char fx[1200], t[128];
+    double a0, h0, t0, b0, a1, h1, t1, b1, v, w;
+    int i, k;
+    pc_init();
+    pc_scene(0);
+    CHECK(pc_surge_start(path) == 0, "Surge on every track");
+    for (i = 0; i < 4; i++)
+        CHECK(pc_plug_mapped(i) && pt_plug_own[i], "track %d's knobs aren't its Surge's", i);
+    /* the knobs read from the patch: the Lead's Tone is Surge's cutoff, its text Surge's */
+    v = pc_plug_value(2, "A Filter 1 Cutoff");
+    k = (int)floor(v * 127.0 + 0.5);              /* (P_LTONE 0..127 over Surge's cutoff) */
+    CHECK(abs(pc_get(P_LTONE) - (pc_min(P_LTONE) + (int)floor(v * (pc_max(P_LTONE) - pc_min(P_LTONE)) + 0.5))) <= 0, "the Lead's Tone (%d) isn't its patch's cutoff (%.4f)", pc_get(P_LTONE), v);
+    (void)k;
+    pc_value_text(P_LTONE, pc_get(P_LTONE), t);
+    CHECK(strstr(t, "Hz") != 0, "the Lead's Tone reads \"%s\", not Surge's cutoff", t);
+    printf("  Lead patch %s: Tone %d = %s", pc_plug_patch(2), pc_get(P_LTONE), t);
+    printf("; filter 1 %s", pc_plug_value_text(2, "A Filter 1 Type"));
+    printf("; attack %s", pc_plug_value_text(2, "A Amp EG Attack"));
+    printf(", release %s\n", pc_plug_value_text(2, "A Amp EG Release"));
+    /* another patch in: Tolk (its filter 1 a high-pass, 2 a low-pass: the Tone the low-pass's) */
+    snprintf(fx, sizeof fx, "%.*s/SurgeXTData/patches_factory/Leads/Tolk.fxp", (int)(slash - path), path);
+    CHECK(pc_plug_preset(2, fx) == 0, "Tolk won't load");
+    printf("  Tolk: filter 1 %s", pc_plug_value_text(2, "A Filter 1 Type"));
+    printf(" %s", pc_plug_value_text(2, "A Filter 1 Cutoff"));
+    printf(", scene mode %s", pc_plug_value_text(2, "Scene Mode"));
+    printf(", amp EG mode %s", pc_plug_value_text(2, "A Amp EG Envelope Mode"));
+    printf(", attack %s; Tone %d\n", pc_plug_value_text(2, "A Amp EG Attack"), pc_get(P_LTONE));
+    printf("  Tolk: filter 2 %s", pc_plug_value_text(2, "A Filter 2 Type"));
+    printf(" %s\n", pc_plug_value_text(2, "A Filter 2 Cutoff"));
+    v = pc_plug_value(2, "A Filter 2 Cutoff");
+    CHECK(pc_get(P_LTONE) == pc_min(P_LTONE) + (int)floor(v * (pc_max(P_LTONE) - pc_min(P_LTONE)) + 0.5), "Tolk in: the Tone (%d) isn't its low-pass's cutoff", pc_get(P_LTONE));
+    snprintf(fx, sizeof fx, "%.*s/SurgeXTData/patches_factory/Leads/Classical.fxp", (int)(slash - path), path);
+    CHECK(pc_plug_preset(2, fx) == 0, "Classical won't load");   /* (a low-pass in filter 1, its sound the Amp EG's) */
+    pc_set(P_MW2, 0);                             /* (no Movement: the Tone alone) */
+    pc_set(P_LTONE, 110);
+    lead_key(57, 1.5, &a0, &h0, &t0, &b0);
+    v = pc_plug_value(2, "A Filter 1 Cutoff");
+    w = (double)((pc_max(P_LTONE) < 110 ? pc_max(P_LTONE) : 110) - pc_min(P_LTONE)) / (pc_max(P_LTONE) - pc_min(P_LTONE));
+    CHECK(fabs(v - w) < 0.01, "Tone 110 (its most, %d): Surge's cutoff %.4f, not %.4f", pc_max(P_LTONE), v, w);
+    pc_set(P_LTONE, 50);
+    lead_key(57, 1.5, &a1, &h1, &t1, &b1);
+    v = pc_plug_value(2, "A Filter 1 Cutoff");
+    w = (double)(50 - pc_min(P_LTONE)) / (pc_max(P_LTONE) - pc_min(P_LTONE));
+    CHECK(fabs(v - w) < 0.01, "Tone 50: Surge's cutoff %.4f, not %.4f", v, w);
+    printf("  Tone 110: brightness %.3f, level %.4f; Tone 50: %.3f, %.4f\n", b0, h0, b1, h1);
+    CHECK(b1 < b0 * 0.85, "Tone down: no darker (%.3f against %.3f)", b1, b0);
+    /* the envelope: Attack and Release are Surge's Amp EG (Init Saw: nothing in it but the Amp EG's saw) */
+    snprintf(fx, sizeof fx, "%.*s/SurgeXTData/patches_factory/Templates/Init Saw.fxp", (int)(slash - path), path);
+    CHECK(pc_plug_preset(2, fx) == 0, "Init Saw won't load");
+    pc_envelope_set(2, 0, 0), pc_envelope_set(2, 3, 0);
+    lead_key(57, 1.0, &a0, &h0, &t0, &b0);
+    pc_envelope_set(2, 0, 110), pc_envelope_set(2, 3, 110);
+    snprintf(t, sizeof t, "%s", pc_plug_value_text(2, "A Amp EG Attack"));
+    lead_key(57, 1.0, &a1, &h1, &t1, &b1);
+    printf("  Attack 0: first 40 ms %.4f, tail %.4f; Attack and Release 110 (%s, %u ms): %.4f, %.4f\n", a0, t0, t, pt_envelope_ms10(110) / 10, a1, t1);
+    CHECK(a1 < a0 * 0.5, "a long Attack: no slower (%.4f against %.4f)", a1, a0);
+    pc_envelope_set(2, 0, 0);                     /* (the Release alone: the note full when let go) */
+    lead_key(57, 1.0, &a1, &h1, &t1, &b1);
+    printf("  Release 110: tail %.4f against %.4f\n", t1, t0);
+    CHECK(t1 > t0 * 1.5 + 1e-5, "a long Release: no longer tail (%.4f against %.4f)", t1, t0);
+    pc_envelope_set(2, 0, 110);
+    CHECK(fabs(pc_plug_value(2, "A Amp EG Attack") - (log2(pt_envelope_ms10(110) / 10000.0) + 8.0) / 13.0) < 0.01, "Attack 110 isn't Surge's %s", t);
+    pc_envelope_set(2, 2, 64);
+    CHECK(fabs(pc_plug_value(2, "A Amp EG Sustain") - 64.0 / 127.0) < 0.01, "Sustain 64 isn't Surge's (%.3f)", pc_plug_value(2, "A Amp EG Sustain"));
+    /* the Glide, the bend range, the Drone's Colour and Reso */
+    pc_set(P_GLIDE, 40);
+    pc_render_test(256);
+    printf("  Glide 40 (%d ms): Surge's %s\n", 1 + 60, pc_plug_value_text(2, "A Portamento"));
+    CHECK(fabs(pc_plug_value(2, "A Portamento") - (log2(0.061) + 8.0) / 10.0) < 0.01, "Glide 40 isn't Surge's 61 ms (%s)", pc_plug_value_text(2, "A Portamento"));
+    pc_plug_bend_set(2, 12);
+    pc_render_test(256);
+    CHECK(!strcmp(pc_plug_value_text(2, "A Pitch Bend Up Range"), "12 semitones") && !strcmp(pc_plug_value_text(2, "A Pitch Bend Down Range"), "12 semitones"),
+          "bend range 12: Surge's %s", pc_plug_value_text(2, "A Pitch Bend Up Range"));
+    pc_plug_bend_set(2, 30);
+    CHECK(pc_plug_bend_get(2) == 24, "Surge's bend range past 24 (%d)", pc_plug_bend_get(2));
+    pc_set(P_CCOL, pc_min(P_CCOL)), pc_set(P_CRES, pc_max(P_CRES));
+    pc_render_test(256);
+    CHECK(pc_plug_value(0, "A Filter 1 Cutoff") < 0.01 || pc_plug_value(0, "A Filter 2 Cutoff") < 0.01, "the Drone's Colour at its least isn't Surge's least cutoff");
+    CHECK(pc_plug_value(0, "A Filter 1 Resonance") > 0.99 || pc_plug_value(0, "A Filter 2 Resonance") > 0.99, "the Drone's Reso at its most isn't Surge's most");
+    /* the Tone's motion: on Surge's cutoff while it plays; kept out of what a scene keeps */
+    pc_envelope_set(2, 0, 0), pc_envelope_set(2, 3, 0);
+    pc_set(P_LTONE, 60);
+    for (k = 0; k < 2; k++) {                     /* (the Lead's Movement, none then its most: its filter motion, sent) */
+        double lo = 2.0, hi = -1.0;
+        int b;
+        pc_set(P_MW2, k ? pc_max(P_MW2) : 0);
+        pc_set(P_LEAD, 100);
+        pc_play(1);
+        for (b = 0; b < 16 * SR / 256; b++) {
+            pc_render_test(256);
+            lo = fmin(lo, pc_plug_sent(2)), hi = fmax(hi, pc_plug_sent(2));
+        }
+        pc_play(0);
+        pc_panic();
+        printf("  Tone 60, Movement %d: Surge's cutoff sent %.4f .. %.4f\n", pc_get(P_MW2), lo, hi);
+        if (k)
+            CHECK(fmax(hi - 0.6, 0.6 - lo) > 0.01, "the Movement doesn't move Surge's cutoff (%.4f .. %.4f)", lo, hi);
+        else
+            CHECK(hi - lo < 1e-4, "no Movement, but Surge's cutoff moved (%.4f .. %.4f)", lo, hi);
+    }
+    w = pc_plug_value(2, "A Filter 1 Cutoff");
+    CHECK(fabs(w - (60.0 - pc_min(P_LTONE)) / (pc_max(P_LTONE) - pc_min(P_LTONE))) < 0.01, "its window shows the motion (%.4f), not the knob", w);
+    pc_play(1);                                   /* (moving while the scene changes) */
+    en_desktop_lead_note(57, 100);
+    for (k = 0; k < SR / 256; k++)
+        pc_render_test(256);
+    pc_scene(1);                                  /* (scene 1 keeps the Lead at Tone 60, not the octave up) */
+    pc_set(P_LTONE, 90);
+    pc_scene(0);
+    CHECK(pc_get(P_LTONE) == 60, "back in scene 1: the Tone %d, not the 60 it was left at", pc_get(P_LTONE));
+    pc_scene(1);
+    CHECK(pc_get(P_LTONE) == 90, "back in scene 2: the Tone %d, not 90", pc_get(P_LTONE));
+    CHECK(!strcmp(pc_plug_patch(2), "Init Saw"), "scene 2's Lead: %s, not Init Saw", pc_plug_patch(2));
+    en_desktop_lead_note(57, 0);
+    pc_play(0);
+    pc_panic();
+    pc_set(P_MW2, 0);
+    /* the project keeps them: saved and opened, the knobs Surge's */
+    {
+        int n = pc_save_size();
+        CHECK(pc_save(file, sizeof file) == n, "saved");
+        pc_init();
+        CHECK(pc_load(file, n) == 0, "opened");
+        CHECK(pc_get(P_LTONE) == 90 && pc_plug_bend_get(2) == 24 && pc_envelope_get(2, 0) == 0, "opened: Tone %d, bend %d, Attack %d (90, 24, 0)",
+              pc_get(P_LTONE), pc_plug_bend_get(2), pc_envelope_get(2, 0));
+    }
+}
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "build/host/plug/NightClaw Test Synth.vst3";
@@ -684,7 +860,7 @@ int main(int argc, char **argv)
         char *surge = realpath(argv[2], 0);
         other(argv[2]);
         if (surge)
-            surge_engine(surge);
+            surge_engine(surge), surge_controls(surge);
         free(surge);
     }
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");

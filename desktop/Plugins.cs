@@ -65,7 +65,7 @@ partial class NightClaw {
   plugEditors[s]=f;
   f.Shown+=(o,e)=>{int w,h;if(Engine.pc_plug_editor_open(s,f.Handle,out w,out h)!=0){MessageBox.Show(this,Engine.PlugName(s)+" has no editor NightClaw can show.",tracks[s]);f.Close();return;}if(w>0&&h>0)f.ClientSize=new Size(w,h);Changed();};   // (its patch may change: the project too)
   f.FormClosing+=(o,e)=>{Engine.pc_plug_editor_close(s);};
-  f.FormClosed+=(o,e)=>{plugEditors[s]=null;if(s==selected)RefreshEditor();};   // (its patch may have changed there)
+  f.FormClosed+=(o,e)=>{plugEditors[s]=null;Engine.pc_plug_pull(s);RefreshKnobs();};   // (its patch and controls may have changed there)
   f.Show(this);}
  void ClosePlugEditor(int s){var f=plugEditors[s];if(f!=null){f.Close();plugEditors[s]=null;}}
  void ClosePlugEditors(){for(int s=0;s<4;s++)ClosePlugEditor(s);}
@@ -78,7 +78,8 @@ partial class NightClaw {
    pick.Items.Add(PlugBrowse);pick.SelectedItem=path==""?(SurgeOn?null:PlugNone):ownSurge?PlugOwnSurge:PlugTitle(path);
    plugEdit[s].Enabled=status==1;
    plugGain[s].Value=Engine.pc_plug_gain_get(s);plugGainText[s].Text=(plugGain[s].Value>0?"+":"")+plugGain[s].Value+" dB";
-   plugBend[s].Value=Math.Max(1,Math.Min(48,Engine.pc_plug_bend_get(s)));
+   plugBend[s].Maximum=Engine.pc_plug_mapped(s)!=0?24:48;   /* (Surge's own bend range: at most 24) */
+   plugBend[s].Value=Math.Max(1,Math.Min((int)plugBend[s].Maximum,Engine.pc_plug_bend_get(s)));
    bool plays=Engine.pc_get(Engine.pc_voice_param(s))==Engine.pc_plug_voice(s)||SurgeOn;string patch=status==1?Engine.PlugPatch(s):"";
    plugStatus[s].ForeColor=status==2?Red:Ui.Muted;
    plugStatus[s].Text=status==0?(SurgeOn?"Empty: silent. Choose Surge XT or another plugin.":"Empty: choose a plugin."):status==2?"Not loaded: "+Engine.PlugError(s)+". Its saved sound is kept; install it, or choose it again.":

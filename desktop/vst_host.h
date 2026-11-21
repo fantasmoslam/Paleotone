@@ -36,6 +36,19 @@ void vh_reset(vh_inst *p);                      /* every note let go and its sou
 int vh_process(vh_inst *p, float *l, float *r, int n);   /* n <= max_block; 1: it sounded (l and r written either way) */
 int vh_pending(const vh_inst *p);               /* 1: its editor's edits wait for a block (vh_process) to reach it */
 
+/* its parameters (the app's thread, but vh_param_live the engine's): k an index into its list, a
+ * value normalised 0..1 as VST3 has them. vh_param_find: by its title ("A Filter 1 Cutoff"), -1 if none;
+ * vh_param_get: its value now, as its controller has it; vh_param_text: a value as the plugin writes it ("1.2 kHz");
+ * vh_param_live: set at its next block (the processor's; the controller is not told directly) */
+int vh_param_count(const vh_inst *p);
+const char *vh_param_title(const vh_inst *p, int k);
+int vh_param_find(const vh_inst *p, const char *title);
+double vh_param_get(vh_inst *p, int k);
+int vh_param_text(vh_inst *p, int k, double v, char *out, int cap);
+void vh_param_live(vh_inst *p, int k, double v, int before_notes);   /* (before_notes 1: this block's notes wait for it) */
+void vh_param_show(vh_inst *p, int k, double v);   /* (the app's thread: its controller told, its editor shows it) */
+void vh_sync(vh_inst *p);                       /* (the app's thread: its controller told the processor's state now) */
+
 /* its editor (Windows: parent an HWND; elsewhere none). vh_editor_open: 0 and its size in pixels, the window to be
  * that size inside; the plugin may ask for another (vh_editor_resized's callback) */
 int vh_editor_open(vh_inst *p, void *parent, int *w, int *h);

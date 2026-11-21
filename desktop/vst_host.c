@@ -456,6 +456,7 @@ static Steinberg_Vst_IEventListVtbl EV_VT = {ev_qi, st_ref, st_ref, ev_count, ev
 
 /* ---- the editor's edits, on their way to the processor: one writer (the app's thread), one reader (the engine's) */
 #define NEDIT 256
+#define VH_NLIVE 32
 typedef struct {
     Steinberg_Vst_IComponentHandlerVtbl *lpVtbl;
     struct vh_inst *owner;
@@ -480,7 +481,7 @@ struct vh_inst {
     float **ptrs;
     float *scratch;
     pchanges pin, pout;
-    events ein, eout;
+    events ein, eout, enone;                    /* (enone: always empty) */
     struct Steinberg_Vst_ProcessContext ctx;
     double bend, mod;
     int bend_due, mod_due;
@@ -491,6 +492,11 @@ struct vh_inst {
     struct Steinberg_IPlugView *view;
     frame_t frame;
     void *parent;
+    int nparam;                                 /* its parameters, as its controller lists them (their ids, titles) */
+    Steinberg_Vst_ParamID *pid;
+    char (*ptitle)[64];
+    struct { int k; double v; } live[VH_NLIVE];   /* (the engine's sets, for its next block) */
+    int nlive, defer;                           /* (defer 1: its notes wait a block, the sets first: vh_param_live) */
 };
 
 static tresult CALL ch_qi(void *t, const Steinberg_TUID iid, void **o)
@@ -702,6 +708,31 @@ static void midi_map(struct vh_inst *p)          /* pitch bend and the mod wheel
     VT(mm)->release(mm);
 }
 
+static void ascii_from(char *d, int cap, const Steinberg_char16 *s)   /* (a UTF-16 name, its ASCII; others '?') */
+{
+    int i;
+    for (i = 0; i < cap - 1 && s[i]; i++)
+        d[i] = s[i] < 128 ? (char)s[i] : '?';
+    d[i] = 0;
+}
+static void params_list(struct vh_inst *p)       /* its parameters' ids and titles ("A Filter 1 Cutoff", Surge's) */
+{
+    struct Steinberg_Vst_ParameterInfo info;
+    int i, n = VT(p->ctrl)->getParameterCount(p->ctrl);
+    if (n <= 0 || n > 100000 || !(p->pid = malloc((size_t)n * sizeof *p->pid)) || !(p->ptitle = malloc((size_t)n * sizeof *p->ptitle))) {
+        free(p->pid), p->pid = 0;
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        memset(&info, 0, sizeof info);
+        if (VT(p->ctrl)->getParameterInfo(p->ctrl, i, &info) != OK)
+            info.id = (Steinberg_Vst_ParamID)-1, info.title[0] = 0;
+        p->pid[i] = info.id;
+        ascii_from(p->ptitle[i], 64, info.title);
+    }
+    p->nparam = n;
+}
+
 static void sync_controller(struct vh_inst *p)   /* the processor's state to the controller (its knobs as they play) */
 {
     mstream s = {&MS_VT, 0, 0, 0, 0};
@@ -765,7 +796,7 @@ vh_inst *vh_create(const char *path, int max_block, char *err, int cap)
     p->max_block = max_block;
     p->handler.lpVtbl = &CH_VT, p->handler.owner = p;
     p->pin.lpVtbl = p->pout.lpVtbl = &PC_VT;
-    p->ein.lpVtbl = p->eout.lpVtbl = &EV_VT;
+    p->ein.lpVtbl = p->eout.lpVtbl = p->enone.lpVtbl = &EV_VT;
     p->bend = 0.5;
     if (VT(f)->createInstance(f, cid, Steinberg_Vst_IComponent_iid, (void **)&p->comp) != OK || !p->comp) {
         set_err(err, cap, "the plugin would not make its processor", 0);
@@ -810,6 +841,7 @@ vh_inst *vh_create(const char *path, int max_block, char *err, int cap)
         sync_controller(p);
         VT(p->ctrl)->setComponentHandler(p->ctrl, (struct Steinberg_Vst_IComponentHandler *)&p->handler);
         midi_map(p);
+        params_list(p);
     }
     if (setup_buses(p)) {
         set_err(err, cap, "the plugin has no output to play", 0);
@@ -871,12 +903,65 @@ void vh_destroy(vh_inst *p)
     }
     free(p->scratch);
     free(p->ptrs);
+    free(p->pid);
+    free(p->ptitle);
     free(p);
 }
 const char *vh_name(const vh_inst *p) { return p ? p->name : ""; }
 const char *vh_vendor(const vh_inst *p) { return p ? p->vendor : ""; }
 int vh_has_bend(const vh_inst *p) { return p && p->has_bend; }
 int vh_has_mod(const vh_inst *p) { return p && p->has_mod; }
+
+/* ---- its parameters */
+void vh_sync(vh_inst *p) { if (p && p->ctrl) sync_controller(p); }
+void vh_param_show(vh_inst *p, int k, double v)
+{
+    if (p && p->ctrl && k >= 0 && k < p->nparam)
+        VT(p->ctrl)->setParamNormalized(p->ctrl, p->pid[k], v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v);
+}
+int vh_param_count(const vh_inst *p) { return p ? p->nparam : 0; }
+const char *vh_param_title(const vh_inst *p, int k) { return p && k >= 0 && k < p->nparam ? p->ptitle[k] : ""; }
+int vh_param_find(const vh_inst *p, const char *title)
+{
+    int k;
+    for (k = 0; p && title && k < p->nparam; k++)
+        if (!strcmp(p->ptitle[k], title))
+            return k;
+    return -1;
+}
+double vh_param_get(vh_inst *p, int k)
+{
+    return p && p->ctrl && k >= 0 && k < p->nparam ? VT(p->ctrl)->getParamNormalized(p->ctrl, p->pid[k]) : 0.0;
+}
+int vh_param_text(vh_inst *p, int k, double v, char *out, int cap)
+{
+    Steinberg_Vst_String128 t;
+    if (!out || cap < 1)
+        return -1;
+    out[0] = 0;
+    if (!p || !p->ctrl || k < 0 || k >= p->nparam)
+        return -1;
+    memset(t, 0, sizeof t);
+    if (VT(p->ctrl)->getParamStringByValue(p->ctrl, p->pid[k], v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v, t) != OK)
+        return -1;
+    ascii_from(out, cap, t);
+    return 0;
+}
+void vh_param_live(vh_inst *p, int k, double v, int before_notes)
+{
+    int i;
+    if (!p || k < 0 || k >= p->nparam)
+        return;
+    p->defer |= before_notes;
+    v = v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v;
+    for (i = 0; i < p->nlive; i++)             /* (a parameter set twice before a block: its last) */
+        if (p->live[i].k == k) {
+            p->live[i].v = v;
+            return;
+        }
+    if (p->nlive < VH_NLIVE)
+        p->live[p->nlive].k = k, p->live[p->nlive].v = v, p->nlive++;
+}
 
 /* ---- state: "NCV3", version 1, the processor's bytes and the controller's, each after its length (little-endian) */
 static void put32(uint8_t *d, uint32_t v) { d[0] = (uint8_t)v, d[1] = (uint8_t)(v >> 8), d[2] = (uint8_t)(v >> 16), d[3] = (uint8_t)(v >> 24); }
@@ -999,7 +1084,7 @@ int vh_process(vh_inst *p, float *l, float *r, int n)
 {
     struct Steinberg_Vst_ProcessData d;
     float pk = 0.0f;
-    int i, c;
+    int i, c, wait;
     unsigned w;
     if (!p || n < 1 || n > p->max_block) {
         for (i = 0; p && i < n; i++)
@@ -1023,6 +1108,9 @@ int vh_process(vh_inst *p, float *l, float *r, int n)
             VT(p->ctrl)->setParamNormalized(p->ctrl, p->mod_id, p->mod);
     }
     p->bend_due = p->mod_due = 0;
+    for (i = 0; i < p->nlive; i++)              /* (the engine's own sets) */
+        pc_put(&p->pin, p->pid[p->live[i].k], p->live[i].v);
+    p->nlive = 0;
     for (i = 0; i < p->nin; i++)
         for (c = 0; c < p->in[i].numChannels; c++)
             memset(p->in[i].Steinberg_Vst_AudioBusBuffers_channelBuffers32[c], 0, (size_t)n * sizeof(float));
@@ -1040,7 +1128,11 @@ int vh_process(vh_inst *p, float *l, float *r, int n)
     d.inputs = p->nin ? p->in : 0, d.outputs = p->out;
     d.inputParameterChanges = (struct Steinberg_Vst_IParameterChanges *)&p->pin;
     d.outputParameterChanges = (struct Steinberg_Vst_IParameterChanges *)&p->pout;
-    d.inputEvents = (struct Steinberg_Vst_IEventList *)&p->ein;
+    /* (a set that a note starting now must see first, its envelope's say: Surge takes a set at its next block, so
+     * the notes wait for that one, a block) */
+    wait = p->defer && p->ein.n;
+    p->defer = 0;
+    d.inputEvents = (struct Steinberg_Vst_IEventList *)(wait ? &p->enone : &p->ein);
     d.outputEvents = (struct Steinberg_Vst_IEventList *)&p->eout;
     d.processContext = &p->ctx;
     if (VT(p->proc)->process(p->proc, &d) != OK) {
@@ -1049,7 +1141,8 @@ int vh_process(vh_inst *p, float *l, float *r, int n)
         p->ein.n = 0;
         return 0;
     }
-    p->ein.n = 0;
+    if (!wait)
+        p->ein.n = 0;
     p->ctx.projectTimeSamples += n;
     p->ctx.continousTimeSamples += n;
     {

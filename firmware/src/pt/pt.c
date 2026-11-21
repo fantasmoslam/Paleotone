@@ -269,6 +269,8 @@ typedef struct {
 static pt_layer_t lay[PT_NPART];
 #ifdef EN_DESKTOP
 static int pt_plug_vel[PT_NPART] = {100, 100, 100, 100, 100};
+uint8_t pt_plug_own[PT_NPART];
+float pt_plug_cut_mul[PT_NPART] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 int pt_is_plug(int layer) { return (unsigned)layer < PT_NPART && lay[layer].snd ? lay[layer].plug : 0; }
 void pt_desktop_note_vel(int layer, int vel)
 {
@@ -728,8 +730,9 @@ static int plug_block(int layer)
     }
     plug_ops->tempo(slot, pt_lfo_bpm);
     live = plug_ops->render(slot, l, r, CTL);
-    /* the envelope: each stage the plugin's own (at once, full, held, its own release) until it is set */
-    if (!pt_env_custom[layer])
+    /* the envelope: each stage the plugin's own (at once, full, held, its own release) until it is set; Surge's own
+     * always, its envelope NightClaw's knobs */
+    if (!pt_env_custom[layer] || pt_plug_own[layer])
         e1 = L->penv = 1.0f;
     else {
         const float blk = (float)CTL / 44100.0f;
@@ -758,7 +761,7 @@ static int plug_block(int layer)
     if (!live)
         return 0;
     g = (float)LEVEL_Q12[t->p[P_LEVEL] ? clamp(t->p[P_LEVEL] + t->p[P_ED_FX], 1, 127) : 0] * (L->tg / 4096.0f);
-    fc = md_x_tone[layer] > 0.0f ? 6000.0f * md_x_tone[layer] * md_x_tone[layer] : 0.0f;
+    fc = md_x_tone[layer] > 0.0f && !pt_plug_own[layer] ? 6000.0f * md_x_tone[layer] * md_x_tone[layer] : 0.0f;   /* (Surge's: its own filter) */
     for (i = 0; i < CTL; i++) {
         const float e = (e0 + (e1 - e0) * (float)(i + 1) / (float)CTL) * g;
         L->buf[i] = l[i] * e, L->bufr[i] = r[i] * e;

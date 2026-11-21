@@ -7631,6 +7631,7 @@ static void render_plucks(uint32_t n)           /* (and Pluck's strings: render_
 #ifdef EN_DESKTOP
         if (pt_is_plug(i ? PT_SEQ2 : PT_SEQ)) {  /* (its Surge: its own stereo) */
             static float pr[BLK];
+            pt_plug_cut_mul[i ? PT_SEQ2 : PT_SEQ] = (i ? fo_mul(FO_SEQ2) : fo_mul(FO_SEQ) * (perf & EN_PF_SWEEP ? 4.0f : 1.0f)) * fx_swm;   /* (its cutoff's motion) */
             if (!pt_render2(i ? PT_SEQ2 : PT_SEQ, pt_buf, pr, n))
                 continue;
             desktop_pt_meter(i ? 3 : 1, pt_buf, n, g);
@@ -7890,6 +7891,7 @@ static void render_drone(uint32_t n)
 #ifdef EN_DESKTOP
         if (pt_is_plug(PT_DRONE)) {              /* (its Surge: its own stereo, envelope and filter; the chord let go
                                                   * when the Drone stops, Surge's release its tail) */
+            pt_plug_cut_mul[PT_DRONE] = fo_mul(FO_DRONE);   /* (its cutoff's motion, as the Colour's) */
             if (to <= 0.0f && pt_dheld) {
                 pt_dheld = 0;
                 pt_notes_off(PT_DRONE);
@@ -8112,6 +8114,7 @@ static void render_lead(uint32_t n)
             static float pr[sizeof pt_buf / sizeof pt_buf[0]];
             const float gp = g / desktop_vel;
             pt_desktop_note_vel(PT_LEAD, desktop_plug_vel);
+            pt_plug_cut_mul[PT_LEAD] = fo_mul(FO_LEAD);   /* (its cutoff's motion, as the Tone's) */
             const int anyp = pt_render2(PT_LEAD, pt_buf, pr, n);
             for (j = 0; j < n; j++) {
                 const float a = anyp ? pt_buf[j] * gp * PT_G_LEAD : 0.0f, b = anyp ? pr[j] * gp * PT_G_LEAD : 0.0f,

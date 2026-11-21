@@ -106,7 +106,9 @@ static class Tests {
   {string sp=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","Surge XT.vst3");
    if(Directory.Exists(sp)){Engine.pc_init();
     Check(Engine.SurgeStart(sp)==0&&Engine.pc_surge_engine()!=0,"Surge starts on every melodic track: "+Engine.PlugError(0));
-    for(int t=0;t<4;t++){Check(Engine.pc_plug_status(t)==1&&Engine.PlugName(t)=="Surge XT","track "+t+" on Surge XT ("+Engine.PlugName(t)+")");}
+    for(int t=0;t<4;t++){Check(Engine.pc_plug_status(t)==1&&Engine.PlugName(t)=="Surge XT","track "+t+" on Surge XT ("+Engine.PlugName(t)+")");Check(Engine.pc_plug_mapped(t)!=0,"track "+t+"'s knobs are its Surge's");}
+    {int tone=Engine.pc_track_param(2,1);string tx=Engine.ValueText(tone,Engine.pc_get(tone));Check(tx.EndsWith("Hz"),"the Lead's Tone reads Surge's cutoff ("+tx+")");   /* (step 2: the knobs Surge's own controls) */
+     Engine.pc_plug_bend_set(2,30);Check(Engine.pc_plug_bend_get(2)==24,"Surge's bend range at most 24 ("+Engine.pc_plug_bend_get(2)+")");Engine.pc_plug_bend_set(2,2);}
     string tolk=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","patches_factory","Leads","Tolk.fxp");
     Check(Engine.PlugPreset(2,tolk)==0&&Engine.PlugPatch(2)=="Tolk","a factory patch on the Lead: "+Engine.PlugPatch(2));
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100*2);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);Check(on>.001f,"Surge plays on the Lead ("+on+")");

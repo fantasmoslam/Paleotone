@@ -10,6 +10,13 @@
 #include "vst_host.h"
 #define NSLOT PT_NLAYER                           /* (slot l: layer l's, pt.h: the Drone, Sequence, Lead, Sequence 2) */
 #define PLUG_BLOCK 32                             /* (pt.c's CTL) */
+/* the Surge controls NightClaw's knobs move (their titles after "A " or "B "): the Tone, the Drone's Reso, the
+ * envelope's four stages, the Lead's Glide, the bend range up and down */
+enum { SM_CUT, SM_RES, SM_ATK, SM_DEC, SM_SUS, SM_REL, SM_GLIDE, SM_PBU, SM_PBD, NSM };
+static const char *const SM_TITLE[NSM] = {"Filter 1 Cutoff", "Filter 1 Resonance", "Amp EG Attack", "Amp EG Decay",
+                                          "Amp EG Sustain", "Amp EG Release", "Portamento", "Pitch Bend Up Range",
+                                          "Pitch Bend Down Range"};
+#define SM_CUT_SEMIS 130.0                        /* (Surge's cutoff: -60 .. 70 semitones from 440 Hz, normalised) */
 typedef struct {
     vh_inst *inst;
     char path[1024];
@@ -26,6 +33,13 @@ typedef struct {
     uint8_t *sc[NPIECES];                         /* (each scene's sound: its state when the scene was last left or saved;
                                                    * 0: none kept, the sound plays on as it was) */
     int sc_len[NPIECES];
+    /* (21 November 2026) NightClaw's Surge: its controls Surge's own. map 1: every parameter below found in it; each
+     * control's parameter in Surge's scene A and B (cutoff and resonance: filter 1's, or 2's where 1 is off); base, its
+     * value as the knobs set it (normalised); sent, what was last sent (-1: nothing yet); hold 1: nothing sent (a
+     * sound on its way in) */
+    int map, hold;
+    int mk[NSM][2], fk[2][2][3];                  /* (fk[scene][filter]: its type, cutoff, resonance) */
+    double base[NSM][2], sent[NSM][2];
 } plug_slot;
 static plug_slot slots[NSLOT];
 
@@ -47,11 +61,30 @@ static void op_note(int i, int note, int vel, int on) { if (i >= 0 && i < NSLOT)
 static void op_bend(int i, float semis) { if (i >= 0 && i < NSLOT && slots[i].inst) vh_bend(slots[i].inst, semis / (float)slots[i].bend); }
 static void op_tempo(int i, int bpm) { if (i >= 0 && i < NSLOT) vh_tempo(slots[i].inst, (double)bpm); }
 static void op_reset(int i) { if (i >= 0 && i < NSLOT) vh_reset(slots[i].inst); }
+/* the knobs' values to Surge, and the Tone's live motion on its cutoff (not while its window is open: what is set
+ * there, or a patch chosen there, is then Surge's alone and the knobs follow it, pc_plug_pull) */
+static void map_send(plug_slot *s, int moving, float mul)
+{
+    const double off = moving && mul > 0.0f && mul != 1.0f ? 12.0 * log2((double)mul) / SM_CUT_SEMIS : 0.0;
+    int m, sc;
+    if (!s->map || s->hold)
+        return;
+    for (m = 0; m < NSM; m++)
+        for (sc = 0; sc < 2; sc++) {
+            double v = s->base[m][sc] + (m == SM_CUT ? off : 0.0);
+            v = v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v;
+            if (s->mk[m][sc] >= 0 && fabs(v - s->sent[m][sc]) > 1e-5) {
+                vh_param_live(s->inst, s->mk[m][sc], v, m != SM_CUT && m != SM_RES);   /* (a note starting now with its envelope) */
+                s->sent[m][sc] = v;
+            }
+        }
+}
 static int op_render(int i, float *l, float *r, int n)
 {
     int k, on;
     if (i < 0 || i >= NSLOT || !slots[i].inst)
         return 0;
+    map_send(&slots[i], !vh_editor_is_open(slots[i].inst), pt_plug_cut_mul[i]);
     on = vh_process(slots[i].inst, l, r, n);
     for (k = 0; k < n; k++)
         l[k] *= slots[i].g, r[k] *= slots[i].g;
@@ -73,6 +106,7 @@ static void slot_free(int i)                      /* (the app's thread; the lock
     pc_lock();
     old = s->inst;
     s->inst = 0;
+    s->map = 0, pt_plug_own[i] = 0;
     pc_unlock();
     vh_destroy(old);
     free(s->saved), s->saved = 0, s->saved_len = 0;
@@ -92,6 +126,242 @@ static void plugins_init(void)                    /* (a new project: every slot 
     }
 }
 /* the slot's plugin: path's (0: none); state its saved patch (0: the plugin's own first sound). 0, or -1 and its error */
+/* ---- the controls (the app's thread, the lock not held) */
+static int surge_mirror(int i);                   /* (pc_engine.c's: the knobs set to what Surge has, 1 if any moved) */
+static void slot_settle(int i);
+static void map_find(int i)                       /* (a slot's new plugin: NightClaw's Surge, its controls found?) */
+{
+    plug_slot *s = &slots[i];
+    char t[64];
+    int m, sc, f, ok = s->inst && !strcmp(vh_name(s->inst), "Surge XT");
+    pc_lock();
+    s->map = 0, pt_plug_own[i] = 0;
+    pc_unlock();
+    for (sc = 0; sc < 2 && ok; sc++) {
+        for (m = 0; m < NSM; m++) {
+            snprintf(t, sizeof t, "%c %s", 'A' + sc, SM_TITLE[m]);
+            ok &= (s->mk[m][sc] = vh_param_find(s->inst, t)) >= 0;
+        }
+        for (f = 0; f < 2; f++) {
+            static const char *const W[3] = {"Type", "Cutoff", "Resonance"};
+            int w;
+            for (w = 0; w < 3; w++) {
+                snprintf(t, sizeof t, "%c Filter %d %s", 'A' + sc, f + 1, W[w]);
+                ok &= (s->fk[sc][f][w] = vh_param_find(s->inst, t)) >= 0;
+            }
+        }
+    }
+    pc_lock();
+    s->map = ok, s->hold = 1;                     /* (nothing sent until map_pull has read it) */
+    pc_unlock();
+}
+static void map_hold(int i)                       /* (a sound on its way in: nothing sent to it until map_pull) */
+{
+    pc_lock();
+    slots[i].hold = 1;
+    pc_unlock();
+}
+/* the slot's controls read from Surge as it is now (its patch just in, a scene's, the project's, or its window's), and
+ * the knobs set to them; 1 if a knob moved */
+static int map_pull(int i)
+{
+    plug_slot *s = &slots[i];
+    double v[NSM][2];
+    int m, sc, k[2][2];
+    char t[32];
+    if (!s->map) {
+        pc_lock();
+        s->hold = 0;
+        pc_unlock();
+        return 0;
+    }
+    for (sc = 0; sc < 2; sc++) {                  /* (its first low-pass filter, else its first filter that is on, else 1) */
+        int f, lp = -1, on = -1;
+        for (f = 0; f < 2; f++) {
+            vh_param_text(s->inst, s->fk[sc][f][0], vh_param_get(s->inst, s->fk[sc][f][0]), t, sizeof t);
+            if (lp < 0 && !strncmp(t, "LP", 2))
+                lp = f;
+            if (on < 0 && strcmp(t, "Off"))
+                on = f;
+        }
+        f = lp >= 0 ? lp : on >= 0 ? on : 0;
+        k[sc][0] = s->fk[sc][f][1], k[sc][1] = s->fk[sc][f][2];
+    }
+    for (m = 0; m < NSM; m++)
+        for (sc = 0; sc < 2; sc++)
+            v[m][sc] = vh_param_get(s->inst, m == SM_CUT ? k[sc][0] : m == SM_RES ? k[sc][1] : s->mk[m][sc]);
+    pc_lock();
+    for (sc = 0; sc < 2; sc++)
+        s->mk[SM_CUT][sc] = k[sc][0], s->mk[SM_RES][sc] = k[sc][1];
+    for (m = 0; m < NSM; m++)
+        for (sc = 0; sc < 2; sc++)
+            s->base[m][sc] = v[m][sc], s->sent[m][sc] = v[m][sc];   /* (as it is: nothing to send until a knob moves) */
+    s->hold = 0;
+    pt_plug_own[i] = 1;
+    pc_unlock();
+    return surge_mirror(i);
+}
+/* a knob: control m's value in scene A (normalised); scene B's moves as far (the bend range: the same in both) */
+static void map_set(int i, int m, double v)
+{
+    plug_slot *s = &slots[i];
+    if (i < 0 || i >= NSLOT || !s->map)
+        return;
+    v = v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v;
+    pc_lock();
+    if (m == SM_PBU || m == SM_PBD)
+        s->base[m][1] = v;
+    else {
+        const double b = s->base[m][1] + v - s->base[m][0];
+        s->base[m][1] = b < 0.0 ? 0.0 : b > 1.0 ? 1.0 : b;
+    }
+    s->base[m][0] = v;
+    pc_unlock();
+    vh_param_show(s->inst, s->mk[m][0], s->base[m][0]);   /* (its controller: the knob's value, its window shows it) */
+    vh_param_show(s->inst, s->mk[m][1], s->base[m][1]);
+}
+/* the knobs as Surge's controls: each track's Tone (the Drone's Colour), the Drone's Reso, the envelope's stages (the
+ * track's own envelope, its times in Surge's: 2^x seconds, x -8 .. 5), the Lead's Glide (1 + 1.5 a step ms; 0: none),
+ * the slot's bend range */
+static const int SM_TONE[NSLOT] = {P_CCOL, P_CUTOFF, P_LTONE, P_S2CUT};
+static double lin_norm(int p, int v)
+{
+    const en_param_t *q = en_param_info(p);
+    return q->hi > q->lo ? (double)(v - q->lo) / (double)(q->hi - q->lo) : 0.0;
+}
+static int lin_from(int p, double n)
+{
+    const en_param_t *q = en_param_info(p);
+    return q->lo + (int)floor(n * (double)(q->hi - q->lo) + 0.5);
+}
+static double time_norm(double ms, double span)   /* (Surge's times: 2^x seconds, from x -8; span 13, or 10 its glide's) */
+{
+    const double x = (log2((ms < 3.9 ? 3.9 : ms) / 1000.0) + 8.0) / span;
+    return x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
+}
+static double time_ms(double n, double span) { return 1000.0 * pow(2.0, n * span - 8.0); }
+static double env_norm(int v) { return time_norm((double)pt_envelope_ms10(v < 0 ? 0 : v) / 10.0, 13.0); }
+static int env_from(double n)                     /* (the step nearest Surge's time; Surge's shortest, 0) */
+{
+    const double want = log(time_ms(n, 13.0));
+    int v, best = 0;
+    double d = 1e9;
+    if (n < 1e-4)
+        return 0;
+    for (v = 0; v < 128; v++) {
+        const double ms = (double)pt_envelope_ms10(v) / 10.0, e = fabs(log(ms < 0.1 ? 0.1 : ms) - want);
+        if (e < d)
+            d = e, best = v;
+    }
+    return best;
+}
+static double glide_norm(int v) { return v <= 0 ? 0.0 : time_norm(1.0 + 1.5 * (double)v, 10.0); }
+static int glide_from(double n)
+{
+    const en_param_t *q = en_param_info(P_GLIDE);
+    int v = n < 0.01 ? 0 : (int)floor((time_ms(n, 10.0) - 1.0) / 1.5 + 0.5);
+    return v < q->lo ? q->lo : v > q->hi ? q->hi : v;
+}
+static int bend_from(double n)
+{
+    const int b = (int)floor((n - 0.005) / 0.99 * 24.0 + 0.5);
+    return b < 1 ? 1 : b > 24 ? 24 : b;
+}
+static int surge_mirror(int i)                    /* (the lock not held) */
+{
+    plug_slot *s = &slots[i];
+    int moved = 0, st, v;
+    if (!s->map)
+        return 0;
+    pc_lock();
+#define MIRROR(p, val) do { v = (val); if (proj.par[p] != v) { proj.par[p] = (int16_t)v; en_set(p, v); moved = 1; } } while (0)
+    MIRROR(SM_TONE[i], lin_from(SM_TONE[i], s->base[SM_CUT][0]));
+    if (i == PT_DRONE)
+        MIRROR(P_CRES, lin_from(P_CRES, s->base[SM_RES][0]));
+    if (i == PT_LEAD)
+        MIRROR(P_GLIDE, glide_from(s->base[SM_GLIDE][0]));
+#undef MIRROR
+    for (st = 0; st < 4; st++) {
+        v = st == 2 ? (int)floor(s->base[SM_SUS][0] * 127.0 + 0.5) : env_from(s->base[SM_ATK + st][0]);
+        if (project_envelope(i, st) != v)
+            project_envelope_set(i, st, v), moved = 1;
+    }
+    v = bend_from(s->base[SM_PBU][0]);
+    if (s->bend != v)
+        s->bend = v, moved = 1;
+    pc_unlock();
+    return moved;
+}
+/* a knob moved (pc_set, pc_envelope_set: the lock not held): Surge's control with it */
+static void surge_param_set(int p, int v)
+{
+    int i;
+    for (i = 0; i < NSLOT; i++)
+        if (slots[i].map) {
+            if (p == SM_TONE[i])
+                map_set(i, SM_CUT, lin_norm(p, v));
+            else if (p == P_CRES && i == PT_DRONE)
+                map_set(i, SM_RES, lin_norm(p, v));
+            else if (p == P_GLIDE && i == PT_LEAD)
+                map_set(i, SM_GLIDE, glide_norm(v));
+        }
+}
+static void surge_env_set(int tr, int st, int v)
+{
+    if (tr >= 0 && tr < NSLOT && st >= 0 && st < 4 && v >= 0 && slots[tr].map)
+        map_set(tr, SM_ATK + st, st == 2 ? (double)v / 127.0 : env_norm(v));
+}
+/* a knob's value as Surge writes its control ("1.20 kHz"); 0 if the knob isn't one of Surge's */
+static int surge_param_text(int p, int v, char *out)
+{
+    int i, m = -1;
+    double n = 0.0;
+    for (i = 0; i < NSLOT && m < 0; i++)
+        if (slots[i].map) {
+            if (p == SM_TONE[i])
+                m = SM_CUT, n = lin_norm(p, v);
+            else if (p == P_CRES && i == PT_DRONE)
+                m = SM_RES, n = lin_norm(p, v);
+            else if (p == P_GLIDE && i == PT_LEAD)
+                m = SM_GLIDE, n = glide_norm(v);
+            if (m >= 0) {
+                char t[64], u[16];
+                double x;
+                if (vh_param_text(slots[i].inst, slots[i].mk[m][0], n, t, sizeof t))
+                    return 0;
+                /* (short, for the slider's value: "2462.21 Hz" 2.5 kHz, "61.0 ms" as it is, "35.00 %" 35%) */
+                if (sscanf(t, "%lf %15s", &x, u) == 2 && !strcmp(u, "Hz"))
+                    snprintf(out, 32, x >= 10000.0 ? "%.0f kHz" : x >= 1000.0 ? "%.1f kHz" : "%.0f Hz", x >= 1000.0 ? x / 1000.0 : x);
+                else if (sscanf(t, "%lf %15s", &x, u) == 2 && !strcmp(u, "%"))
+                    snprintf(out, 32, "%.0f%%", x);
+                else
+                    snprintf(out, 32, "%s", t);
+                return 1;
+            }
+        }
+    return 0;
+}
+/* (a state to be read out, a scene's or the project's: the knobs' values in it, not the Tone's motion of the moment) */
+static int map_resting;
+static void map_rest(int on)
+{
+    float l[PLUG_BLOCK], r[PLUG_BLOCK];
+    int i;
+    if (on && map_resting++)
+        return;
+    if (!on && --map_resting)
+        return;
+    pc_lock();
+    for (i = 0; i < NSLOT; i++)
+        if (slots[i].map && slots[i].inst) {
+            if (on) {
+                map_send(&slots[i], 0, 1.0f);
+                vh_process(slots[i].inst, l, r, PLUG_BLOCK);   /* (unheard: taken now) */
+            }
+            slots[i].hold = on;
+        }
+    pc_unlock();
+}
 static int slot_load(int i, const char *path, const uint8_t *state, int len)
 {
     plug_slot *s = &slots[i];
@@ -115,6 +385,7 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
     pc_lock();
     old = s->inst;
     s->inst = p;
+    s->map = 0, pt_plug_own[i] = 0;
     if (p)
         vh_tempo(p, (double)proj.par[P_TEMPO]);
     slot_shown(i);
@@ -130,6 +401,9 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
         return -1;
     }
     s->err[0] = 0;
+    map_find(i);
+    slot_settle(i);                               /* (its saved sound in: its controls read from it) */
+    map_pull(i);
     return 0;
 }
 
@@ -214,8 +488,10 @@ API int pc_plug_preset(int i, const char *path)
             memcpy(o + 12, h + 60, cs);
             memset(o + 12 + cs, 0, 4);
             vh_note(slots[i].inst, -1, 0, 0);
+            map_hold(i);
             r = vh_set_state(slots[i].inst, o, (int)cs + 16);
             slot_settle(i);
+            map_pull(i);                          /* (the knobs: the patch's) */
         }
     }
     free(o);
@@ -280,7 +556,38 @@ API void pc_plug_label_set(int i, const char *t)
     pc_unlock();
 }
 API int pc_plug_bend_get(int i) { return i >= 0 && i < NSLOT ? slots[i].bend : 0; }
-API void pc_plug_bend_set(int i, int v) { if (i >= 0 && i < NSLOT) { pc_lock(); slots[i].bend = v < 1 ? 1 : v > 48 ? 48 : v; pc_unlock(); } }
+API void pc_plug_bend_set(int i, int v)          /* (Surge's: its own bend range up and down, at most 24) */
+{
+    if (i < 0 || i >= NSLOT)
+        return;
+    if (slots[i].map && v > 24)
+        v = 24;
+    pc_lock();
+    slots[i].bend = v < 1 ? 1 : v > 48 ? 48 : v;
+    pc_unlock();
+    map_set(i, SM_PBU, 0.005 + 0.99 * (double)slots[i].bend / 24.0);   /* (Surge's whole semitones, as it stores them) */
+    map_set(i, SM_PBD, 0.005 + 0.99 * (double)slots[i].bend / 24.0);
+}
+/* Surge's own window open or just closed, or its patch chosen there: the knobs set to Surge's controls; 1 if any moved */
+API int pc_plug_pull(int i) { return i >= 0 && i < NSLOT && slots[i].inst ? map_pull(i) : 0; }
+API int pc_plug_mapped(int i) { return i >= 0 && i < NSLOT && slots[i].map; }
+/* (the tests': a control of the slot's plugin by its title, normalised, as its controller has it now, and as it writes
+ * it; -1 and "" if none) */
+API double pc_plug_value(int i, const char *title)
+{
+    const int k = i >= 0 && i < NSLOT ? vh_param_find(slots[i].inst, title) : -1;
+    return k < 0 ? -1.0 : vh_param_get(slots[i].inst, k);
+}
+API double pc_plug_sent(int i) { return i >= 0 && i < NSLOT ? slots[i].sent[SM_CUT][0] : -1.0; }   /* (the cutoff last sent) */
+API const char *pc_plug_value_text(int i, const char *title)
+{
+    static char t[64];
+    const int k = i >= 0 && i < NSLOT ? vh_param_find(slots[i].inst, title) : -1;
+    t[0] = 0;
+    if (k >= 0)
+        vh_param_text(slots[i].inst, k, vh_param_get(slots[i].inst, k), t, sizeof t);
+    return t;
+}
 API int pc_plug_gain_get(int i) { return i >= 0 && i < NSLOT ? slots[i].gain : 0; }
 API void pc_plug_gain_set(int i, int v) { if (i >= 0 && i < NSLOT) { pc_lock(); slots[i].gain = v < -24 ? -24 : v > 12 ? 12 : v; slot_gain(&slots[i]); pc_unlock(); } }
 API int pc_plug_has_bend(int i) { return i >= 0 && i < NSLOT && vh_has_bend(slots[i].inst); }
@@ -323,6 +630,7 @@ static void slot_settle(int i)
     pc_lock();
     vh_process(slots[i].inst, l, r, PLUG_BLOCK);
     pc_unlock();
+    vh_sync(slots[i].inst);                       /* (its controller: the sound as it is now, its knobs read from it) */
 }
 /* the scenes' sounds (the app's thread, the lock not held: a plugin's state in or out can take a while, and the engine
  * plays on meanwhile; setState and getState are the app thread's by VST3's rules): the scene left keeps each slot's
@@ -335,6 +643,7 @@ static void scene_keep(int sc)
     pc_lock();
     plug_idle(1);
     pc_unlock();
+    map_rest(1);
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
         uint8_t *d;
@@ -344,6 +653,7 @@ static void scene_keep(int sc)
             s->sc[sc] = d, s->sc_len[sc] = n;
         }
     }
+    map_rest(0);
 }
 static void scene_enter(int sc)
 {
@@ -353,15 +663,19 @@ static void scene_enter(int sc)
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
         if (s->inst && s->sc[sc]) {
+            map_hold(i);
             if (vh_set_state(s->inst, s->sc[sc], s->sc_len[sc]))
                 snprintf(s->err, sizeof s->err, "%s", "this scene's sound would not load into it");
             slot_settle(i);
         }
+        if (s->inst)
+            map_pull(i);                          /* (the knobs: this scene's sound's) */
     }
 }
 static void plug_snapshot(void)
 {
     int i;
+    map_rest(1);
     scene_keep(proj.piece);                       /* (the scene playing: as it sounds now) */
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
@@ -371,6 +685,7 @@ static void plug_snapshot(void)
         else if (s->saved && (s->snap = malloc((size_t)s->saved_len)))
             memcpy(s->snap, s->saved, (size_t)s->saved_len), s->snap_len = s->saved_len;
     }
+    map_rest(0);
 }
 static int plug_size(void)
 {
