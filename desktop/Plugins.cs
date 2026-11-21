@@ -14,12 +14,12 @@ partial class NightClaw {
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
-  var root=Card(1);root.RowCount=6;root.RowStyles.Add(new RowStyle(SizeType.Absolute,60));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Percent,25));root.RowStyles.Add(new RowStyle(SizeType.Absolute,30));plugTab.Controls.Add(root);
+  var root=Card(1);root.RowCount=6;root.RowStyles.Add(new RowStyle(SizeType.Absolute,60));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Percent,25));root.RowStyles.Add(new RowStyle(SizeType.Absolute,56));plugTab.Controls.Add(root);
   AddHeading(root,0,"PLUGINS","VST3 instruments as the Lead's sounds: choose a plugin, open its editor to pick a patch, then Play it on the Lead.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;
-   var row=Table(9);row.Padding=new Padding(0,4,0,4);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,40));row.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-   foreach(int w in new[]{86,0,96,118,120,58,150,52,70})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
+   var row=Table(9);row.Padding=new Padding(0,4,0,4);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,52));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+   foreach(int w in new[]{86,0,96,124,120,58,130,70,70})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
    row.Controls.Add(TextLabel("Plugin "+(s+1),12,Bone),0,0);
    var pick=Combo();pick.AccessibleName="Plugin "+(s+1)+": plugin";plugPick[s]=pick;row.Controls.Add(pick,1,0);
    pick.SelectedIndexChanged+=(o,e)=>{if(!refreshing)PickPlugin(slot);};Tip(pick,"The VST3 instrument in this slot: one installed in Windows' VST3 folder, or Browse for any .vst3. Changing it starts the new plugin on its own first sound.");
@@ -36,7 +36,7 @@ partial class NightClaw {
    Tip(bend,"The plugin's own pitch-bend range in semitones, as its patch sets it (Surge XT: the patch's Bend Up and Down, often 2). Set it the same here and the Lead's bend and vibrato reach it in tune.");
    var st=TextLabel("",9,Ui.Muted);plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,8);
    root.Controls.Add(row,0,1+s);}
-  var foot=TextLabel("Around the plugin's own sound, the Lead's Level, Tone, envelope (a stage set here shapes its volume), reverb, echo, pitch bend, Vibrato and the mod wheel (CC 1) reach it; its glide is the plugin's own.",9,Ui.Muted);root.Controls.Add(foot,0,5);
+  var foot=TextLabel("The Lead's Level, Tone, envelope, reverb, echo, bend, Vibrato and the mod wheel (CC 1) reach the plugin; its glide is its own.",9,Ui.Muted);root.Controls.Add(foot,0,5);
   plugResize=(parent,w,h)=>{try{var f=Control.FromHandle(parent) as Form;if(f!=null)f.ClientSize=new Size(w,h);}catch(Exception){}};
   Engine.pc_plug_editor_resized(plugResize);
   tabs.SelectedIndexChanged+=(o,e)=>{if(tabs.SelectedTab==plugTab)RefreshPlugins();};
