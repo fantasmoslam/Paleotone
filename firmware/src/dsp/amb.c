@@ -626,6 +626,47 @@ void en_saurus_call(int slot, int k, int v) { if ((unsigned)slot < 3u && (unsign
  * knob sets it to (apply) */
 static uint8_t desktop_surge;
 void en_desktop_surge(int on) { post(C_SURGE, on ? 1 : 0, 0); }
+/* the shared space from Surge XT Effects (step 3, 21 November 2026; amb.h): each bus a FIFO of a block, the plugin
+ * given a whole block when it fills (what comes out a block later) */
+en_space_t en_space;
+static en_space_fn sb_fn;
+static unsigned sb_mask;
+static float sb_in[EN_NSB][2][EN_SB_BLOCK], sb_out[EN_NSB][2][EN_SB_BLOCK], sb_acc[EN_NSB];
+static int sb_pos[EN_NSB];
+static uint32_t sb_n;
+static float sb_shm;                             /* (the Shimmer's return into Surge's reverb, held a sample) */
+/* each bus's return, its level matched to the old space's (measured, desktop/test_plugins.c space()) */
+#define SB_ECHO_G 0.89f
+#define SB_REV_G 4.4f
+#define SB_CLOUD_G 0.4f
+void en_desktop_space(en_space_fn fn, unsigned mask)
+{
+    sb_fn = fn;
+    sb_mask = fn ? mask & ((1u << EN_NSB) - 1u) : 0u;
+    memset(sb_in, 0, sizeof sb_in), memset(sb_out, 0, sizeof sb_out), memset(sb_pos, 0, sizeof sb_pos);
+}
+static inline int sb_on(int b) { return (int)(sb_mask >> b & 1u); }
+static inline void sb_tick(int b, float il, float ir, float *ol, float *or_)
+{
+    const int p = sb_pos[b];
+    *ol = sb_out[b][0][p], *or_ = sb_out[b][1][p];
+    sb_in[b][0][p] = il, sb_in[b][1][p] = ir;
+    if ((sb_pos[b] = p + 1) >= EN_SB_BLOCK) {
+        sb_pos[b] = 0;
+        if (!sb_fn(b, sb_in[b][0], sb_in[b][1], sb_out[b][0], sb_out[b][1], EN_SB_BLOCK))
+            memset(sb_out[b], 0, sizeof sb_out[b]);
+    }
+}
+static void sb_meter(uint32_t n)                 /* (once a chunk: each bus's RMS, both sides) */
+{
+    int b;
+    sb_n += n;
+    if (sb_n < 2048u)
+        return;
+    for (b = 0; b < EN_NSB; b++)
+        en_space.rms[b] = fm_sqrtf(sb_acc[b] / (2.0f * (float)sb_n)), sb_acc[b] = 0.0f;
+    sb_n = 0;
+}
 #endif
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_play(int on) { post(C_PLAY, on, 0); }
@@ -5935,6 +5976,17 @@ void en_init(void)
     pl_bw = pl_damp_l = pl_damp_r = pl_acc = pl_ol = pl_or = pl_back = 0.0f;
     memset(phz, 0, sizeof phz);                  /* (and the Drone's phaser from the top) */
     ph_last[0] = ph_last[1] = ph_lfo = 0.0f;
+#ifdef EN_DESKTOP
+    {   /* (Surge's buses from the top too: n 0, a reset; their tails pc_space.c's, space_quiet) */
+        int b;
+        for (b = 0; b < EN_NSB; b++)
+            if (sb_on(b))
+                sb_fn(b, 0, 0, 0, 0, 0);
+        memset(sb_in, 0, sizeof sb_in), memset(sb_out, 0, sizeof sb_out);
+        memset(sb_acc, 0, sizeof sb_acc), memset(en_space.rms, 0, sizeof en_space.rms);
+        sb_shm = 0.0f, sb_n = 0;
+    }
+#endif
     ar_cr_env = 0.0f;                            /* (no Crash ringing on) */
     for (i = 0; i < CL_LEN; i++)
         cl_buf[i] = 0;
@@ -7902,13 +7954,7 @@ static void render_drone(uint32_t n)
             for (j = 0; j < n; j++)
                 drl[j] *= gg, drr[j] *= gg;
             desktop_pt_meter(0, drl, n, 1.0f);
-            for (j = 0; j < n; j++) {
-                mixl[j] += drl[j];
-                mixr[j] += drr[j];
-                rsend[j] += 0.5f * dr_rev * (drl[j] + drr[j]);
-                esend[j] += 0.12f * dr_echo * (drl[j] + drr[j]);
-            }
-            return;
+            goto bus;                            /* (then the phaser, Surge's, and the sends) */
         }
 #endif
         if (!pt_render(PT_DRONE, drl, n)) {
@@ -8002,6 +8048,13 @@ static void render_drone(uint32_t n)
         }
     }
 bus:
+#ifdef EN_DESKTOP
+    if (sb_on(EN_SB_PHASER))                     /* (Surge's Phaser: always through it, its mix 0 with the knob at 0,
+                                                  * so turning it is never a jump) */
+        for (j = 0; j < n; j++)
+            sb_tick(EN_SB_PHASER, drl[j], drr[j], &drl[j], &drr[j]);
+    else
+#endif
     if (ph_depth > 0.005f) {                     /* the phaser */
         int ch;
         for (ch = 0; ch < 2; ch++) {
@@ -8014,6 +8067,9 @@ bus:
             ph_lfo -= 1.0f;
     }
     for (j = 0; j < n; j++) {
+#ifdef EN_DESKTOP
+        sb_acc[EN_SB_PHASER] += drl[j] * drl[j] + drr[j] * drr[j];   /* (the Drone after its phaser) */
+#endif
         mixl[j] += drl[j];
         mixr[j] += drr[j];
         rsend[j] += 0.5f * dr_rev * (drl[j] + drr[j]);
@@ -8408,14 +8464,45 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     epk = en_echo_pk;
     for (j = 0; j < n; j++) {
         float wl, wr, l, r, el, er, rin, cl, cr, sd, dry = 1.0f - 0.75f * fx_wash;
+#ifdef EN_DESKTOP
+        if (sb_on(EN_SB_ECHO)) {                 /* Surge's Delay: the send in (to the left only, as it ping-pongs:
+                                                  * what goes round crosses over), out where the tape's heads sit */
+            const float x = esend[j] * eg;
+            sb_tick(EN_SB_ECHO, x, x * (1.0f - en_space.echo_pp), &el, &er);
+            el *= SB_ECHO_G * hg[0], er *= SB_ECHO_G * hg[1];
+        } else
+#endif
         echoes(esend[j] * eg, &el, &er);
         epk = fm_maxf(epk, fm_fabsf(el + er));   /* (the screen's ripples: the echo as it comes out) */
         rin = (rsend[j] * rg + (el + er) * 0.12f * rev_send) * 0.8f;   /* (the classics pass: less of the echo into
                                                   * the plate, 0.25 before: the repeats stay distinct) */
         if (dry_pl > 0.0f)                       /* Reverb, Wash, Shimmer: the dry into the plate */
             rin += (mixl[j] + mixr[j]) * dry_pl;
+#ifdef EN_DESKTOP
+        if (sb_on(EN_SB_CLOUD)) {                /* Surge's Nimbus, fed as the grains are */
+            const float x = rin * ca * 2.5f * cl_in + pl_back * cloud_amt * 0.22f;
+            sb_tick(EN_SB_CLOUD, x, x, &cl, &cr);
+            cl *= SB_CLOUD_G, cr *= SB_CLOUD_G;
+        } else
+#endif
         cloud(rin * ca * 2.5f * cl_in + pl_back * cloud_amt * 0.22f, &cl, &cr);   /* the grains, into the plate: they bloom;
                                                  * the plate's tail back into the line: the wash grows on itself */
+#ifdef EN_DESKTOP
+        if (sb_on(EN_SB_REVERB)) {               /* Surge's Reverb 2, fed as the plate is (the Shimmer's octave too, at
+                                                  * the plate's rate, from what it gave a block ago) */
+            float x = rin * (1.0f - 0.5f * cloud_amt) + (cl + cr) * 0.8f;
+            if (shm_on) {
+                if ((pl_ph ^= 1u) != 0u)
+                    shm_em += rin * rin, shm_nm++;
+                else
+                    sb_shm = shimmer(0.5f * (pl_ol + pl_or), shm_g);
+                x += sb_shm;
+            }
+            sb_tick(EN_SB_REVERB, x, x, &wl, &wr);
+            wl *= SB_REV_G, wr *= SB_REV_G;
+            pl_ol = wl, pl_or = wr;
+        } else
+#endif
         {   /* the plate, every other sample (its input the pair's mean, its output a line between) */
             const float pin = rin * (1.0f - 0.5f * cloud_amt) + (cl + cr) * 0.8f;
             if ((pl_ph ^= 1u) != 0u) {
@@ -8436,6 +8523,11 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
             }
         }
         pl_back = 0.5f * (wl + wr);
+#ifdef EN_DESKTOP
+        sb_acc[EN_SB_ECHO] += el * el + er * er;  /* (each bus's level, either space's, for the tests) */
+        sb_acc[EN_SB_REVERB] += wl * wl + wr * wr;
+        sb_acc[EN_SB_CLOUD] += cl * cl + cr * cr;
+#endif
         cl *= 1.0f + 9.0f * fx_cf;               /* (Freeze: the held cloud brought forward) */
         cr *= 1.0f + 9.0f * fx_cf;
         l = mixl[j] * dry + 1.2f * el + 1.1f * wl + 1.4f * cl;   /* (1.3.0: the Echoplex's taps out) */
@@ -8484,10 +8576,49 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         }
     }
     en_echo_pk = epk;
+#ifdef EN_DESKTOP
+    sb_meter(n);
+#endif
     ms_lp1 = fm_flush(ms_lp1);
     ms_lp2 = fm_flush(ms_lp2);
 }
 
+#ifdef EN_DESKTOP
+static float sb_hz(float c, float sr) { return -fm_logf(1.0f - fm_clampf(c, 0.0f, 0.99f)) * sr * (1.0f / (2.0f * FM_PI)); }
+static void space_ctl(uint32_t n)                /* once a chunk: the buses' controls (amb.h en_space), as NightClaw's
+                                                  * own space has them now */
+{
+    en_space_t *e = &en_space;
+    const float sz = (pl_decay_t - 0.5f) * (1.0f / 0.45f);   /* (Size, 0..1) */
+    const float nova = fx_nova;
+    float g;
+    if (sb_on(EN_SB_ECHO)) {                     /* (the tape's time eased as echoes() eases it, the tape not running) */
+        echo_len += (echo_len_t * fx_em - echo_len) * (1.0f - fm_powf(1.0f - fx_ek, (float)n * 0.25f));
+        if (echo_len > (float)(TAPE_N - 8))
+            echo_len = (float)(TAPE_N - 8);
+    }
+    e->echo_s = fm_maxf(echo_len, 1.0f) * (1.0f / TAPE_SR);
+    g = fm_minf(echo_fb + 0.12f * perf_echo + 0.25f * fx_rep + 0.35f * nova, fb_cap + 0.3f * nova);   /* (as the
+                                                  * tape's; Repeat its feedback up too) */
+    e->echo_fb = en_frozen ? 1.0f : fm_clampf(g, 0.0f, 1.0f);
+    e->echo_pp = fm_minf(ec_wide, 1.0f);
+    e->echo_lo = en_frozen ? 14.0f : 0.55f * sb_hz(tape_hpc, TAPE_SR);   /* (the band the tape's repeats go round
+                                                  * through, its bottom lower: Surge's is two poles, the tape's one, so
+                                                  * the lows below are as the tape's; held open in dub hold, so the loop
+                                                  * stays) */
+    e->echo_hi = en_frozen ? 25000.0f : fm_minf(sb_hz(tape_lpc, TAPE_SR), sb_hz(ec_lpc, TAPE_SR));   /* (Tone its top) */
+    e->echo_mod = 3.5f * motion + 20.0f * fm_clampf((ec_g - 0.15f) * (1.0f / 0.6f), 0.0f, 1.0f);
+    e->rev_decay = en_frozen ? 64.0f : 0.7f * fm_exp2f(8.9f * (pl_decay - 0.5f));   /* (0.7 s .. ~11 s, eased as the
+                                                  * plate's) */
+    e->rev_size = sz;
+    e->rev_mod = 0.15f + 0.35f * motion;
+    e->cl_density = cl_dens;
+    e->cl_freeze = en_frozen ? 1.0f : fx_cf;
+    e->cl_feedback = 0.15f + 0.3f * cloud_amt;
+    e->ph_mix = 0.5f * ph_depth;
+    e->ph_fb = 0.55f * ph_depth;
+}
+#endif
 static void control(uint32_t n)                 /* once a chunk: the slow things */
 {
     int i;
@@ -8517,6 +8648,10 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
         cl_dens = fm_maxf(cl_dens, fx_cf);
     for (i = 0; i < EN_NLOOP; i++)
         en_loop_glow[i] *= 0.985f;
+#ifdef EN_DESKTOP
+    if (sb_mask)
+        space_ctl(n);
+#endif
 }
 
 void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)

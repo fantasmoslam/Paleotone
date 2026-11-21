@@ -114,8 +114,16 @@ static class Tests {
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100*2);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);Check(on>.001f,"Surge plays on the Lead ("+on+")");
     string ud=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTUserData","SurgeXTUserDefaults.xml");
     Check(File.Exists(ud)&&File.ReadAllText(ud).Contains("NightClaw.surge-skin")&&Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","skins","NightClaw.surge-skin")),"NightClaw's skin is Surge's default");
+    // step 3: Surge XT Effects as the shared space (its four buses, each control read back as Surge writes it), heard
+    {string fx=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","Surge XT Effects.vst3");
+     Check(Directory.Exists(fx),"Surge XT Effects ships beside Surge");
+     if(Directory.Exists(fx)){Check(Engine.SpaceStart(fx)==0&&Engine.pc_space_surge()!=0,"the space is Surge XT Effects: "+Engine.SpaceError());
+      Check(Engine.SpaceText(0,1).EndsWith("s")&&Engine.SpaceText(1,2).EndsWith("s")&&Engine.SpaceText(2,0)=="Granularizer"&&Engine.SpaceText(3,4)=="6 stages","the buses are Delay, Reverb 2, Nimbus and Phaser ("+Engine.SpaceText(0,1)+", "+Engine.SpaceText(1,2)+", "+Engine.SpaceText(2,0)+", "+Engine.SpaceText(3,4)+")");
+      for(int p=0;p<Engine.pc_param_count();p++)if(Engine.ParamName(p)=="Reverb")Engine.pc_set(p,70);Engine.pc_play(1);Engine.pc_note(57,1);Render(44100*2);double rv=Engine.pc_space_rms(1);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);
+      Check(rv>1e-5,"Surge's reverb heard ("+rv+")");
+      Engine.pc_space_stop();Check(Engine.pc_space_surge()==0,"the space back to NightClaw's own");}}
     Engine.pc_surge_stop();for(int t=0;t<4;t++)Engine.pc_plug_clear(t);Engine.pc_init();Render(256);
-    log.AppendLine("PASS: Surge XT beside the exe: on every melodic track, a factory patch by its file, it plays, NightClaw's skin its default.");}
+    log.AppendLine("PASS: Surge XT beside the exe: on every melodic track, a factory patch by its file, it plays, NightClaw's skin its default; Surge XT Effects the space, heard.");}
    else log.AppendLine("No Surge beside the exe: the Surge engine test skipped.");}
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}

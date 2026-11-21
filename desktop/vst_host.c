@@ -680,6 +680,8 @@ static int setup_buses(struct vh_inst *p)
             VT(p->comp)->activateBus(p->comp, Steinberg_Vst_MediaTypes_kAudio, Steinberg_Vst_BusDirections_kOutput, 0, 1);
         else if (!out && bi.busType == Steinberg_Vst_BusTypes_kAux)
             VT(p->comp)->activateBus(p->comp, Steinberg_Vst_MediaTypes_kAudio, Steinberg_Vst_BusDirections_kInput, b, 0);
+        else if (!out && b == 0)                /* (an effect's main input: what vh_process_in gives it) */
+            VT(p->comp)->activateBus(p->comp, Steinberg_Vst_MediaTypes_kAudio, Steinberg_Vst_BusDirections_kInput, 0, 1);
     }
     if (VT(p->comp)->getBusCount(p->comp, Steinberg_Vst_MediaTypes_kEvent, Steinberg_Vst_BusDirections_kInput) > 0)
         VT(p->comp)->activateBus(p->comp, Steinberg_Vst_MediaTypes_kEvent, Steinberg_Vst_BusDirections_kInput, 0, 1);
@@ -920,6 +922,16 @@ void vh_param_show(vh_inst *p, int k, double v)
         VT(p->ctrl)->setParamNormalized(p->ctrl, p->pid[k], v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v);
 }
 int vh_param_count(const vh_inst *p) { return p ? p->nparam : 0; }
+void vh_param_retitle(vh_inst *p)
+{
+    struct Steinberg_Vst_ParameterInfo info;
+    int i;
+    for (i = 0; p && p->ctrl && i < p->nparam; i++) {
+        memset(&info, 0, sizeof info);
+        if (VT(p->ctrl)->getParameterInfo(p->ctrl, i, &info) == OK && info.id == p->pid[i])
+            ascii_from(p->ptitle[i], 64, info.title);
+    }
+}
 const char *vh_param_title(const vh_inst *p, int k) { return p && k >= 0 && k < p->nparam ? p->ptitle[k] : ""; }
 int vh_param_find(const vh_inst *p, const char *title)
 {
@@ -1080,7 +1092,9 @@ void vh_reset(vh_inst *p)
 }
 int vh_pending(const vh_inst *p) { return p && __atomic_load_n(&p->edit_w, __ATOMIC_ACQUIRE) != p->edit_r; }
 
-int vh_process(vh_inst *p, float *l, float *r, int n)
+int vh_process(vh_inst *p, float *l, float *r, int n) { return vh_process_in(p, 0, 0, l, r, n); }
+
+int vh_process_in(vh_inst *p, const float *il, const float *ir, float *l, float *r, int n)
 {
     struct Steinberg_Vst_ProcessData d;
     float pk = 0.0f;
@@ -1116,6 +1130,13 @@ int vh_process(vh_inst *p, float *l, float *r, int n)
             memset(p->in[i].Steinberg_Vst_AudioBusBuffers_channelBuffers32[c], 0, (size_t)n * sizeof(float));
     for (i = 0; i < p->nin; i++)
         p->in[i].silenceFlags = ((uint64_t)1 << p->in[i].numChannels) - 1;
+    if (il && p->nin > 0 && p->in[0].numChannels > 0) {   /* (an effect's input: its main bus, left and right) */
+        float **ch = p->in[0].Steinberg_Vst_AudioBusBuffers_channelBuffers32;
+        memcpy(ch[0], il, (size_t)n * sizeof(float));
+        if (p->in[0].numChannels > 1)
+            memcpy(ch[1], ir ? ir : il, (size_t)n * sizeof(float));
+        p->in[0].silenceFlags = 0;
+    }
     for (i = 0; i < p->nout; i++)
         p->out[i].silenceFlags = 0;
     p->ctx.projectTimeMusic = (double)p->ctx.projectTimeSamples * p->ctx.tempo / (60.0 * 44100.0);

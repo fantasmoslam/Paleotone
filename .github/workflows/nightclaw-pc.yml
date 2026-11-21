@@ -130,8 +130,48 @@ jobs:
         with:
           name: surge-xt-windows
           path: build/surge/
+  # Surge XT Effects (step 3, 21 November 2026): Surge's effects as a plugin of their own, from the same commit, the
+  # shared space's four buses (desktop/pc_space.c); a job of its own beside Surge's, cached the same way, laid in the
+  # same Surge folder (it finds SurgeXTData there)
+  surge-fx:
+    runs-on: windows-2022
+    env:
+      SURGE_COMMIT: 78f07b152a9ff55d9357ed0b1f3053bf5c123254
+    steps:
+      - name: Surge XT Effects built before (by its commit)
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: surge-fx-build
+          key: surge-xt-effects-win-x64-${{ env.SURGE_COMMIT }}-v1
+      - name: Build Surge XT Effects (its VST3, Release)
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone https://github.com/surge-synthesizer/surge.git surge-src
+          if ($LASTEXITCODE) { throw "Surge clone failed" }
+          git -C surge-src checkout $env:SURGE_COMMIT
+          git -C surge-src submodule update --init --recursive
+          if ($LASTEXITCODE) { throw "Surge checkout failed" }
+          cmake -S surge-src -B surge-src/build -A x64 -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { throw "Surge configure failed" }
+          cmake --build surge-src/build --config Release --target surge-fx_VST3 --parallel 4
+          if ($LASTEXITCODE) { throw "Surge XT Effects build failed" }
+          New-Item -ItemType Directory -Force surge-fx-build | Out-Null
+          Copy-Item -Recurse "surge-src/build/surge_xt_products/Surge XT Effects.vst3" "surge-fx-build/Surge XT Effects.vst3"
+      - name: Surge XT Effects for NightClaw (beside Surge XT)
+        shell: pwsh
+        run: |
+          $o = "build/surge-fx/Surge"
+          New-Item -ItemType Directory -Force $o | Out-Null
+          Copy-Item -Recurse "surge-fx-build/Surge XT Effects.vst3" "$o/Surge XT Effects.vst3"
+          if (-not (Test-Path "$o/Surge XT Effects.vst3/Contents/x86_64-win/Surge XT Effects.vst3")) { throw "No Surge XT Effects module" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surge-xt-effects-windows
+          path: build/surge-fx/
   windows:
-    needs: [engine, surge]
+    needs: [engine, surge, surge-fx]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -142,6 +182,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: surge-xt-windows
+          path: build/nightclaw-pc
+      - uses: actions/download-artifact@v4
+        with:
+          name: surge-xt-effects-windows
           path: build/nightclaw-pc
       - name: Build Windows interface
         shell: pwsh

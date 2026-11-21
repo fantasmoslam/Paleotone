@@ -110,6 +110,18 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_slots();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_surge_start(byte[] path);
  public static int SurgeStart(string path){return pc_surge_start(Utf8z(path));}
+ // the shared space from Surge XT Effects (step 3, 21 November 2026, pc_space.c): Surge's Delay, Reverb 2 and Nimbus as
+ // NightClaw's echo, reverb and Cloud, its Phaser on the Drone; 0 started, -1 not (SpaceError says why; NightClaw's own
+ // space plays). Value and text: bus b's control k as Surge has it (b 0 echo, 1 reverb, 2 Cloud, 3 phaser)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_space_start(byte[] path);
+ public static int SpaceStart(string path){return pc_space_start(Utf8z(path));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_space_stop();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_space_surge();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_space_error();
+ public static string SpaceError(){return Utf8(pc_space_error());}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_space_text(int b,int k);
+ public static string SpaceText(int b,int k){return Utf8(pc_space_text(b,k));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern double pc_space_rms(int b);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_surge_engine();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_surge_stop();
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_param(int slot);

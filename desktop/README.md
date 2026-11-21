@@ -176,7 +176,7 @@ Surge's Pitch Bend Up and Down (at most 24). Surge's scene B moves with scene A.
 setting something in Surge's own window moves the knobs to match. The **Movement** and the performance sweeps move
 Surge's cutoff while the music plays (not while that track's Surge window is open: what you set there stays as set).
 NightClaw's own filter and envelope are not used on Surge tracks. The Level stays NightClaw's mix fader; the Vibrato
-reaches Surge as pitch bend; the reverb, echo and the Drone's phaser are still NightClaw's.
+reaches Surge as pitch bend.
 Of Surge's 3,563 factory and third-party patches, 2,716 have a low-pass for the Tone, 544 another kind of filter (the
 Tone moves that one), and 303 none in scene A (the Tone does nothing on them).
 
@@ -190,6 +190,32 @@ Each scene keeps its own patches: what each track's Surge sounds like when you l
 come back, and the project keeps every scene's patches. A project saved with Surge in another folder opens with the Surge
 beside this NightClaw and keeps its sounds. If the `Surge` folder is missing, the tracks play NightClaw's own voices and
 the Instrument page says so.
+
+### The space: Surge's effects
+
+The space every track shares is made of Surge's effects, from **Surge XT Effects** (Surge's effects as a plugin of their
+own, shipped beside Surge as `Surge\Surge XT Effects.vst3`). NightClaw loads four copies of it:
+
+- the **echo** is Surge's **Delay**. Its time is NightClaw's Time knob, in beats of the scene's tempo. Feedback sets
+  how long its repeats last, Width makes them ping-pong between left and right (at 0 they sit in the middle), Tone sets
+  how dark they are, Motion and Blur add a slow wow.
+- the **reverb** is Surge's **Reverb 2**. Size sets its decay (about 0.7 s to 11 s) and its room, Motion its modulation.
+  It starts dark: its highs are damped more than its lows.
+- the **Cloud** is Surge's **Nimbus** (its granular mode). Cloud sets how many grains there are and how much goes round
+  again.
+- the Drone's **Phaser** is Surge's **Phaser**, six stages, turning once in about 14 seconds.
+
+Every track's Reverb and Echo sends go into it as before, the Atmosphere, Skins and Calls included, and so do the
+performance effects: **Repeat** throws the Sequence in and raises the feedback, the grid's **Time** doubles the echo,
+**Tape stop** slows it, **Supernova** pushes its feedback, **Reverb** and **Wash** push more into the reverb, **Freeze**
+holds the Cloud, the **Shimmer** climbs in the reverb, and dub hold holds the echo, the reverb (64 s) and the Cloud. The
+sweeps stay on each track's own cutoff. Quiet lets the space ring out; a new project starts it silent. The patches' own
+effects are not changed. The knobs stay NightClaw's: scenes and projects keep them as before, and Surge's effects follow.
+
+Its levels were matched by measurement to about 2 dB under NightClaw's old space. The wet sound is about 0.7 ms later
+than before (Surge works in blocks of 32 samples). Supernova goes up to full feedback, not past it as the old tape echo
+could, and Blur is a wow on the repeats rather than the old smearing. If `Surge XT Effects.vst3` is missing, NightClaw's
+own space plays.
 
 Your own Surge patches and settings are saved inside `Surge\SurgeXTUserData` in NightClaw's folder. Copy that folder
 somewhere safe before replacing NightClaw's folder with a new build.
@@ -225,7 +251,7 @@ Run desktop/build.ps1 -Gcc C:/path/to/gcc.exe with native MinGW-w64 GCC. Without
 
 NightClaw.exe --self-test OUTPUT_DIRECTORY checks all thirty scenes both with and without direction, legacy planner, envelopes, project validation, conductor and phrase bank persistence (all four parts), the Lead bank's ideas in all thirty scenes, every part's bank phrases in all thirty scenes, and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
 
-desktop/test_plugins.c checks the VST3 host and the melodic tracks' plugin slots against a test instrument (desktop/vst3/test_synth.c), and, given a Surge XT build as its second argument, Surge on all four tracks (a patch by its file, a project from another folder). The self-test loads the test instrument from qa\ beside the exe when the build made one, and Surge from Surge\ when the build ships it. The CI builds Surge XT for Windows from a pinned commit and adds NightClaw's skin (desktop/surge/nightclaw_skin.py).
+desktop/test_plugins.c checks the VST3 host and the melodic tracks' plugin slots against a test instrument (desktop/vst3/test_synth.c), and, given a Surge XT build as its second argument, Surge on all four tracks (a patch by its file, a project from another folder); given Surge XT Effects as its third, the space from it (desktop/pc_space.c: each bus heard, each knob and performance effect on the Surge control it moves, scenes, saving). The self-test loads the test instrument from qa\ beside the exe when the build made one, and Surge from Surge\ when the build ships it. The CI builds Surge XT for Windows from a pinned commit and adds NightClaw's skin (desktop/surge/nightclaw_skin.py).
 
 desktop/test_conductor.c checks direction permissions and seeds. The Python integration check takes baseline DLL, new DLL, a real version-1 project and output folder; it compares original audio, directed output and project migration. It uses Python standard-library modules only. Automated checks establish behavior and compatibility, not a human listening assessment.
 

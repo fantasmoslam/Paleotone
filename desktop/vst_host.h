@@ -34,6 +34,8 @@ void vh_mod(vh_inst *p, float x);               /* 0..1 */
 void vh_tempo(vh_inst *p, double bpm);
 void vh_reset(vh_inst *p);                      /* every note let go and its sound stopped (its tails too) */
 int vh_process(vh_inst *p, float *l, float *r, int n);   /* n <= max_block; 1: it sounded (l and r written either way) */
+/* an effect (Surge XT Effects): il and ir its input (ir 0: il to both), its output to l and r; they may be the same */
+int vh_process_in(vh_inst *p, const float *il, const float *ir, float *l, float *r, int n);
 int vh_pending(const vh_inst *p);               /* 1: its editor's edits wait for a block (vh_process) to reach it */
 
 /* its parameters (the app's thread, but vh_param_live the engine's): k an index into its list, a
@@ -47,7 +49,8 @@ double vh_param_get(vh_inst *p, int k);
 int vh_param_text(vh_inst *p, int k, double v, char *out, int cap);
 void vh_param_live(vh_inst *p, int k, double v, int before_notes);   /* (before_notes 1: this block's notes wait for it) */
 void vh_param_show(vh_inst *p, int k, double v);   /* (the app's thread: its controller told, its editor shows it) */
-void vh_sync(vh_inst *p);                       /* (the app's thread: its controller told the processor's state now) */
+void vh_sync(vh_inst *p);
+void vh_param_retitle(vh_inst *p);              /* (the app's thread: titles read again; an effect's change with its type) */                       /* (the app's thread: its controller told the processor's state now) */
 
 /* its editor (Windows: parent an HWND; elsewhere none). vh_editor_open: 0 and its size in pixels, the window to be
  * that size inside; the plugin may ask for another (vh_editor_resized's callback) */

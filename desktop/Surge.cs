@@ -13,7 +13,10 @@ partial class NightClaw {
  // (no Surge beside the app: the melodic tracks play NightClaw's own voices, and the Instrument page says so)
  bool SurgeOn{get{return Engine.pc_surge_engine()!=0;}}
  bool SurgeTrack{get{return SurgeOn&&selected>=0&&selected<4;}}
- void StartSurge(){if(!Directory.Exists(SurgePlugin))return;Cursor=Cursors.WaitCursor;try{Engine.SurgeStart(SurgePlugin);}finally{Cursor=Cursors.Default;}}
+ static string SurgeEffects{get{return Path.Combine(SurgeDir,"Surge XT Effects.vst3");}}
+ // (with it, Surge XT Effects as the shared space, once: the echo, reverb, Cloud and the Drone's phaser; none beside the
+ // app, NightClaw's own space plays)
+ void StartSurge(){if(!Directory.Exists(SurgePlugin))return;Cursor=Cursors.WaitCursor;try{Engine.SurgeStart(SurgePlugin);if(Engine.pc_space_surge()==0&&Directory.Exists(SurgeEffects))Engine.SpaceStart(SurgeEffects);}finally{Cursor=Cursors.Default;}}
  // ---- the patch library: Surge's own folders, as its patch browser shows them
  sealed class SurgePatchFile{public string Name,Category,Author,File;public string Shown{get{return Author==null?Name:Name+" ("+Author+")";}}}
  static List<SurgePatchFile> surgeLib;static List<string> surgeCats;

@@ -28,6 +28,7 @@ extern void en_desktop_lead_note(int note,int velocity);
 extern void en_desktop_lead_bend(float semis);
 static pc_planner planner;
 #include "pc_plugins.c"                           /* (each melodic track's plugin slot, its Surge, 20 November 2026) */
+#include "pc_space.c"                             /* (the shared space from Surge XT Effects, 21 November 2026) */
 static void tools_release(void);
 static void tools_init(void);
 static void release_note(void);
@@ -126,7 +127,7 @@ API void pc_init(void){
  if(!guard_ready){InitializeCriticalSection(&guard);guard_ready=1;}
 #endif
  plugins_init();
- pc_lock();en_init();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
+ pc_lock();en_init();space_quiet();tools_init();project_defaults();project_piece(2);proj.par[P_LVOICE]=3;
  pc_planner_init(&planner);direction=(pc_direction){0,70,85,7391,70};apply_direction();memset(bank_share,0,sizeof bank_share);apply_bank();cast_all_factory();saurus_all_clear();en_desktop_direction_reset();playing=0;manual_note=-1;project_apply();apply_cast();apply_saurus();en_regrow();en_play(0);en_lead_auto(1);reset_clock();flush();pc_unlock();
 }
 API int pc_scene_count(void){return NPIECES;}

@@ -439,4 +439,36 @@ int en_envelope_custom(int layer);
 void en_saurus(int layer, int k, int value); /* NightClaw PC: SAURUS's control k on the layer's SAURUS voice (pt.h) */
 void en_saurus_call(int slot, int k, int value); /* and on the creature calls: the scene's cast's slot (0 its own, 1, 2) */
 void en_desktop_surge(int on);                  /* NightClaw PC: 1: every melodic track plays its Surge (pt.h PT_NPL) */
+/* NightClaw PC, step 3 (21 November 2026): the shared space from Surge XT Effects (desktop/pc_space.c), one plugin a
+ * bus: the echo Surge's Delay, the plate Surge's Reverb 2, the Cloud Surge's Nimbus, the Drone's phaser Surge's Phaser.
+ * amb.c still makes what goes into them (every track's sends, the throws, Wash, the Shimmer's octave) and mixes what
+ * comes out; each bus's controls, as amb.c sets them once a chunk (en_space), are moved onto the plugin's own by
+ * pc_space.c. A bus runs in blocks of EN_SB_BLOCK through a FIFO (its wet that much later: 0.7 ms). fn processes bus b
+ * (the engine's thread, under its lock): its input il, ir to l, r (n 0: the bus reset, its tails gone); mask: the buses it has (a bus not in it: amb.c's own
+ * processor). en_desktop_space(0, 0): amb.c's own, all of them (set under the engine's lock) */
+enum { EN_SB_ECHO, EN_SB_REVERB, EN_SB_CLOUD, EN_SB_PHASER, EN_NSB };
+#define EN_SB_BLOCK 32
+typedef int (*en_space_fn)(int b, const float *il, const float *ir, float *l, float *r, int n);
+void en_desktop_space(en_space_fn fn, unsigned mask);
+typedef struct {
+    float echo_s;                                /* the echo: its time, seconds (Time, the tempo, the grid's Time and
+                                                  * Tape stop, eased as the tape's) */
+    float echo_fb;                               /* its gain a repeat, 0..1 (Feedback; Repeat, Dub, Supernova; 1 in dub
+                                                  * hold) */
+    float echo_pp;                               /* ping-pong 0..1 (Width): what goes round crosses to the other side */
+    float echo_lo, echo_hi;                      /* its repeats' band, Hz (the band-pass moving with Motion and the
+                                                  * sweep; Tone its top) */
+    float echo_mod;                              /* the repeats' wow and blur, cents (Motion, Blur) */
+    float rev_decay;                             /* the reverb: its decay, seconds (Size; 64 in dub hold) */
+    float rev_size;                              /* its room, 0..1 (Size) */
+    float rev_mod;                               /* its modulation, 0..1 (Motion) */
+    float cl_density;                            /* the Cloud: its grains, 0..1 (Cloud, Freeze) */
+    float cl_freeze;                             /* its freeze, 0..1 (Freeze; 1 in dub hold) */
+    float cl_feedback;                           /* what goes round, 0..1 (Cloud) */
+    float ph_mix;                                /* the Drone's phaser: its mix, 0..1 (the Phaser knob) */
+    float ph_fb;                                 /* its feedback, 0..1 */
+    float rms[EN_NSB];                           /* each bus's output (the phaser's: the Drone after it), its RMS over
+                                                  * about 50 ms, either space's (for the tests) */
+} en_space_t;
+extern en_space_t en_space;
 #endif

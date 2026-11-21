@@ -16,7 +16,11 @@
  *       -o "plug/NightClaw Test Synth.vst3/Contents/x86_64-linux/NightClaw Test Synth.so" desktop/vst3/test_synth.c -lm
  *   gcc -O2 -std=gnu99 -Wall -Wextra -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o test_plugins \
  *       desktop/test_plugins.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c ptd.o -ldl -lm
- *   test_plugins "plug/NightClaw Test Synth.vst3" ["Surge XT.vst3"] */
+ *   test_plugins "plug/NightClaw Test Synth.vst3" ["Surge XT.vst3" ["Surge XT Effects.vst3"]]
+ * With Surge XT Effects too (step 3): the space from it, each bus measured with the music in it and each send taken
+ * away; every Space and Echo knob, Time with the tempo, the grid's Time, Tape stop, Repeat, Supernova, Reverb throw,
+ * Wash, Freeze and dub hold read back from the Surge control each moves; Quiet; a project saved and loaded; scenes;
+ * NightClaw's own space when the effects go. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdint.h>
@@ -38,6 +42,8 @@ void pc_plug_gain_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); 
 void pc_play(int); void pc_render(float *, int); int pc_plug_preset(int, const char *); const char *pc_plug_patch(int);
 int pc_plug_mapped(int); int pc_plug_pull(int); double pc_plug_value(int, const char *); double pc_plug_sent(int); const char *pc_plug_value_text(int, const char *);
 void pc_value_text(int, int, char *); int pc_envelope_get(int, int); int pc_min(int); int pc_max(int);
+int pc_space_start(const char *); void pc_space_stop(void); int pc_space_surge(void); const char *pc_space_error(void);
+double pc_space_value(int, int); const char *pc_space_text(int, int); double pc_space_rms(int);
 
 void en_desktop_lead_note(int note, int velocity);
 void en_desktop_lead_bend(float semis);
@@ -842,6 +848,246 @@ static void surge_controls(const char *path)
               pc_get(P_LTONE), pc_plug_bend_get(2), pc_envelope_get(2, 0));
     }
 }
+
+/* ---- step 3: the shared space, Surge XT Effects' Delay, Reverb 2, Nimbus and Phaser (pc_space.c) */
+static double sp_rms[EN_NSB];
+static void sp_run(double secs)                   /* (the piece playing: each bus's mean level over secs) */
+{
+    static float f[512];
+    double a[EN_NSB] = {0};
+    int b, k, m = 0;
+    for (b = 0; b < (int)(secs * SR / 256); b++) {
+        pc_render(f, 256);
+        if (b % 8 == 7) {
+            for (k = 0; k < EN_NSB; k++)
+                a[k] += pc_space_rms(k) * pc_space_rms(k);
+            m++;
+        }
+    }
+    for (k = 0; k < EN_NSB; k++)
+        sp_rms[k] = sqrt(a[k] / (m ? m : 1));
+}
+static void sp_quiet(double secs) { static float f[512]; int b; for (b = 0; b < (int)(secs * SR / 256); b++) pc_render(f, 256); }
+static double sp_num(int b, int k)                /* (a control as Surge writes it: seconds, Hz, %, cents) */
+{
+    const char *t = pc_space_text(b, k);
+    double v = atof(t);
+    return strstr(t, " ms") ? v / 1000.0 : strstr(t, "kHz") ? v * 1000.0 : v;
+}
+static void space(const char *surge, const char *fx)
+{
+    static const char *const BUS[EN_NSB] = {"echo", "reverb", "Cloud", "Drone phaser"};
+    double on, t1, t2, a, b2;
+    int k, sc;
+    static uint8_t keep[1 << 21];
+    int len;
+    const int fails0 = fails;
+    pc_init();
+    pc_scene(0);
+    CHECK(pc_surge_start(surge) == 0, "Surge on every track");
+    CHECK(pc_space_start(fx) == 0 && pc_space_surge(), "the space isn't Surge's: %s", pc_space_error());
+    CHECK(pc_space_start("/nonexistent/Surge XT Effects.vst3") != 0 && pc_space_error()[0] && pc_space_surge(),
+          "a missing effects plugin isn't refused with its reason, the space kept");
+    /* each bus is the effect it should be (its controls read back by their names) */
+    CHECK(strstr(pc_space_text(EN_SB_ECHO, 1), "s") != 0, "the echo's time reads \"%s\"", pc_space_text(EN_SB_ECHO, 1));
+    CHECK(strstr(pc_space_text(EN_SB_PHASER, 4), "6 stages") != 0, "the phaser has \"%s\", not 6 stages", pc_space_text(EN_SB_PHASER, 4));
+    CHECK(strstr(pc_space_text(EN_SB_CLOUD, 0), "Granularizer") != 0, "the Cloud is \"%s\"", pc_space_text(EN_SB_CLOUD, 0));
+    pc_scene(3);
+    pc_set(P_CHORD, 70), pc_set(P_ECHO, 60), pc_set(P_REVERB, 60), pc_set(P_CLOUD, 40), pc_set(P_PHASER, 50);
+    pc_set(P_DRECHO, 60), pc_set(P_SQECHO, 60), pc_set(P_LDECHO, 60);
+    pc_play(1);
+    sp_run(20.0);
+    for (k = 0; k < EN_NSB; k++)
+        CHECK(sp_rms[k] > 1e-5, "the %s bus is silent (%g)", BUS[k], sp_rms[k]);
+    printf("  space, scene 4: echo %.1f, reverb %.1f, Cloud %.1f dB; the Drone %.1f dB\n", db(sp_rms[0], 1), db(sp_rms[1], 1), db(sp_rms[2], 1), db(sp_rms[3], 1));
+    /* the sends: each bus's own knob takes it away */
+    on = sp_rms[EN_SB_ECHO];
+    pc_set(P_ECHO, 0), pc_set(P_DRECHO, 0), pc_set(P_SQECHO, 0), pc_set(P_S2ECHO, 0), pc_set(P_LDECHO, 0), pc_set(P_NECHO, 0);
+    sp_run(10.0);                                 /* (its repeats die away, then measured) */
+    sp_run(6.0);
+    CHECK(db(sp_rms[EN_SB_ECHO], on) < -20.0, "Echo 0 leaves the echo bus at %.1f dB", db(sp_rms[EN_SB_ECHO], on));
+    pc_set(P_ECHO, 60), pc_set(P_DRECHO, 60), pc_set(P_SQECHO, 60), pc_set(P_LDECHO, 60);
+    on = sp_rms[EN_SB_CLOUD];
+    sp_run(6.0);
+    on = sp_rms[EN_SB_CLOUD];
+    pc_set(P_CLOUD, 0);
+    sp_run(8.0);
+    sp_run(6.0);
+    CHECK(db(sp_rms[EN_SB_CLOUD], on) < -20.0, "Cloud 0 leaves the Cloud at %.1f dB", db(sp_rms[EN_SB_CLOUD], on));
+    pc_set(P_CLOUD, 40);
+    on = sp_rms[EN_SB_REVERB];
+    sp_run(6.0);
+    on = sp_rms[EN_SB_REVERB];
+    pc_set(P_REVERB, 0), pc_set(P_CLOUD, 0);
+    sp_run(14.0);                                 /* (its tail, up to ~11 s, dies away) */
+    sp_run(6.0);
+    CHECK(db(sp_rms[EN_SB_REVERB], on) < -20.0, "Reverb 0 leaves the reverb at %.1f dB", db(sp_rms[EN_SB_REVERB], on));
+    pc_set(P_REVERB, 60), pc_set(P_CLOUD, 40);
+    /* the echo: its time the tempo's (Time in beats), its feedback, ping-pong, its band, its wow */
+    sp_run(1.0);
+    pc_set(P_TEMPO, 60);
+    sp_run(4.0);
+    t1 = sp_num(EN_SB_ECHO, 1);
+    pc_set(P_TEMPO, 120);
+    sp_run(4.0);
+    t2 = sp_num(EN_SB_ECHO, 1);
+    CHECK(fabs(t2 / t1 - 0.5) < 0.02, "the tempo doubled: the echo's time %.3f s from %.3f s, not half", t2, t1);
+    CHECK(fabs(sp_num(EN_SB_ECHO, 2) - t2) < 1e-3, "the echo's right time %.3f s, not the left's", sp_num(EN_SB_ECHO, 2));
+    pc_set(P_ETIME, 1);
+    sp_run(4.0);
+    t1 = sp_num(EN_SB_ECHO, 1);
+    pc_set(P_ETIME, 4);
+    sp_run(5.0);
+    CHECK(sp_num(EN_SB_ECHO, 1) > t1 * 1.4, "Time 1 to 4: the echo %.3f s from %.3f s", sp_num(EN_SB_ECHO, 1), t1);
+    en_fx(1u << EN_FX_TIME);                      /* the grid's Time: twice as long (eased, the tape's way) */
+    t1 = sp_num(EN_SB_ECHO, 1);
+    sp_run(12.0);
+    CHECK(fabs(sp_num(EN_SB_ECHO, 1) / t1 - 2.0) < 0.1 || fabs(sp_num(EN_SB_ECHO, 1) / t1 - 0.5) < 0.05, "the grid's Time: the echo %.3f s from %.3f s", sp_num(EN_SB_ECHO, 1), t1);
+    en_fx(0);
+    sp_run(12.0);
+    en_fx(1u << EN_FX_TAPESTOP);                  /* Tape stop: slowing, longer */
+    t1 = sp_num(EN_SB_ECHO, 1);
+    sp_run(1.5);
+    CHECK(sp_num(EN_SB_ECHO, 1) > t1 * 1.5, "Tape stop: the echo %.3f s from %.3f s", sp_num(EN_SB_ECHO, 1), t1);
+    en_fx(0);
+    sp_run(10.0);
+    pc_set(P_FEEDBACK, 20);
+    sp_run(1.0);
+    a = sp_num(EN_SB_ECHO, 4);                    /* (Width 50: it ping-pongs, the feedback all crossing over) */
+    CHECK(sp_num(EN_SB_ECHO, 3) < 0.5, "Width 50: the echo's own feedback %.2f %%, not ping-pong's 0", sp_num(EN_SB_ECHO, 3));
+    pc_set(P_FEEDBACK, 90);
+    sp_run(1.0);
+    b2 = sp_num(EN_SB_ECHO, 4);
+    CHECK(b2 > a + 10.0, "Feedback 20 to 90: the echo's crossfeed %.1f %% from %.1f %%", b2, a);
+    en_fx(1u << EN_FX_REPEAT);                    /* Repeat: more of it */
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_ECHO, 4) > b2 + 3.0, "Repeat: the echo's feedback %.1f %% from %.1f %%", sp_num(EN_SB_ECHO, 4), b2);
+    en_fx(1u << EN_FX_SUPERNOVA);                 /* (Supernova: +0.35 a repeat, as the tape's) */
+    sp_run(1.5);
+    CHECK(sp_num(EN_SB_ECHO, 4) > b2 + 8.0, "Supernova: the echo's feedback %.1f %% from %.1f %%", sp_num(EN_SB_ECHO, 4), b2);
+    en_fx(0);
+    sp_run(1.0);
+    pc_set(P_EWIDTH, 0);
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_ECHO, 4) < 0.5 && sp_num(EN_SB_ECHO, 3) > 10.0, "Width 0: the echo's crossfeed %.1f %%, its own %.1f %%", sp_num(EN_SB_ECHO, 4), sp_num(EN_SB_ECHO, 3));
+    pc_set(P_EWIDTH, 50), pc_set(P_FEEDBACK, 45);
+    pc_set(P_ETONE, 20);
+    sp_run(0.5);
+    a = sp_num(EN_SB_ECHO, 6);
+    pc_set(P_ETONE, 80);
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_ECHO, 6) > a * 1.5, "Tone 20 to 80: the echo's top %.0f Hz from %.0f Hz", sp_num(EN_SB_ECHO, 6), a);
+    pc_set(P_ETONE, 50), pc_set(P_EBLUR, 0), pc_set(P_MOTION, 0);
+    sp_run(0.5);
+    a = sp_num(EN_SB_ECHO, 8);
+    pc_set(P_EBLUR, 100);
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_ECHO, 8) > a + 10.0, "Blur 0 to 100: the echo's wow %.1f cents from %.1f", sp_num(EN_SB_ECHO, 8), a);
+    pc_set(P_EBLUR, 50);
+    /* the reverb: Size its decay and room, Motion its modulation */
+    a = sp_num(EN_SB_REVERB, 5);
+    pc_set(P_MOTION, 100);
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_REVERB, 5) > a + 20.0, "Motion 0 to 100: the reverb's modulation %.0f %% from %.0f %%", sp_num(EN_SB_REVERB, 5), a);
+    pc_set(P_SIZE, 10);
+    sp_run(8.0);
+    a = sp_num(EN_SB_REVERB, 2), b2 = sp_num(EN_SB_REVERB, 1);
+    pc_set(P_SIZE, 90);
+    sp_run(8.0);
+    CHECK(sp_num(EN_SB_REVERB, 2) > 3.0 * a && sp_num(EN_SB_REVERB, 1) > b2 + 20.0, "Size 10 to 90: the reverb's decay %.2f s from %.2f s, its room %.0f %% from %.0f %%",
+          sp_num(EN_SB_REVERB, 2), a, sp_num(EN_SB_REVERB, 1), b2);
+    CHECK(sp_num(EN_SB_REVERB, 7) >= 50.0, "the reverb's HF damping %.0f %%: not dark", sp_num(EN_SB_REVERB, 7));
+    /* Reverb throw and Wash: more into it */
+    pc_set(P_SIZE, 50);
+    sp_run(6.0);
+    on = sp_rms[EN_SB_REVERB];
+    en_fx(1u << EN_FX_REVERB);
+    sp_run(3.0);
+    CHECK(db(sp_rms[EN_SB_REVERB], on) > 3.0, "Reverb throw: the reverb %.1f dB up only", db(sp_rms[EN_SB_REVERB], on));
+    en_fx(0);
+    sp_run(6.0);
+    on = sp_rms[EN_SB_REVERB];
+    en_fx(1u << EN_FX_WASH);
+    sp_run(3.0);
+    CHECK(db(sp_rms[EN_SB_REVERB], on) > 3.0, "Wash: the reverb %.1f dB up only", db(sp_rms[EN_SB_REVERB], on));
+    en_fx(0);
+    /* the Cloud: Cloud its grains, Freeze its freeze; dub hold holds all three */
+    pc_set(P_CLOUD, 10);
+    sp_run(1.0);
+    a = sp_num(EN_SB_CLOUD, 5);
+    pc_set(P_CLOUD, 90);
+    sp_run(1.0);
+    CHECK(sp_num(EN_SB_CLOUD, 5) > a + 15.0 && sp_num(EN_SB_CLOUD, 5) > 0.0, "Cloud 10 to 90: its grains %.0f %% from %.0f %%", sp_num(EN_SB_CLOUD, 5), a);
+    pc_set(P_CLOUD, 40);
+    CHECK(sp_num(EN_SB_CLOUD, 8) < 0.05, "the Cloud's freeze %.2f with nothing held", sp_num(EN_SB_CLOUD, 8));
+    en_fx(1u << EN_FX_FREEZE);
+    sp_run(1.0);
+    CHECK(sp_num(EN_SB_CLOUD, 8) > 0.95, "Freeze: the Cloud's freeze %.2f", sp_num(EN_SB_CLOUD, 8));
+    en_fx(0);
+    sp_run(1.0);
+    en_freeze(1);                                 /* dub hold */
+    sp_run(1.0);
+    CHECK(sp_num(EN_SB_ECHO, 3) + sp_num(EN_SB_ECHO, 4) > 99.0 && sp_num(EN_SB_REVERB, 2) > 60.0 && sp_num(EN_SB_CLOUD, 8) > 0.99,
+          "dub hold: the echo's feedback %.0f+%.0f %%, the reverb's decay %.1f s, the Cloud's freeze %.2f", sp_num(EN_SB_ECHO, 3), sp_num(EN_SB_ECHO, 4), sp_num(EN_SB_REVERB, 2), sp_num(EN_SB_CLOUD, 8));
+    en_freeze(0);
+    sp_run(1.0);
+    /* the Drone's phaser: the knob its mix */
+    pc_set(P_PHASER, 0);
+    sp_run(0.5);
+    CHECK(sp_num(EN_SB_PHASER, 11) < 0.5, "Phaser 0: its mix %.1f %%", sp_num(EN_SB_PHASER, 11));
+    pc_set(P_PHASER, 100);
+    sp_run(0.5);
+    CHECK(fabs(sp_num(EN_SB_PHASER, 11) - 50.0) < 1.0 && sp_num(EN_SB_PHASER, 8) > 20.0, "Phaser 100: its mix %.1f %%, feedback %.1f %%", sp_num(EN_SB_PHASER, 11), sp_num(EN_SB_PHASER, 8));
+    pc_set(P_PHASER, 50);
+    /* Quiet lets the space ring out, as NightClaw's own; a new start (pc_init) has no tails; every bus still its effect */
+    {
+        double was[EN_NSB];
+        sp_run(3.0);
+        memcpy(was, sp_rms, sizeof was);
+        pc_panic();
+        en_mute(~0u);                             /* (nothing more into it: only what rings) */
+        sp_run(0.3);
+        CHECK(db(sp_rms[EN_SB_REVERB], was[EN_SB_REVERB]) > -20.0, "Quiet cuts the reverb's tail (%.1f dB)", db(sp_rms[EN_SB_REVERB], was[EN_SB_REVERB]));
+        pc_init();
+        en_mute(~0u);
+        sp_run(0.3);
+        for (k = 0; k < EN_NSB - 1; k++)
+            CHECK(sp_rms[k] < 1e-6, "a new start leaves the %s at %.1f dB", BUS[k], db(sp_rms[k], 1));
+        en_mute(0);
+    }
+    CHECK(pc_space_surge() && strstr(pc_space_text(EN_SB_REVERB, 2), "s") != 0 && strstr(pc_space_text(EN_SB_PHASER, 4), "6 stages") != 0,
+          "after a new start, the reverb's decay reads \"%s\", the phaser's stages \"%s\"", pc_space_text(EN_SB_REVERB, 2), pc_space_text(EN_SB_PHASER, 4));
+    /* scenes and saving: the knobs are NightClaw's, kept as they are; Surge's follow them */
+    pc_set(P_SIZE, 20);
+    sp_run(10.0);
+    a = sp_num(EN_SB_REVERB, 2);
+    len = pc_save(keep, sizeof keep);
+    CHECK(len > 0, "the project didn't save");
+    pc_set(P_SIZE, 95);
+    sp_run(10.0);
+    CHECK(sp_num(EN_SB_REVERB, 2) > 2.0 * a, "Size 95: decay %.2f s", sp_num(EN_SB_REVERB, 2));
+    CHECK(pc_load(keep, len) == 0, "the project didn't load");
+    sp_run(10.0);
+    CHECK(fabs(sp_num(EN_SB_REVERB, 2) / a - 1.0) < 0.08, "loaded: the reverb's decay %.2f s, saved at %.2f s", sp_num(EN_SB_REVERB, 2), a);
+    for (sc = 0; sc < 3; sc++) {                  /* each scene's Size its reverb's */
+        pc_scene(sc);
+        sp_run(10.0);
+        t1 = 0.7 * pow(2.0, 8.9 * (0.45 * pc_get(P_SIZE) / 100.0));
+        CHECK(fabs(sp_num(EN_SB_REVERB, 2) / t1 - 1.0) < 0.1, "scene %d, Size %d: the reverb's decay %.2f s, not %.2f s", sc + 1, pc_get(P_SIZE), sp_num(EN_SB_REVERB, 2), t1);
+    }
+    /* NightClaw's own space back when the effects go */
+    pc_space_stop();
+    CHECK(!pc_space_surge(), "the space still Surge's after it stopped");
+    pc_set(P_ECHO, 60), pc_set(P_REVERB, 60);
+    pc_play(1);
+    sp_run(8.0);
+    CHECK(sp_rms[EN_SB_REVERB] > 1e-5, "NightClaw's own reverb silent after the effects went (%g)", sp_rms[EN_SB_REVERB]);
+    pc_play(0);
+    pc_panic();
+    if (fails == fails0)
+        printf("ok: the space from Surge XT Effects: its Delay, Reverb 2, Nimbus and Phaser on the four buses, each heard and each send taking it away; every Space and Echo knob, the tempo, the grid's Time and Tape stop, Repeat, Supernova, Reverb throw, Wash, Freeze and dub hold on the controls they move; Quiet rings out, a new start doesn't; saved, loaded and in each scene; NightClaw's own space when it goes\n");
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "build/host/plug/NightClaw Test Synth.vst3";
@@ -861,6 +1107,13 @@ int main(int argc, char **argv)
         other(argv[2]);
         if (surge)
             surge_engine(surge), surge_controls(surge);
+        if (surge && argc > 3) {
+            char *fx = realpath(argv[3], 0);
+            CHECK(fx != 0, "no Surge XT Effects at %s", argv[3]);
+            if (fx)
+                space(surge, fx);
+            free(fx);
+        }
         free(surge);
     }
     printf("%d checks, %s\n", checks, fails ? "FAILED" : "all passed");
