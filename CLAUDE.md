@@ -29,6 +29,13 @@ Standing preferences from Dylan, the owner. Follow them in every session.
   stays as a tool to see which scenes a change touched, not as a rule that renders must match.
 - Don't send test renders to prove a sound change unless Dylan asks; he can hear it from a description.
 
+## Testing and honesty (Dylan, 21 November 2026: "this isn't enterprise software, it's a synth toy")
+- Scale testing to the change. Run only the tests and CI jobs a change can affect. Never let slow checks hold up a build
+  Dylan can try: the Windows build must not wait on the long sound tests. Make checks report every problem in one pass,
+  not one failure per run.
+- If a run will take more than about 15 minutes, or has to be repeated, tell Dylan up front why and offer a faster way.
+- Never leave out important details. Say plainly what is slow, failing, risky or being retried, and why.
+
 ## Working style
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
 - This is a personal project, not a product for sale. Nothing is distributed and the repo is private, so don't
