@@ -62,10 +62,13 @@ partial class NightClaw {
   var w=new[]{surge?new ColumnStyle(SizeType.Absolute,0):new ColumnStyle(SizeType.Percent,calls?34:100),
    calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),calls?new ColumnStyle(SizeType.Percent,33):new ColumnStyle(SizeType.Absolute,0),
    surge?new ColumnStyle(SizeType.Percent,44):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Percent,56):new ColumnStyle(SizeType.Absolute,0),surge?new ColumnStyle(SizeType.Absolute,104):new ColumnStyle(SizeType.Absolute,0)};
-  voiceRow.ColumnStyles[0]=new ColumnStyle(SizeType.Absolute,surge?96:140);   /* (room for a category's whole name at the smallest window) */
-  for(int i=0;i<6;i++)voiceRow.ColumnStyles[1+i]=w[i];
+  voiceRow.SuspendLayout();   /* (one layout, and only the columns that change: each change redrew the row) */
+  SetColumn(0,new ColumnStyle(SizeType.Absolute,surge?96:140));   /* (room for a category's whole name at the smallest window) */
+  for(int i=0;i<6;i++)SetColumn(1+i,w[i]);
   voice.Visible=!surge;for(int s=0;s<2;s++)castCombos[s].Visible=calls;surgeCat.Visible=surgePatch.Visible=surgeOpen.Visible=surge;
   if(surge)voiceLabel.Text="Patch";   /* (one line in the label cell) */
   instrumentHint.Text=!SurgeOn&&selected<4?"Surge XT is not in NightClaw's folder: these are NightClaw's own voices.":"Hover to learn. Arrow keys make small changes.";
+  voiceRow.ResumeLayout(true);
   if(surge)RefreshSurgeRow();}
+ void SetColumn(int i,ColumnStyle c){var o=voiceRow.ColumnStyles[i];if(o.SizeType!=c.SizeType||o.Width!=c.Width)voiceRow.ColumnStyles[i]=c;}
 }

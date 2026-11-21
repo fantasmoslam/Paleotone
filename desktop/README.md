@@ -164,6 +164,10 @@ loads a copy of Surge on each melodic track: the **Drone** (its chords too), the
 **Sequence 2**. NightClaw still writes the music (the Conductor, the phrases, the scenes); Surge makes those tracks'
 sound. The Atmosphere, the Skin drums and the Creature calls keep NightClaw's own sounds.
 
+A track that has no patch yet (a new project, or one saved before Surge) starts on a dark factory patch, not Surge's
+own bare saw (Init Saw): the Drone on **Pad 1**, the Sequence on **Calm**, the Lead on **Classical** and Sequence 2 on
+**Sub 1**. A project that chose its patches keeps them.
+
 On the Instrument page a melodic track's row is its **Surge patch**: a category, then a patch (Surge's factory patches,
 the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Editor** opens
 that track's Surge in its own window, in NightClaw's colours (Surge's dark skin, recoloured), where everything Surge has

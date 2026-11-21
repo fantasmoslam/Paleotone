@@ -12,6 +12,15 @@ static class Ui {
  public static void Fill(Graphics g,RectangleF r,Color c,float radius){using(var p=Round(r,radius))using(var b=new SolidBrush(c))g.FillPath(b,p);}
  public static void Outline(Graphics g,RectangleF r,Color c,float radius){using(var p=Round(r,radius))using(var pen=new Pen(c))g.DrawPath(pen,p);}
  public static void Text(Graphics g,string s,Font f,Color c,Rectangle r,TextFormatFlags flags){TextRenderer.DrawText(g,s,f,r,c,flags|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);}
+ // Changes to c and everything in it drawn once, when all are made (Dylan, 21 November 2026: the pages and the
+ // Instrument row flickered, drawn a piece at a time over what was there): Windows holds its picture meanwhile.
+ [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+ [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h,IntPtr rect,IntPtr rgn,uint flags);
+ static readonly System.Collections.Generic.HashSet<Control> held=new System.Collections.Generic.HashSet<Control>();
+ // (only a control on screen: Windows' redraw switch, turned back on, would show a hidden one)
+ public static bool Freeze(Control c){if(c==null||!c.IsHandleCreated||!c.Visible||held.Contains(c)||Environment.OSVersion.Platform!=PlatformID.Win32NT)return false;held.Add(c);SendMessage(c.Handle,0xB,IntPtr.Zero,IntPtr.Zero);return true;}
+ public static void Thaw(Control c){if(c==null||!held.Remove(c)||!c.IsHandleCreated)return;SendMessage(c.Handle,0xB,(IntPtr)1,IntPtr.Zero);RedrawWindow(c.Handle,IntPtr.Zero,IntPtr.Zero,0x0001|0x0004|0x0080|0x0100|0x0400);}   /* (invalidate, erase, its children, now, its frame) */
+ public static void Hold(Control c,Action change){bool f=Freeze(c);try{change();}finally{if(f)Thaw(c);}}
  public static void DarkScroll(Control c){if(Environment.OSVersion.Platform!=PlatformID.Win32NT)return;try{SetWindowTheme(c.Handle,"DarkMode_Explorer",null);}catch{}}
  [DllImport("gdi32.dll")]static extern IntPtr AddFontMemResourceEx(IntPtr p,uint size,IntPtr reserved,ref uint count);
  [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)]static extern int SetWindowTheme(IntPtr h,string app,string id);
@@ -59,10 +68,23 @@ sealed class Fader:Control {
 sealed class SoftCombo:ComboBox {
  public string Placeholder="";   // shown, dimmed, while the list is empty
  public SoftCombo(){DropDownStyle=ComboBoxStyle.DropDownList;DrawMode=DrawMode.OwnerDrawFixed;FlatStyle=FlatStyle.Flat;ItemHeight=28;BackColor=Ui.Card;ForeColor=Ui.Ink;Font=Ui.Font(10);Margin=new Padding(3);DropDownHeight=320;}
- protected override void OnDrawItem(DrawItemEventArgs e){if(e.Index<0)return;bool active=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(active?Color.FromArgb(65,25,40):Ui.Card))e.Graphics.FillRectangle(b,e.Bounds);Ui.Text(e.Graphics,GetItemText(Items[e.Index]),Font,Enabled?Ui.Ink:Ui.Muted,e.Bounds,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);}
+ protected override void OnDrawItem(DrawItemEventArgs e){if((e.State&DrawItemState.ComboBoxEdit)!=0){PaintNow();return;}if(e.Index<0)return;bool active=(e.State&DrawItemState.Selected)!=0;using(var b=new SolidBrush(active?Color.FromArgb(65,25,40):Ui.Card))e.Graphics.FillRectangle(b,e.Bounds);Ui.Text(e.Graphics,GetItemText(Items[e.Index]),Font,Enabled?Ui.Ink:Ui.Muted,e.Bounds,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);}
  protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);Ui.DarkScroll(this);}
  void PaintClosed(Graphics g){g.SmoothingMode=SmoothingMode.AntiAlias;g.SetClip(ClientRectangle);using(var back=new SolidBrush(Parent==null?Ui.Bg:Parent.BackColor))g.FillRectangle(back,ClientRectangle);var r=new RectangleF(1,1,Width-3,Height-3);Ui.Fill(g,r,Ui.Card,9);Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,9);bool empty=SelectedIndex<0&&Items.Count==0&&Placeholder!="";Ui.Text(g,SelectedIndex>=0?GetItemText(SelectedItem):empty?Placeholder:Text,Font,Enabled&&!empty?Ui.Ink:Ui.Muted,new Rectangle(9,1,Math.Max(1,Width-36),Height-2),TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);using(var p=new Pen(Ui.Muted,1.5f))g.DrawLines(p,new[]{new Point(Width-23,Height/2-2),new Point(Width-18,Height/2+3),new Point(Width-13,Height/2-2)});}
- protected override void WndProc(ref Message m){if((m.Msg==0x317||m.Msg==0x318)&&IsHandleCreated){using(var g=Graphics.FromHdc(m.WParam))PaintClosed(g);m.Result=IntPtr.Zero;return;}base.WndProc(ref m);if(m.Msg==0xF&&IsHandleCreated)using(var g=Graphics.FromHwnd(Handle))PaintClosed(g);}
+ // Drawn once, NightClaw's way only, through a buffer (Windows' own box, drawn first and then covered, flickered):
+ // a paint, a print, and the box's text Windows draws itself when the choice changes.
+ [DllImport("user32.dll")] static extern bool ValidateRect(IntPtr h,IntPtr rect);
+ void PaintBuffered(Graphics target){if(Width<=0||Height<=0)return;using(var buf=BufferedGraphicsManager.Current.Allocate(target,ClientRectangle)){PaintClosed(buf.Graphics);buf.Render(target);}}
+ void PaintNow(){if(!IsHandleCreated)return;using(var g=Graphics.FromHwnd(Handle))PaintBuffered(g);}
+ protected override void WndProc(ref Message m){
+  if((m.Msg==0x317||m.Msg==0x318)&&IsHandleCreated){using(var g=Graphics.FromHdc(m.WParam))PaintClosed(g);m.Result=IntPtr.Zero;return;}
+  if(m.Msg==0x14&&IsHandleCreated){m.Result=(IntPtr)1;return;}   /* (no background of Windows' first) */
+  if(m.Msg==0xF&&IsHandleCreated){if(m.WParam!=IntPtr.Zero)using(var g=Graphics.FromHdc(m.WParam))PaintBuffered(g);else{PaintNow();ValidateRect(Handle,IntPtr.Zero);}m.Result=IntPtr.Zero;return;}
+  base.WndProc(ref m);}
+ protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+ protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+ protected override void OnEnabledChanged(EventArgs e){base.OnEnabledChanged(e);Invalidate();}
+ protected override void OnSelectedIndexChanged(EventArgs e){base.OnSelectedIndexChanged(e);Invalidate();}
 
 }
 sealed class SoftField:Panel {   // a rounded frame around a text field (the seed)
@@ -103,7 +125,11 @@ sealed class SoftTabs:TabControl {
  public void HideHeaders(){ItemSize=new Size(1,1);headersHidden=true;}
  bool headersHidden;public bool HeadersHidden{get{return headersHidden;}}
  protected override void OnPaint(PaintEventArgs e){e.Graphics.Clear(Ui.Bg);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<TabCount&&!headersHidden;i++){Rectangle r=GetTabRect(i);r.Inflate(-3,-4);bool sel=i==SelectedIndex;Ui.Fill(e.Graphics,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(e.Graphics,r,Ui.Line,12);Ui.Text(e.Graphics,TabPages[i].Text,Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(e.Graphics,new RectangleF(r.X+r.Width/2-12,r.Bottom-4,24,2),Ui.Active,1);}}
- protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();base.OnSelectedIndexChanged(e);}
+ // A page changed: the old one stays on screen until the new one is laid out and refreshed, then shows whole.
+ bool holding;
+ protected override void OnSelecting(TabControlCancelEventArgs e){base.OnSelecting(e);if(e.Cancel||holding||!Ui.Freeze(this))return;holding=true;
+  BeginInvoke((Action)(()=>{if(holding){holding=false;Ui.Thaw(this);}}));}   /* (never left held, whatever happens after) */
+ protected override void OnSelectedIndexChanged(EventArgs e){Invalidate();try{base.OnSelectedIndexChanged(e);}finally{if(holding){holding=false;Ui.Thaw(this);}}}
 }
 sealed class DesertMark:Control {
  public DesertMark(){DoubleBuffered=true;BackColor=Ui.Bg;}

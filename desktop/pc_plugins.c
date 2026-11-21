@@ -148,13 +148,31 @@ static const char *base_name(const char *p)
             b = p + 1;
     return b;
 }
-static int surge_fill(void)                       /* (every empty slot Surge; a Surge saved elsewhere, this one) */
+/* each track's first Surge patch, from Surge's factory set (Dylan, 21 November 2026: Surge's own first sound, Init Saw,
+ * a bare saw, buzzed): dark ones, chosen by measuring a held note (above 2 kHz against below, against Init Saw's -27 dB:
+ * Pad 1 -35, Calm -32, Classical -46, Sub 1 -44); nobody has heard them in the music yet */
+static const char *const SURGE_FIRST[NSLOT] = {"Pads/Pad 1", "Sequences/Calm", "Leads/Classical", "Basses/Sub 1"};
+API int pc_plug_preset(int i, const char *path);
+static void surge_first(int i)                    /* (no file there: Surge's own first sound stays) */
+{
+    char fx[1200];
+    const char *a = strrchr(surge_path, '/'), *b = strrchr(surge_path, '\\');
+    const char *slash = !a ? b : !b ? a : a > b ? a : b;
+    if (!slash)
+        return;
+    snprintf(fx, sizeof fx, "%.*s/SurgeXTData/patches_factory/%s.fxp", (int)(slash - surge_path), surge_path, SURGE_FIRST[i]);
+    pc_plug_preset(i, fx);
+}
+static int surge_fill(void)                       /* (every empty slot Surge, on its first patch; a Surge saved
+                                                   * elsewhere, this one) */
 {
     int i, missing = 0;
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
-        if (!s->inst && !s->path[0])
-            slot_load(i, surge_path, 0, 0);
+        if (!s->inst && !s->path[0]) {
+            if (!slot_load(i, surge_path, 0, 0))
+                surge_first(i);
+        }
         else if (!s->inst && !strcmp(base_name(s->path), base_name(surge_path)) && strcmp(s->path, surge_path)) {
             uint8_t *keep = s->saved;              /* (a project from another folder: its Surge, its sound, here) */
             const int n = s->saved_len;

@@ -578,8 +578,11 @@ static void surge_engine(const char *path)
     t0 = now_s();
     CHECK(pc_surge_start(path) == 0, "Surge on every track: slots left empty");
     start = now_s() - t0;
-    for (t = 0; t < 4; t++)
+    for (t = 0; t < 4; t++) {
+        static const char *const FIRST[4] = {"Pad 1", "Calm", "Classical", "Sub 1"};   /* (not Init Saw: dark ones) */
         CHECK(pc_plug_status(t) == 1 && pt_is_plug(t) == t + 1, "%s isn't on its Surge", NM[t]);
+        CHECK(!strcmp(pc_plug_patch(t), FIRST[t]), "%s starts on \"%s\", not %s", NM[t], pc_plug_patch(t), FIRST[t]);
+    }
     c0 = clock();
     for (t = 0; t < 4; t++) {
         r[t] = track_run(t == 2 ? 60 : 30, LV[t], 0);

@@ -104,7 +104,8 @@ partial class NightClaw : Form {
  void RefreshCast(){bool was=refreshing;refreshing=true;for(int s=0;s<2;s++)castCombos[s].SelectedIndex=Engine.pc_cast_get(s+1)+1;answersRow.Set(0,100,Engine.pc_answers_get());bool calls=selected==6;
   LayoutVoiceRow();
   if(calls)voiceLabel.Text="Creatures";refreshing=was;RefreshSaurus();}   // (the SAURUS page's creatures)
- void RefreshEditor(){
+ void RefreshEditor(){Ui.Hold(tabs.TabPages[0],RefreshEditorNow);}   // (the Instrument page drawn once, when all of it is set)
+ void RefreshEditorNow(){
   refreshing=true;trackName.Text=tracks[selected];for(int i=0;i<7;i++){trackButtons[i].ForeColor=Bone;var b=trackButtons[i] as SoftButton;if(b!=null){b.Selected=i==selected;b.Invalidate();}}
   voice.Items.Clear();voiceLabel.Text=selected==5?"Beat":"Instrument";
   if(selected==5){for(int i=0;i<14;i++)voice.Items.Add(Engine.BeatName(i));voice.SelectedIndex=Engine.pc_beat();}
