@@ -15,7 +15,7 @@ partial class NightClaw {
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
   var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));   /* (all of it within the smallest window's 390 px) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
-  AddHeading(root,0,"PLUGINS","Each melodic track's instrument: NightClaw's Surge XT, or another VST3 in its place.");
+  AddHeading(root,0,"PLUGINS","Each melodic track's instrument: Surge XT, or another VST3.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
    var row=Table(7);row.Padding=new Padding(0,2,0,2);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
@@ -31,7 +31,7 @@ partial class NightClaw {
    var bend=new NumericUpDown{Minimum=1,Maximum=48,Value=2,Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Bone,Font=Ui.Font(10),Margin=new Padding(4,8,4,4),AccessibleName=name+": bend range"};
    bend.ValueChanged+=(o,e)=>{if(!refreshing){Engine.pc_plug_bend_set(slot,(int)bend.Value);Changed();}};plugBend[s]=bend;row.Controls.Add(bend,6,0);
    Tip(bend,"The plugin's own pitch-bend range in semitones, as its patch sets it (Surge XT: the patch's Bend Up and Down, often 2). Set it the same here and the bend and vibrato reach it in tune.");
-   var st=TextLabel("",9,Ui.Muted);plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,6);
+   var st=TextLabel("",9,Ui.Muted);st.Margin=new Padding(3,0,3,0);   /* (one 9 pt line needs the whole 20 px row) */plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,6);
    root.Controls.Add(row,0,1+s);}
   var foot=TextLabel("Each track's Level, Tone, envelope, reverb, echo, bend, Vibrato and the mod wheel (CC 1) reach its plugin.",9,Ui.Muted);root.Controls.Add(foot,0,5);
   plugResize=(parent,w,h)=>{try{var f=Control.FromHandle(parent) as Form;if(f!=null)f.ClientSize=new Size(w,h);}catch(Exception){}};

@@ -165,7 +165,7 @@ loads a copy of Surge on each melodic track: the **Drone** (its chords too), the
 sound. The Atmosphere, the Skin drums and the Creature calls keep NightClaw's own sounds.
 
 On the Instrument page a melodic track's row is its **Surge patch**: a category, then a patch (Surge's factory patches,
-the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Open Surge** opens
+the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Editor** opens
 that track's Surge in its own window, in NightClaw's colours (Surge's dark skin, recoloured), where everything Surge has
 is there: its own patch browser, oscillators, filters, envelopes, modulation and effects. The row follows a patch chosen
 in Surge's own browser.
@@ -182,7 +182,7 @@ The **PLUGINS** page (the last page) shows each melodic track's instrument. A tr
 instead of NightClaw's Surge (RipplerX, or anything installed in `C:\Program Files\Common Files\VST3` or your own
 `AppData\Local\Programs\Common\VST3`, or **Browse for a .vst3…**). For each track:
 
-- **Editor** opens the plugin's own window (for Surge, the same as Open Surge).
+- **Editor** opens the plugin's own window (for Surge, the same as the Instrument page's Editor).
 - **Gain** (-24 to +12 dB) levels the plugin against the other tracks.
 - **Bend range** (1 to 48 semitones) must match the patch's own pitch-bend range, so that bends, the pitch wheel and
   the vibrato land in tune (most Surge patches use 2).

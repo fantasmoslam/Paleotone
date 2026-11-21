@@ -33,7 +33,7 @@ partial class NightClaw {
  void BuildSurgeRow(){
   surgeCat=Combo();surgeCat.AccessibleName="Surge patch category";surgeCat.MaxDropDownItems=24;voiceRow.Controls.Add(surgeCat,4,0);
   surgePatch=Combo();surgePatch.AccessibleName="Surge patch";surgePatch.MaxDropDownItems=24;voiceRow.Controls.Add(surgePatch,5,0);
-  surgeOpen=Btn("Open Surge");surgeOpen.Dock=DockStyle.Fill;voiceRow.Controls.Add(surgeOpen,6,0);
+  surgeOpen=Btn("Editor");surgeOpen.Dock=DockStyle.Fill;voiceRow.Controls.Add(surgeOpen,6,0);
   surgeCat.SelectedIndexChanged+=(o,e)=>{if(refreshing||surgeCat.SelectedIndex<0)return;surgeCatOf[selected]=(string)surgeCat.SelectedItem;FillSurgePatches(null);};
   surgePatch.SelectedIndexChanged+=(o,e)=>{if(refreshing)return;var p=surgePatch.SelectedItem as SurgeItem;if(p==null||p.File==null)return;int s=selected;
    if(Engine.PlugPreset(s,p.File.File)!=0){MessageBox.Show(this,p.File.Shown+" would not load into "+tracks[s]+"'s Surge.","Surge patch");RefreshEditor();return;}
