@@ -8,6 +8,10 @@ Standing preferences from Dylan, the owner. Follow them in every session.
   every control, effect, envelope, mute, save, MIDI path and test that applies to its neighbours), build all
   of it, test each part, and say plainly what is not covered.
 
+## Ask before building (Dylan, 20 November 2026)
+- Never start work from a wish, a question or a choice on a card. First describe in plain words what I would build
+  and how it would look and behave for Dylan, then wait for an explicit "go" before changing any file.
+
 ## Sound
 - Err dark and quiet. Dylan's long-running note: new sounds tend to come out too bright and too loud.
   When choosing a register, tone, filter or level, start lower, darker and quieter than seems right,
