@@ -81,12 +81,15 @@ sealed class ScrollRail:Control {
 }
 // The main page tabs: each as wide as its Clayborn caption, drawn like the performance banks' tabs.
 sealed class PageStrip:Control {
- readonly TabControl pages;const int Gap=4,Side=14;   /* eight pages fit the minimum window (1008 wide) */
+ readonly TabControl pages;const int Gap=4,MaxSide=18,MinSide=6;
  public PageStrip(TabControl target){pages=target;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);TabStop=true;Font=Ui.Font(11);BackColor=Ui.Bg;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.PageTabList;AccessibleName="Pages";pages.SelectedIndexChanged+=(o,e)=>Invalidate();pages.ControlAdded+=(o,e)=>Invalidate();}
  public int TabCount{get{return pages.TabCount;}}
  public string Caption(int i){return pages.TabPages[i].Text;}
  // where tab i is drawn; its caption is centred inside, Side pixels clear of each edge
- public Rectangle TabRect(int i){int x=0;for(int k=0;k<pages.TabCount;k++){int w=TextRenderer.MeasureText(pages.TabPages[k].Text,Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width+2*Side;if(k==i)return new Rectangle(x,2,w,Height-4);x+=w+Gap;}return Rectangle.Empty;}
+ int TextW(int k){return TextRenderer.MeasureText(pages.TabPages[k].Text,Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;}
+ int Side(){int n=pages.TabCount;if(n==0)return MaxSide;int text=0;for(int k=0;k<n;k++)text+=TextW(k);   /* (the padding each side of a caption: narrower when the pages wouldn't fit, as eight do not at the smallest window) */
+  return Math.Max(MinSide,Math.Min(MaxSide,(ClientSize.Width-text-Gap*(n-1))/(2*n)));}
+ public Rectangle TabRect(int i){int x=0,side=Side();for(int k=0;k<pages.TabCount;k++){int w=TextW(k)+2*side;if(k==i)return new Rectangle(x,2,w,Height-4);x+=w+Gap;}return Rectangle.Empty;}
  protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;g.Clear(Ui.Bg);g.SmoothingMode=SmoothingMode.AntiAlias;for(int i=0;i<pages.TabCount;i++){Rectangle r=TabRect(i);bool sel=i==pages.SelectedIndex;Ui.Fill(g,r,sel?Ui.Card:Ui.Bg,12);if(sel)Ui.Outline(g,r,Focused?Ui.Active:Ui.Line,12);Ui.Text(g,Caption(i),Font,sel?Ui.Ink:Ui.Muted,r,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);if(sel)Ui.Fill(g,new RectangleF(r.X+r.Width/2-12,r.Bottom-6,24,2),Ui.Active,1);}}
  protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;for(int i=0;i<pages.TabCount;i++)if(TabRect(i).Contains(e.Location)){pages.SelectedIndex=i;break;}}
  protected override bool IsInputKey(Keys k){return k==Keys.Left||k==Keys.Right||base.IsInputKey(k);}
