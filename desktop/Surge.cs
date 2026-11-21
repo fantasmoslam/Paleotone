@@ -65,7 +65,7 @@ partial class NightClaw {
   voiceRow.ColumnStyles[0]=new ColumnStyle(SizeType.Absolute,surge?96:140);   /* (room for a category's whole name at the smallest window) */
   for(int i=0;i<6;i++)voiceRow.ColumnStyles[1+i]=w[i];
   voice.Visible=!surge;for(int s=0;s<2;s++)castCombos[s].Visible=calls;surgeCat.Visible=surgePatch.Visible=surgeOpen.Visible=surge;
-  if(surge)voiceLabel.Text="Surge patch";
+  if(surge)voiceLabel.Text="Patch";   /* (one line in the label cell) */
   instrumentHint.Text=!SurgeOn&&selected<4?"Surge XT is not in NightClaw's folder: these are NightClaw's own voices.":"Hover to learn. Arrow keys make small changes.";
   if(surge)RefreshSurgeRow();}
 }
