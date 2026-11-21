@@ -1,0 +1,8 @@
+# NightClaw kit: The taiko made again in Surge: a big drum, two small ones, and a small one bending up.
+# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
+# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
+# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
+low=48 -0.8 G4
+mid=60 3.3 G3
+high=64 10.7 G3
+accent=62 4.1 G3

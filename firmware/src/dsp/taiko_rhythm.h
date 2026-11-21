@@ -9,7 +9,11 @@
 #define TAIKO_RHYTHM 8u
 #define TAIKO_CHAOS 18u
 #define TAIKO_N_IMPORTED 11u
+#ifdef EN_DESKTOP
+#define TAIKO_N_RHYTHMS 20u                      /* (NightClaw PC: six more, after the hardware's fourteen) */
+#else
 #define TAIKO_N_RHYTHMS 14u
+#endif
 enum { TAIKO_GALOP, TAIKO_TRES, TAIKO_WAR, TAIKO_RAIN, TAIKO_QUAKE, TAIKO_WAR2,
        TAIKO_TALK, TAIKO_SEVEN, TAIKO_PENTA, TAIKO_SPIRAL, TAIKO_CHAOTIC,
        TAIKO_TRAIL, TAIKO_OUTRIDER, TAIKO_HUNT };
@@ -35,6 +39,16 @@ static const struct { uint8_t len, v[32]; } TAIKO_RHY[] = {
           2, 0, 1, 0, 0, 1, 2, 1, 3, 0, 1, 0, 2, 1, 3, 1}},               /* OUTRIDER: displaced accents over a continuing pulse */
     {32, {2, 0, 1, 1, 3, 0, 2, 0, 2, 1, 0, 1, 3, 0, 1, 1,
           2, 0, 1, 1, 3, 1, 2, 0, 2, 0, 1, 2, 3, 1, 2, 1}},               /* HUNT: denser low ensemble and a turnaround */
+#ifdef EN_DESKTOP
+    /* NightClaw PC (21 November 2026), for its Surge kits (2 the low drum, 1 the mid, 3 the high, 4 the accent) */
+    {16, {2, 1, 1, 1, 3, 1, 1, 1, 2, 1, 1, 1, 3, 1, 1, 1}},                   /* TRAIN: the train beat, chugging 16ths */
+    {16, {2, 0, 0, 1, 3, 0, 0, 1, 2, 0, 0, 1, 3, 0, 0, 1}},                   /* SHUFFLE: long-short, the backbeat high */
+    {16, {2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 2, 0, 3, 0, 1, 0}},                   /* BACKBEAT: rock and roll, 2 and 4 */
+    {32, {2, 0, 0, 0, 3, 0, 0, 1, 4, 0, 0, 0, 3, 0, 0, 0,                     /* TWOSTEP: boom-chick, the low drum */
+          2, 0, 0, 0, 3, 0, 0, 1, 4, 0, 0, 0, 3, 0, 1, 1}},                   /* and the accent taking turns */
+    {16, {2, 0, 1, 1, 3, 0, 1, 0, 2, 0, 1, 1, 3, 1, 3, 1}},                   /* MARCH: a cavalry march, the high drum's */
+    {16, {2, 0, 2, 0, 3, 0, 0, 0, 2, 0, 2, 0, 3, 0, 0, 0}},                   /* STOMP: stomp, stomp, the high one */
+#endif
 };
 static inline uint32_t taiko_rhythm_hash(uint32_t x)
 {

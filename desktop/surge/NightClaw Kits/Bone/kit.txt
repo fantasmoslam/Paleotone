@@ -1,0 +1,9 @@
+# NightClaw kit: Dry clicks and clacks: sticks, wood and a stick bending.
+# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
+# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
+# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
+rhythm=TALK
+low=55 6.8 G1
+mid=50 13.3 G1
+high=52 8.2 G1
+accent=50 13.4 G1

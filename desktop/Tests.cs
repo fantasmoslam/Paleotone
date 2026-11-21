@@ -122,8 +122,17 @@ static class Tests {
       for(int p=0;p<Engine.pc_param_count();p++)if(Engine.ParamName(p)=="Reverb")Engine.pc_set(p,70);Engine.pc_play(1);Engine.pc_note(57,1);Render(44100*2);double rv=Engine.pc_space_rms(1);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);
       Check(rv>1e-5,"Surge's reverb heard ("+rv+")");
       Engine.pc_space_stop();Check(Engine.pc_space_surge()==0,"the space back to NightClaw's own");}}
+    // step 4: the Skins' kits from Surge\NightClaw Kits: the folder found, one kit in, each drum heard on its hit kind
+    {string kd=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","NightClaw Kits");
+     Check(Directory.Exists(kd),"the kits ship in Surge\\NightClaw Kits");
+     if(Directory.Exists(kd)){int n=Engine.KitsStart(sp,kd);Check(n>=17,"the kits found ("+n+")");Engine.pc_init();
+      Check(Engine.pc_kit_choose(0)==0&&Engine.pc_kit_playing()!=0,"a kit in: "+Engine.KitError());
+      Engine.pc_set(Engine.pc_track_param(5,0),70);
+      for(int d=0;d<4;d++)Check(Engine.pc_kit_tone_found(d)>0,"kit drum "+d+": its Tone control found");
+      int[] kind={2,1,3,4};for(int d=0;d<4;d++){Render(4410);for(int q=0;q<4;q++)Engine.pc_kit_heard(q);Engine.pc_kit_hit(kind[d],100);float pk=Render(44100/2);Check(Engine.pc_kit_heard(d)!=0&&pk>.001f,"kit drum "+d+" heard on its hit ("+pk+")");}
+      Check(Engine.pc_kit_choose(-1)==0&&Engine.pc_kit_playing()==0,"back to the taiko recordings");}}
     Engine.pc_surge_stop();for(int t=0;t<4;t++)Engine.pc_plug_clear(t);Engine.pc_init();Render(256);
-    log.AppendLine("PASS: Surge XT beside the exe: on every melodic track, a factory patch by its file, it plays, NightClaw's skin its default; Surge XT Effects the space, heard.");}
+    log.AppendLine("PASS: Surge XT beside the exe: on every melodic track, a factory patch by its file, it plays, NightClaw's skin its default; Surge XT Effects the space, heard; the Skins' Surge kits found, one in, each drum heard.");}
    else log.AppendLine("No Surge beside the exe: the Surge engine test skipped.");}
   Engine.pc_master(0);int hr=Engine.pc_audio_start(-1);log.AppendLine("WASAPI default output "+hr.ToString("X8"));
   if(hr==0){Engine.pc_play(1);Thread.Sleep(350);Check(Engine.pc_audio_error()==0,"WASAPI streaming");Check(Engine.pc_audio_stop()==0,"WASAPI stop");Engine.pc_play(0);}

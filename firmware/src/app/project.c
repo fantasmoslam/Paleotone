@@ -29,15 +29,15 @@ static int project_save_objects(void);
 /* each piece's beat, a nibble of rsv: the first 20 pieces' in rsv[0..9], rsv[10] the bank-revision flag, the desktop's
  * ten more in rsv[11..15] */
 static unsigned beat_byte(unsigned p){return p<20u?p/2u:11u+(p-20u)/2u;}
-int project_drum_pattern(void){unsigned p=proj.piece,v=proj.rsv[beat_byte(p)]>>((p&1u)*4u)&15u;return v<EN_NBEAT?(int)v:0;}
-void project_drum_pattern_set(int i){unsigned p=proj.piece,b=beat_byte(p),s=(p&1u)*4u;int v=(i%EN_NBEAT+EN_NBEAT)%EN_NBEAT;proj.rsv[b]=(uint8_t)((proj.rsv[b]&~(15u<<s))|((unsigned)v<<s));}
+int project_drum_pattern(void){unsigned p=proj.piece,v=proj.rsv[beat_byte(p)]>>((p&1u)*4u)&15u;return v<EN_NBEAT_HW?(int)v:0;}
+void project_drum_pattern_set(int i){unsigned p=proj.piece,b=beat_byte(p),s=(p&1u)*4u;int v=(i%EN_NBEAT_HW+EN_NBEAT_HW)%EN_NBEAT_HW;proj.rsv[b]=(uint8_t)((proj.rsv[b]&~(15u<<s))|((unsigned)v<<s));}
 _Static_assert(NPIECES <= 30, "the beats' nibbles in rsv hold 30 pieces");
 _Static_assert(sizeof(saved_bank_t) <= 3840u, "ten presets fit an A/B sector pair");
 #ifndef EN_DESKTOP                               /* (the hardware's two ten-piece banks; the desktop saves its own way:
                                                   * pc_engine.c) */
 _Static_assert(NPIECES <= 20, "reserved preset object map");
 #endif
-_Static_assert(EN_NBEAT <= 16, "beat choices fit saved four-bit slots");
+_Static_assert(EN_NBEAT_HW <= 16, "beat choices fit saved four-bit slots");
 
 static void take(const slot_t *s)                /* a piece's settings into play, the globals kept */
 {

@@ -9,7 +9,7 @@
  *     (no gain on top), the Lead's level, mute, meter, Tone, reverb and echo, the slot's Gain, the pitch bend (at the
  *     slot's bend range) and the Vibrato knob, the envelope's stages when they are set (none: as the plugin plays),
  *     Quiet, a change of sound; an empty slot is silence;
- *   the project: v11 keeps each slot's plugin, sound, label, Gain and bend range; a plugin that won't load keeps what
+ *   the project: v11 and v12 keep each slot's plugin, sound, label, Gain and bend range; a plugin that won't load keeps what
  *     was saved and saves it again unchanged; a damaged plugin part is refused; a v10 project opens with none.
  *   gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o ptd.o
  *   gcc -std=gnu99 -O2 -shared -fPIC -fvisibility=hidden -Idesktop/vst3 \
@@ -375,13 +375,13 @@ static void project(const char *path)
     pc_plug_bend_set(2, 7);
     pc_set(P_LVOICE, EN_NBV + k + 1);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 11, "saved %d bytes, version %d", n, file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 12, "saved %d bytes, version %d", n, file[4]);
     CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
     pc_init();
     CHECK(pc_plug_status(2) == 0, "a new project keeps a plugin");
     CHECK(pc_load(file, n) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_path(2), path) && !strcmp(pc_plug_label(2), "Stratus") &&
           pc_plug_gain_get(2) == -5 && pc_plug_bend_get(2) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
-          pc_plug_status(0) == 0, "v11: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
+          pc_plug_status(0) == 0, "v12: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
           pc_plug_gain_get(2), pc_plug_bend_get(2), probe(7));
     {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
         for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
@@ -389,7 +389,7 @@ static void project(const char *path)
         CHECK(off < n - 15, "the path in the file");
         memcpy(file2, file, (size_t)n);
         file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
-        seal(file2, 11u, n);
+        seal(file2, 12u, n);
         pc_init();
         CHECK(pc_load(file2, n) == 0 && pc_plug_status(2) == 2 && strstr(pc_plug_error(2), "would not load") &&
               strstr(pc_plug_path(2), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(2), pc_plug_error(2));
@@ -408,18 +408,18 @@ static void project(const char *path)
         pc_load(file2, n);
         memcpy(file, file2, (size_t)n);
         for (cut = 1; cut < 140; cut += 23) {
-            seal(file, 11u, n - cut);
-            CHECK(pc_load(file, n - cut) != 0, "a v11 project %d bytes short opens", cut);
+            seal(file, 12u, n - cut);
+            CHECK(pc_load(file, n - cut) != 0, "a v12 project %d bytes short opens", cut);
         }
         memcpy(file, file2, (size_t)n);
         for (i = n - 1; i > 16 && memcmp(file + i, "NCPL", 4); i--)
             ;
         file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
-        seal(file, 11u, n);
+        seal(file, 12u, n);
         CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(2) == -5, "a bend range of 49 opens");
         memcpy(file, file2, (size_t)n);
         file[i + 16] = 1;                         /* (slot 1's label: a control character) */
-        seal(file, 11u, n);
+        seal(file, 12u, n);
         CHECK(pc_load(file, n) != 0, "a label with a control character opens");
     }
     {   /* v10: no plugins */
@@ -434,7 +434,7 @@ static void project(const char *path)
     }
     pc_plug_clear(2);
     CHECK(pc_plug_status(2) == 0 && !pc_plug_path(2)[0], "a cleared slot");
-    printf("ok: v11 keeps each slot's plugin, its sound, label, Gain and bend range; a plugin not installed keeps what was "
+    printf("ok: v11 and v12 keep each slot's plugin, its sound, label, Gain and bend range; a plugin not installed keeps what was "
            "saved and saves it again unchanged; damaged plugin parts refused; v10 opens with none\n");
 }
 

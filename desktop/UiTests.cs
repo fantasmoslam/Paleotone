@@ -49,7 +49,14 @@ partial class NightClaw {
   selected=2;RefreshEditor();UiCheck(!castCombos[0].Visible&&!castCombos[1].Visible&&voiceLabel.Text==(SurgeOn?"Patch":"Instrument"),"Creature cast shown with the Lead");
   // Surge as the engine (when it ships beside the app): a melodic track's row is its Surge patch and window, fitting at three sizes; the others keep their own
   if(SurgeOn){foreach(var size in new[]{new Size(1008,729),new Size(1600,1000)}){ClientSize=size;PerformLayout();Application.DoEvents();for(int t=0;t<7;t++){selected=t;RefreshEditor();bool m=t<4;UiCheck(surgeCat.Visible==m&&surgePatch.Visible==m&&surgeOpen.Visible==m&&voice.Visible==!m,"Surge row shown wrongly for "+tracks[t]);if(m){UiCheck(surgeCat.Width>=90&&surgePatch.Width>=140&&surgePatch.Items.Count>0,"Surge row squashed or empty for "+tracks[t]+" at "+size);CheckText(right);}}}
-   ClientSize=new Size(1008,729);selected=2;RefreshEditor();log.AppendLine("PASS: Surge on the melodic tracks: each one's patch and window on its Instrument row, fitting.");}
+   ClientSize=new Size(1008,729);selected=2;RefreshEditor();log.AppendLine("PASS: Surge on the melodic tracks: each one's patch and window on its Instrument row, fitting.");
+   // (the Skin drums' row: the beat, all twenty, and the kit beside it with its drums' button; only with the Skins)
+   if(Engine.pc_kit_count()>0){foreach(var size in new[]{new Size(1008,729),new Size(1600,1000)}){ClientSize=size;PerformLayout();Application.DoEvents();for(int t=0;t<7;t++){selected=t;RefreshEditor();bool k=t==5;UiCheck(kitCombo.Visible==k&&kitOpen.Visible==k,"Kit row shown wrongly for "+tracks[t]);
+     if(k){UiCheck(voice.Visible&&voice.Items.Count==Engine.pc_beat_count()&&voice.Width>=110&&kitCombo.Width>=140&&kitCombo.Items.Count==Engine.pc_kit_count()+1&&(string)kitCombo.Items[0]==KitTaiko&&kitCombo.SelectedIndex==0&&!kitOpen.Enabled,"Kit row squashed, empty or not on the taiko at "+size);CheckText(right);}}}
+    selected=5;RefreshEditor();int w=Engine.pc_kit_rhythm(1);kitCombo.SelectedIndex=2;Application.DoEvents();
+    UiCheck(Engine.pc_kit_current()==1&&Engine.pc_kit_playing()!=0&&kitOpen.Enabled&&(w<0||voice.SelectedIndex==w),"Choosing a kit: "+Engine.KitError());
+    kitCombo.SelectedIndex=0;Application.DoEvents();UiCheck(Engine.pc_kit_current()==-1&&Engine.pc_kit_playing()==0,"Back to the taiko recordings");
+    ClientSize=new Size(1008,729);selected=2;RefreshEditor();log.AppendLine("PASS: the Skin drums' kit beside its beat, fitting; a kit chosen plays with its beat; back to the taiko.");}}
   else log.AppendLine("No Surge beside the exe: the Surge row checks skipped (the tracks play NightClaw's own voices).");tabs.SelectedIndex=1;Application.DoEvents();CheckText(compose);CheckHelp(compose);tabs.SelectedIndex=0;log.AppendLine("PASS: the Creature calls' cast fits at three sizes, routes its choices and shows with that part only; Creature answers on the Conductor page.");
   // The SAURUS page: greyed, naming the voice to choose, until its part plays a dinosaur voice; then its sixteen controls
   // fit at three sizes (with the creature list shown too), show the voice's own, route a change (the project changed),

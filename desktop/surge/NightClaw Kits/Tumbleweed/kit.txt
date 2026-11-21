@@ -1,0 +1,9 @@
+# NightClaw kit: A soft body kick, an egg shaker, wood and a small skin drum: sparse and dusty.
+# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
+# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
+# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
+rhythm=TRES
+low=48 1.0 G3
+mid=60 -5.1 G2
+high=57 7.7 G1
+accent=57 9.6 G3

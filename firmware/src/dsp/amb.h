@@ -412,7 +412,12 @@ void en_piece_theme(int i);                    /* the piece playing, for en_regr
 /* Calls are manual at boot; mode is a live performance choice, never saved. */
 void en_call(int voice);                     /* 0..7: one shot, negative: stop */
 void en_calls_auto(int on);
-#define EN_NBEAT 14
+#define EN_NBEAT_HW 14                           /* (the hardware's beats: a project keeps one in four bits) */
+#ifdef EN_DESKTOP
+#define EN_NBEAT 20                              /* (NightClaw PC: six more, taiko_rhythm.h; pc_engine.c keeps them) */
+#else
+#define EN_NBEAT EN_NBEAT_HW
+#endif
 void en_drum_pattern(int i);
 const char *en_beat_name(int i);
 extern volatile uint8_t en_beat;
@@ -439,6 +444,17 @@ int en_envelope_custom(int layer);
 void en_saurus(int layer, int k, int value); /* NightClaw PC: SAURUS's control k on the layer's SAURUS voice (pt.h) */
 void en_saurus_call(int slot, int k, int value); /* and on the creature calls: the scene's cast's slot (0 its own, 1, 2) */
 void en_desktop_surge(int on);                  /* NightClaw PC: 1: every melodic track plays its Surge (pt.h PT_NPL) */
+/* NightClaw PC, step 4 (21 November 2026): the Skins from a Surge kit (desktop/pc_kits.c), four Surge copies, one drum
+ * each: hit, a hit of kind 1..4 (taiko.c's: 2 the heavy drum, 1 the light, 3 the high, 4 the bend) at its velocity;
+ * render, the kit's chunk into l and r (tone, decay: the Skins' Tone and Decay as they are now), 1 if it sounded; n 0:
+ * every drum let go and quiet. ops set once (the app's thread, before the engine runs); en_desktop_kit_on: 1 the kit
+ * plays the Skins, 0 the taiko recordings (as ever) */
+typedef struct {
+    void (*hit)(int kind, int vel);
+    int (*render)(float *l, float *r, int n, int tone, int decay);
+} en_kit_ops;
+void en_desktop_kit(const en_kit_ops *ops);
+void en_desktop_kit_on(int on);
 /* NightClaw PC, step 3 (21 November 2026): the shared space from Surge XT Effects (desktop/pc_space.c), one plugin a
  * bus: the echo Surge's Delay, the plate Surge's Reverb 2, the Cloud Surge's Nimbus, the Drone's phaser Surge's Phaser.
  * amb.c still makes what goes into them (every track's sends, the throws, Wash, the Shimmer's octave) and mixes what

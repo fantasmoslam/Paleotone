@@ -160,6 +160,30 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_close(int slot);
  [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void PlugResize(IntPtr parent,int w,int h);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_resized(PlugResize fn);
+ // ---- the Skins' Surge kits (step 4, pc_kits.c): "Surge\NightClaw Kits", each scene its kit (-1 the taiko recordings)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_kits_start(byte[] surge,byte[] dir);
+ public static int KitsStart(string surge,string dir){return pc_kits_start(Utf8z(surge),Utf8z(dir));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_count();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_kit_name(int i);
+ public static string KitName(int i){return Utf8(pc_kit_name(i));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_rhythm(int i);   // (the beat it suggests, -1)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_current();       // (-1 the taiko, -2 one this PC hasn't)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_kit_scene();
+ public static string KitScene(){return Utf8(pc_kit_scene());}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_playing();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_kit_error();
+ public static string KitError(){return Utf8(pc_kit_error());}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_choose(int i);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr pc_kit_drum(int d);
+ public static string KitDrum(int d){return Utf8(pc_kit_drum(d));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_editor_open(int d,IntPtr parent,out int w,out int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_kit_editor_close(int d);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_editor_is_open(int d);   // (0: closed, or its kit changed under it)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_kit_pull(int d);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_heard(int d);   // (the self-test's)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_kit_hit(int kind,int vel);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_kit_tone_found(int d);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_beat_count();       // (the hardware's 14, then the PC's 6)
  static byte[] Utf8z(string s){return Encoding.UTF8.GetBytes((s??"")+"\0");}
  static string Utf8(IntPtr p){if(p==IntPtr.Zero)return "";int n=0;while(Marshal.ReadByte(p,n)!=0)n++;var b=new byte[n];Marshal.Copy(p,b,0,n);return Encoding.UTF8.GetString(b);}
 }

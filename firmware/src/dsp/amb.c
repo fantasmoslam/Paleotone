@@ -57,7 +57,11 @@ volatile uint32_t en_worker_faults;
 __attribute__((weak)) int en_worker_start(void (*fn)(uint32_t),uint32_t arg){(void)fn;(void)arg;return 0;}
 __attribute__((weak)) int en_worker_wait(void){return 0;}
 volatile uint8_t en_beat;
-const char *en_beat_name(int i){static const char *const names[EN_NBEAT]={"GALOP","TRES","WAR","RAIN","QUAKE","WAR2","TALK","SEVEN","PENTA","SPIRAL","CHAOS","TRAIL","OUTRIDER","HUNT"};return names[(unsigned)i<EN_NBEAT?i:0];}                        /* (a chunk of a layer's Paleotone sound: render_chunk's at most) */
+const char *en_beat_name(int i){static const char *const names[EN_NBEAT]={"GALOP","TRES","WAR","RAIN","QUAKE","WAR2","TALK","SEVEN","PENTA","SPIRAL","CHAOS","TRAIL","OUTRIDER","HUNT"
+#ifdef EN_DESKTOP
+ ,"TRAIN","SHUFFLE","BACKBEAT","TWOSTEP","MARCH","STOMP"
+#endif
+ };return names[(unsigned)i<EN_NBEAT?i:0];}                        /* (a chunk of a layer's Paleotone sound: render_chunk's at most) */
 static int pt_own_n(int p)                     /* its own voices' count */
 {
     return p == P_CVOICE ? EN_NCV : p == P_SVOICE ? EN_NSV : p == P_LVOICE ? EN_NBV : EN_NS2V;
@@ -593,7 +597,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE, C_SAURUS, C_SURGE };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_SEQ, C_MACRO, C_PROT, C_REWALK, C_LOCK, C_SEQSET, C_LKEY, C_MOVE, C_LFORGET, C_THEME, C_LMIDI, C_CALL, C_CALLAUTO, C_BEAT, C_ENVELOPE, C_SAURUS, C_SURGE, C_KIT };
 #ifdef EN_DESKTOP
 #define QN 1024u                                /* (NightClaw PC: and the SAURUS controls, 112 more a scene) */
 #else
@@ -666,6 +670,32 @@ static void sb_meter(uint32_t n)                 /* (once a chunk: each bus's RM
     for (b = 0; b < EN_NSB; b++)
         en_space.rms[b] = fm_sqrtf(sb_acc[b] / (2.0f * (float)sb_n)), sb_acc[b] = 0.0f;
     sb_n = 0;
+}
+/* the Skins from a Surge kit (step 4, 21 November 2026; amb.h): its hits and its chunks in place of the taiko's */
+static const en_kit_ops *kit_ops;
+static uint8_t desktop_kit;
+void en_desktop_kit(const en_kit_ops *ops) { kit_ops = ops; }
+void en_desktop_kit_on(int on) { post(C_KIT, on ? 1 : 0, 0); }
+static inline int kit_plays(void) { return desktop_kit && kit_ops; }
+#endif
+#ifndef EN_LEGACY_TEST_BANK
+static void skin_hit(unsigned kind, int vel, int decay)   /* (a Skins hit: the taiko's, or the kit's) */
+{
+#ifdef EN_DESKTOP
+    if (kit_plays()) {
+        kit_ops->hit((int)kind, vel);
+        return;
+    }
+#endif
+    taiko_hit(kind, vel, decay);
+}
+static void skin_quiet(void)                     /* (the Skins quiet: the taiko's voices, and the kit's) */
+{
+    taiko_quiet();
+#ifdef EN_DESKTOP
+    if (kit_plays())
+        kit_ops->render(0, 0, 0, 0, 0);
+#endif
 }
 #endif
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
@@ -5042,7 +5072,7 @@ static void wild_tick(int st)
     const int xk = par[P_SKLEVEL] ? xp_drum_hit(&xv) : -1;   /* (the drums' bank phrase, in place of the beat: xp_*) */
     if (xk >= 0) {
         if (xk && (en_load <= 75u || xk == 2)) {
-            taiko_hit((unsigned)xk, xv, par[P_SKDECAY]);
+            skin_hit((unsigned)xk, xv, par[P_SKDECAY]);
 #ifdef EN_HOST
             en_skin_hits++;
 #endif
@@ -5058,7 +5088,7 @@ static void wild_tick(int st)
         const unsigned core=TAIKO_RHY[en_beat].v[sixteenth%TAIKO_RHY[en_beat].len];
         if(kind && (en_load<=75u || core)) {
             const int vel=kind==2u?113:kind==3u?97:kind==4u?88:76;
-            taiko_hit(kind,vel,par[P_SKDECAY]);
+            skin_hit(kind,vel,par[P_SKDECAY]);
 #ifdef EN_HOST
             en_skin_hits++;
 #endif
@@ -5665,7 +5695,7 @@ static void apply(int p, int v)
     switch (p) {
     case P_SKLEVEL: if (!v) { pt_skin_quiet();
 #ifndef EN_LEGACY_TEST_BANK
-    taiko_quiet();
+    skin_quiet();
 #endif
     } break;
     case P_CLLEVEL: if (!v) pt_quiet(PT_CALLS); break;
@@ -5900,7 +5930,7 @@ static void quiet(void)
         pt_quiet(i);
     pt_skin_quiet();
 #ifndef EN_LEGACY_TEST_BANK
-    taiko_quiet();
+    skin_quiet();
 #endif
     call_lp = 0.0f;
     notes_off();
@@ -5915,7 +5945,7 @@ void en_init(void)
     memset(drone_env,0,sizeof drone_env);memset(&lead_env,0,sizeof lead_env);memset(&atmos_env,0,sizeof atmos_env);
     pt_skin_quiet();
 #ifndef EN_LEGACY_TEST_BANK
-    taiko_quiet();
+    skin_quiet();
 #endif
     wild_rng=0xA54FF53Au; call_wait=0; call_lp=0.0f; en_call_auto=0; en_beat=0; heavy_hp=0.0f;
 #ifdef EN_DESKTOP
@@ -6218,7 +6248,7 @@ static void drain(void)
         case C_REGROW:
             pt_quiet(PT_CALLS); pt_skin_quiet();
 #ifndef EN_LEGACY_TEST_BANK
-    taiko_quiet();
+    skin_quiet();
 #endif
             call_wait=0; call_lp=0.0f;
 #ifdef EN_DESKTOP
@@ -6245,6 +6275,16 @@ static void drain(void)
         case C_BEAT: en_beat=(uint8_t)(a%EN_NBEAT); break;
         case C_ENVELOPE: {int l=a/4,s=a%4;if(l<EN_ENV_LAYERS){env_override[l][s]=(int8_t)b;pt_envelope(l,s,b);envelope_refresh();}} break;
 #ifdef EN_DESKTOP
+        case C_KIT:                              /* (the Skins' kit in, or out: whichever was playing let go) */
+            if (desktop_kit != (uint8_t)a) {
+#ifndef EN_LEGACY_TEST_BANK
+                taiko_quiet();
+#endif
+                if (kit_ops)
+                    kit_ops->render(0, 0, 0, 0, 0);
+                desktop_kit = (uint8_t)a;
+            }
+            break;
         case C_SURGE:
             desktop_surge = (uint8_t)a;
             apply(P_CVOICE, par[P_CVOICE]), apply(P_SVOICE, par[P_SVOICE]);
@@ -8344,6 +8384,9 @@ static void taiko_prepare(uint32_t n)
 {
     ta_job_started=0;
     if(!en_worker_on || !par[P_SKLEVEL])return;
+#ifdef EN_DESKTOP
+    if(kit_plays())return;                       /* (the kit's: render_wild) */
+#endif
     memcpy(ta_checkpoint.v,ta_voice,sizeof ta_voice);
     ta_checkpoint.l=ta_lp_l;ta_checkpoint.r=ta_lp_r;ta_checkpoint.k=ta_k;ta_checkpoint.tone=ta_tone;
     ta_job_started=(uint8_t)en_worker_start(taiko_job,n|((uint32_t)par[P_SKTONE]<<16));
@@ -8367,6 +8410,14 @@ static void render_wild(uint32_t n)
     uint32_t j;
     const float audible=(mutes & EN_M_WILD) ? 0.0f : 1.0f;
 #ifndef EN_LEGACY_TEST_BANK
+#ifdef EN_DESKTOP
+    if(kit_plays()) {                            /* (the Surge kit's chunk: mixed as the taiko's) */
+        if(par[P_SKLEVEL] && kit_ops->render(taiko_lbuf,taiko_rbuf,(int)n,par[P_SKTONE],par[P_SKDECAY])) {
+            const float v=(float)par[P_SKLEVEL]*.01f,g=v*v*audible,send=(float)par[P_SKVERB]*.01f;
+            for(j=0;j<n;j++){float l=taiko_lbuf[j]*g,r=taiko_rbuf[j]*g;mixl[j]+=l;mixr[j]+=r;rsend[j]+=(l+r)*.5f*send;}
+        }
+    } else
+#endif
     if(par[P_SKLEVEL] && taiko_finish(n)) {
         const float v=(float)par[P_SKLEVEL]*.01f,g=v*v*audible,send=(float)par[P_SKVERB]*.01f;
         for(j=0;j<n;j++){float l=taiko_lbuf[j]*g,r=taiko_rbuf[j]*g;mixl[j]+=l;mixr[j]+=r;rsend[j]+=(l+r)*.5f*send;}

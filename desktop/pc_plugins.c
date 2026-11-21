@@ -727,7 +727,7 @@ static void plug_write(uint8_t *d)
         }
     }
 }
-/* a file's plugin part, checked whole before anything is taken (0: good, its slots in out) */
+/* a file's plugin part, checked whole before anything is taken (0: good, its slots in out; v12's kits after it) */
 typedef struct {
     int bend, gain;
     char label[16];
@@ -737,9 +737,9 @@ typedef struct {
     const uint8_t *sc[NPIECES];
     int sc_len[NPIECES];
 } plug_read;
-static int plug_parse(const uint8_t *d, int len, plug_read *out)
+static int plug_parse(const uint8_t *d, int len, plug_read *out, int *used)   /* (used: its length, the kits' after) */
 {
-    const uint8_t *e = d + len;
+    const uint8_t *const d0 = d, *e = d + len;
     int i, k;
     if (len < 8 || memcmp(d, "NCPL", 4) || r32(d + 4) != NSLOT)
         return -1;
@@ -779,7 +779,8 @@ static int plug_parse(const uint8_t *d, int len, plug_read *out)
             out[i].sc[k] = sl ? d : 0, out[i].sc_len[k] = (int)sl, d += sl;
         }
     }
-    return d == e ? 0 : -1;
+    *used = (int)(d - d0);
+    return 0;
 }
 static void plug_apply(const plug_read *in)       /* (the app's thread, the lock not held: plugins load) */
 {

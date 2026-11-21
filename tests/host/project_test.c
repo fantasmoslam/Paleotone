@@ -22,9 +22,9 @@ int main(void){
     CHECK(!strcmp(en_piece_name(0),"EXTINCTION"));CHECK(NPIECES==20);
     proj.par[P_CHORD]=55;proj.slot[4].par[P_SEQLEN]=12;
     for(i=1;i<NPIECES;i++)proj.slot[i].par[P_SKLEVEL]=(int16_t)(i*3%101);
-    for(i=0;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(i%EN_NBEAT);}proj.piece=0;
+    for(i=0;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(i%EN_NBEAT_HW);}proj.piece=0;
     CHECK(project_save()==0);memset(&proj,0,sizeof proj);CHECK(project_load()==0);
-    for(i=0;i<NPIECES;i++){proj.piece=(uint8_t)i;CHECK(project_drum_pattern()==i%EN_NBEAT);}proj.piece=0;
+    for(i=0;i<NPIECES;i++){proj.piece=(uint8_t)i;CHECK(project_drum_pattern()==i%EN_NBEAT_HW);}proj.piece=0;
     {int n=lens[OBJ_PROJ];lens[OBJ_PROJ]=sizeof(project_head_t);CHECK(project_load()==0);CHECK(proj.par[P_CHORD]==55);for(i=0;i<NPIECES;i++){proj.piece=(uint8_t)i;CHECK(project_drum_pattern()==en_piece_beat(i));}lens[OBJ_PROJ]=n;CHECK(project_load()==0);}
     CHECK(proj.par[P_CHORD]==55);CHECK(proj.slot[4].par[P_SEQLEN]==12);
     for(i=1;i<NPIECES;i++)if(!en_piece_replaced(i))CHECK(proj.slot[i].par[P_SKLEVEL]==i*3%101);
@@ -37,7 +37,7 @@ int main(void){
     /* Old revision refreshes exactly six slots, preserving RAPTOR NIGHT edits. */
     project_defaults();project_piece(2);proj.par[P_TEMPO]=130;proj.par[P_LVOICE]=3;
     project_piece(3);proj.par[P_TEMPO]=99;proj.slot[12].par[P_TEMPO]=99;project_drum_pattern_set(13);
-    for(i=0;i<NPIECES;i++)if(!en_piece_replaced(i)){proj.piece=(uint8_t)i;project_drum_pattern_set(i%EN_NBEAT);}
+    for(i=0;i<NPIECES;i++)if(!en_piece_replaced(i)){proj.piece=(uint8_t)i;project_drum_pattern_set(i%EN_NBEAT_HW);}
     proj.piece=3;
     CHECK(project_save()==0);memcpy(preserved,proj.slot,sizeof preserved);
     {saved_head_t ext;memcpy(&ext,saved[OBJ_PROJ],sizeof ext);ext.bank_rev=0;memcpy(saved[OBJ_PROJ],&ext,sizeof ext);}
@@ -46,7 +46,7 @@ int main(void){
     fail_obj=-1;
     CHECK(project_load()==0);CHECK(proj.par[P_TEMPO]==124);CHECK(project_drum_pattern()==11);
     CHECK(proj.slot[2].par[P_TEMPO]==130);CHECK(proj.slot[2].par[P_LVOICE]==3);
-    for(i=0;i<NPIECES;i++)if(!en_piece_replaced(i)){CHECK(!memcmp(&proj.slot[i],&preserved[i],sizeof(slot_t)));proj.piece=(uint8_t)i;CHECK(project_drum_pattern()==i%EN_NBEAT);}
+    for(i=0;i<NPIECES;i++)if(!en_piece_replaced(i)){CHECK(!memcmp(&proj.slot[i],&preserved[i],sizeof(slot_t)));proj.piece=(uint8_t)i;CHECK(project_drum_pattern()==i%EN_NBEAT_HW);}
     proj.piece=3;
     for(i=0;i<NPIECES;i++)if(en_piece_replaced(i)){en_piece(i,par,&pool);CHECK(!memcmp(proj.slot[i].par,par,sizeof par));}
     proj.par[P_TEMPO]=125;project_drum_pattern_set(13);CHECK(project_save()==0);

@@ -1,0 +1,9 @@
+# NightClaw kit: A round kick, a ride, a dry snare and a tom-tom.
+# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
+# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
+# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
+rhythm=RAIN
+low=60 -5.8 G1
+mid=60 7.5 G1
+high=60 8.7 G3
+accent=55 12.8 G1
