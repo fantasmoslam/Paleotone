@@ -35,6 +35,11 @@ Standing preferences from Dylan, the owner. Follow them in every session.
   not one failure per run.
 - If a run will take more than about 15 minutes, or has to be repeated, tell Dylan up front why and offer a faster way.
 - Never leave out important details. Say plainly what is slow, failing, risky or being retried, and why.
+- Speak realistically and grounded about the project (Dylan, 21 November 2026). Be factual, plain and professional:
+  just the facts, with big-picture summaries. No enthusiasm or upbeat framing, and no people pleasing; keeping things
+  upbeat or leaving things out does not help the project.
+- Don't agree to an idea or sound positive about it until it has been researched enough to know it is feasible.
+  Don't overpromise: state what is known, what is not, and what could go wrong.
 
 ## Working style
 - When Dylan describes behaviour that isn't broken, explain it rather than adding features.
