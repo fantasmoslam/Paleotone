@@ -8,6 +8,10 @@ on:
         description: Also print the page screenshots into the job log (base64), for reviewers who cannot download artifacts
         type: boolean
         default: false
+      soak:
+        description: Also run the two-hour render (a long stability check, for a big merge)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,6 +23,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
       - name: Build native engine
         run: sh desktop/build-engine.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nightclaw-engine
+          path: |
+            build/nightclaw-pc/nightclaw-engine.dll
+            build/nightclaw-pc/qa/
+  # the sound and music checks: on every run, beside the Windows build (they don't hold it up)
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
       - name: Host checks (expression at rest matches the approved Lead; firmware and desktop golden renders)
         run: |
           mkdir -p build/host
@@ -69,12 +84,6 @@ jobs:
             python3 desktop/phrases/phrasec.py build --out build/phrase_bank.h
             cmp build/phrase_bank.h firmware/src/dsp/phrase_bank.h   # (the engine's table is the bank as written)
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nightclaw-engine
-          path: |
-            build/nightclaw-pc/nightclaw-engine.dll
-            build/nightclaw-pc/qa/
   # Surge XT, NightClaw PC's engine, built for Windows from a pinned commit (kept between runs by that commit) and laid
   # out as Surge's portable folder beside the app: Surge\Surge XT.vst3, Surge\SurgeXTData (its patches, wavetables,
   # skins: NightClaw's added, from Surge Dark) and Surge\SurgeXTUserData (NightClaw's skin as its default)
@@ -172,6 +181,7 @@ jobs:
             'SHOT-END ' + $f.Name
           }
       - name: Long render (two hours of audio through the app's engine calls)
+        if: ${{ inputs.soak }}
         shell: pwsh
         run: |
           $p = Start-Process -FilePath build/nightclaw-pc/NightClaw.exe -ArgumentList @("--soak", "$env:RUNNER_TEMP\nightclaw-soak", "120") -WindowStyle Hidden -Wait -PassThru

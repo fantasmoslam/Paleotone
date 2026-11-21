@@ -2,7 +2,9 @@
 using System;using System.IO;using System.Text;using System.Drawing;using System.Windows.Forms;
 partial class NightClaw {
  static System.Collections.Generic.IEnumerable<Control> Descendants(Control c){foreach(Control child in c.Controls){yield return child;foreach(Control d in Descendants(child))yield return d;}}
- static void UiCheck(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
+ // (a failed check is noted and the checks go on, so one run lists every problem; the run fails at the end if any did)
+ static readonly System.Collections.Generic.List<string> uiFails=new System.Collections.Generic.List<string>();
+ static void UiCheck(bool ok,string message){if(!ok&&!uiFails.Contains(message))uiFails.Add(message);}
  void SettleLayout(Control c){c.PerformLayout();foreach(Control child in c.Controls)SettleLayout(child);}
  void CheckTypography(Control parent){foreach(Control c in parent.Controls){if(!c.Visible)continue;UiCheck(c.Font.FontFamily.Name==Ui.Font(12).FontFamily.Name,"Mixed typeface: "+c.GetType().Name+" "+c.Text);UiCheck(c.Font.SizeInPoints>=12,"Small type: "+c.GetType().Name+" "+c.Text);if(!(c is DataGridView))CheckTypography(c);}}
  void CheckEffectBanks(Control parent){foreach(Control c in parent.Controls){var bank=c as TabControl;if(bank!=null){foreach(TabPage page in bank.TabPages){bank.SelectedTab=page;Application.DoEvents();CheckBounds(this);CheckTypography(page);}bank.SelectedIndex=0;}else CheckEffectBanks(c);}}
@@ -81,8 +83,9 @@ partial class NightClaw {
   MappingChecks();log.AppendLine("PASS: universal MIDI catalog ("+midiCatalog.All.Count+" entries), map round trip, held gestures, full ranges, pattern bits, page actions and MIDImix layout.");
   AutoScaleDimensions=new SizeF(64,64);PerformAutoScale();ClientSize=new Size(1512,1094);foreach(TabPage page in tabs.TabPages){tabs.SelectedTab=page;SettleLayout(this);Application.DoEvents();CheckBounds(this);if(page==tabs.TabPages[5]){midiViews.SelectedIndex=1;SettleLayout(this);Application.DoEvents();CheckBounds(this);CheckText(midiViews);midiViews.SelectedIndex=0;}}log.AppendLine("PASS: every page at simulated 150% DPI layout scaling.");
   AutoScaleDimensions=new SizeF(72,72);PerformAutoScale();ClientSize=new Size(2016,1458);foreach(TabPage page in tabs.TabPages){tabs.SelectedTab=page;SettleLayout(this);Application.DoEvents();CheckBounds(this);if(page==tabs.TabPages[5]){midiViews.SelectedIndex=1;SettleLayout(this);Application.DoEvents();CheckBounds(this);CheckText(midiViews);midiViews.SelectedIndex=0;}}log.AppendLine("PASS: every page at simulated 200% DPI layout scaling.");
-  dirty=false;Engine.pc_panic();File.WriteAllText(Path.Combine(directory,"ui-checks.log"),log.ToString());
- }catch(Exception e){log.AppendLine("FAIL: "+e);File.WriteAllText(Path.Combine(directory,"ui-checks.log"),log.ToString());throw;}finally{timer.Stop();CloseMidi();Dispose();}}
+  dirty=false;Engine.pc_panic();foreach(var f in uiFails)log.AppendLine("FAIL: "+f);File.WriteAllText(Path.Combine(directory,"ui-checks.log"),log.ToString());
+  if(uiFails.Count>0)throw new InvalidOperationException(uiFails.Count+" UI checks failed (listed in ui-checks.log)");
+ }catch(Exception e){if(!log.ToString().Contains("UI checks failed (listed")){foreach(var f in uiFails)log.AppendLine("FAIL: "+f);log.AppendLine("FAIL: "+e);}File.WriteAllText(Path.Combine(directory,"ui-checks.log"),log.ToString());throw;}finally{timer.Stop();CloseMidi();Dispose();}}
  void CheckHelp(Control parent){foreach(Control c in parent.Controls){if(!c.Visible)continue;if(c is Fader||c is Button||c is CheckBox||c is ComboBox)UiCheck(!string.IsNullOrEmpty(help.GetToolTip(c)),"Missing help: "+c.GetType().Name+" "+c.Text);CheckHelp(c);}}
 }
 
