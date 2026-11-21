@@ -14,11 +14,11 @@ partial class NightClaw {
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…",PlugOwnSurge="Surge XT (NightClaw's)";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
-  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,60));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,92));root.RowStyles.Add(new RowStyle(SizeType.Absolute,56));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
+  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));   /* (all of it within the smallest window's 390 px) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
   AddHeading(root,0,"PLUGINS","Each melodic track's instrument: NightClaw's Surge XT, or another VST3 in its place.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
-   var row=Table(7);row.Padding=new Padding(0,4,0,4);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,52));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
+   var row=Table(7);row.Padding=new Padding(0,2,0,2);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
    foreach(int w in new[]{110,0,96,58,130,70,70})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
    row.Controls.Add(TextLabel(name,12,Bone),0,0);
    var pick=Combo();pick.AccessibleName=name+": plugin";plugPick[s]=pick;row.Controls.Add(pick,1,0);
