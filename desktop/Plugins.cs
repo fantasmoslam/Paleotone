@@ -33,12 +33,12 @@ partial class NightClaw {
    Tip(bend,"The plugin's own pitch-bend range in semitones, as its patch sets it (Surge XT: the patch's Bend Up and Down, often 2). Set it the same here and the bend and vibrato reach it in tune.");
    var st=TextLabel("",9,Ui.Muted);st.Margin=new Padding(3,0,3,0);   /* (one 9 pt line needs the whole 20 px row) */plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,6);
    root.Controls.Add(row,0,1+s);}
-  var footRow=Table(2);footRow.Padding=new Padding(0);footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,210));footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+  var footRow=Table(2);footRow.Padding=new Padding(0);footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,260));   /* (its text 188 px at 150%, beside its box) */footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
   plugLevels=new SoftToggle{Text="Even out patch levels",ForeColor=Bone,Font=Ui.Font(10),AutoSize=false,Dock=DockStyle.Fill,Checked=true,AccessibleName="Even out patch levels"};   /* (22 November 2026) */
   plugLevels.CheckedChanged+=(o,e)=>{if(refreshing)return;Engine.pc_plug_level_on_set(plugLevels.Checked?1:0);Changed();RefreshPlugins();};
   Tip(plugLevels,"Each patch's level is measured when you choose it (a held note on a hidden copy) and its track's level moved to match the track's first patch, at most 24 dB down or 12 up; each track's Gain still goes on top. A patch that dies away while held stays quiet on the Drone after its first seconds. Kept with the project.");
   footRow.Controls.Add(plugLevels,0,0);
-  var foot=TextLabel("Each track's Level, Tone, envelope, reverb, echo, bend, Vibrato and the mod wheel (CC 1) reach its plugin.",9,Ui.Muted);footRow.Controls.Add(foot,1,0);root.Controls.Add(footRow,0,5);
+  var foot=TextLabel("Level, Tone, envelope, sends, bend, Vibrato and the mod wheel reach each plugin.",9,Ui.Muted);   /* (one line beside the switch) */footRow.Controls.Add(foot,1,0);root.Controls.Add(footRow,0,5);
   plugResize=(parent,w,h)=>{try{var f=Control.FromHandle(parent) as Form;if(f!=null)f.ClientSize=new Size(w,h);}catch(Exception){}};
   Engine.pc_plug_editor_resized(plugResize);
   tabs.SelectedIndexChanged+=(o,e)=>{if(tabs.SelectedTab==plugTab)RefreshPlugins();};
