@@ -36,6 +36,11 @@ static int pt_layer_of(int p)                  /* the pt.h layer a voice paramet
                                                   * Drone's own, so a full pad sits under the plucks and the Lead) */
 #define PT_G_SEQ 0.73f
 #define PT_G_LEAD 3.7f
+#define PT_G_DRONE_SURGE 18.0f                   /* (22 November 2026: the Drone's Surge. PT_G_DRONE is for Paleotone's
+                                                  * pads, about 30 dB above a Surge patch, and left Surge's Drone about
+                                                  * 25 dB under the Sequence: inaudible. This puts Surge's Pad 1 about
+                                                  * 3 dB under the Sequence's Calm at the same level, the quiet side;
+                                                  * desktop/test_plugins.c holds it there) */
 static int8_t theme_pc = -1;
 static int heavy_profile(void) {
 #ifdef EN_LEGACY_TEST_BANK
@@ -7977,7 +7982,7 @@ static void render_drone(uint32_t n)
             if (!pt_render2(PT_DRONE, drl, drr, n))
                 return;
             for (j = 0; j < n; j++)
-                drl[j] *= gg, drr[j] *= gg;
+                drl[j] *= g * PT_G_DRONE_SURGE, drr[j] *= g * PT_G_DRONE_SURGE;
             desktop_pt_meter(0, drl, n, 1.0f);
             goto bus;                            /* (then the phaser, Surge's, and the sends) */
         }

@@ -585,6 +585,11 @@ static int instrument_note(int layer, int note)
         return note >= down ? note - down : 0;
     }
 #endif
+#ifdef EN_DESKTOP
+    if (lay[layer].plug)                          /* (22 November 2026: never the Drone's Surge, last in the list: its
+                                                  * chord where it is written, not under the rule below) */
+        return note;
+#endif
     if (layer == PT_DRONE && lay[layer].snd >= 27u) {
         int down = lay[layer].snd >= 29u ? 24 : 12;
         return note >= down ? note - down : 0;

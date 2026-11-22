@@ -450,6 +450,7 @@ static void pc_render_test(int n)                /* (the app's render, into ob a
         ob[j] = (int32_t)(f[j] * 8388608.0f);
 }
 static long held_end;                            /* (the most notes held at a block's end, in track_run) */
+static int chord_lo;                             /* (the lowest note of the chord as written, in track_run) */
 static double track_run(int secs, int lvl_p, uint32_t mute)   /* (the piece playing, only lvl_p up: its RMS) */
 {
     static const int LV[4] = {P_CHORD, P_SEQ, P_LEAD, P_SEQ2};
@@ -461,8 +462,12 @@ static double track_run(int secs, int lvl_p, uint32_t mute)   /* (the piece play
     en_mute(mute);
     pc_play(1);
     held_end = 0;
+    chord_lo = 128;
     for (b = 0; b < (int)((double)secs * SR / 256); b++) {
         pc_render_test(256);
+        for (j = 0; j < EN_NPAD; j++)
+            if (en_chord[j] && en_chord[j] < chord_lo)
+                chord_lo = en_chord[j];
         if (probe(11) > held_end)
             held_end = probe(11);
         for (j = 0; j < 512; j++)
@@ -494,11 +499,15 @@ static void tracks(const char *path)
         pc_set(VP[t], 3);                         /* (a knob turned to another voice: Surge plays on) */
         n0 = probe(10);
         probe_set(12, 0);                         /* (the most held at once, from here) */
+        probe_set(13, 0);                         /* (the lowest note, from here) */
         on = track_run(t == 2 ? 60 : 30, LV[t], 0);   /* (the Lead comes in after its bars of Emerge) */
         CHECK(pt_is_plug(t) == t + 1, "%s plays slot %d, not its own", NM[t], pt_is_plug(t) - 1);
         CHECK(probe(10) > n0 && on > 1e-4, "%s: %ld notes reached its Surge, RMS %g", NM[t], probe(10) - n0, on);
-        if (t == 0)
+        if (t == 0) {
             CHECK(probe(12) >= 3, "the Drone's chords: at most %ld notes held at once", probe(12));
+            CHECK(probe(13) >= chord_lo && chord_lo < 128, "the Drone's chord reached its Surge at note %ld, under "
+                  "the chord's lowest %d (the cellos' and sub pads' two octaves down)", probe(13), chord_lo);
+        }
         if (t == 2)                               /* (legato: the next note on, then the last let go, in one block) */
             CHECK(probe(12) <= 2 && held_end == 1, "the Lead's one line: %ld notes held at once, %ld at a block's end",
                   probe(12), held_end);
@@ -596,6 +605,12 @@ static void surge_engine(const char *path)
         r[t] = track_run(t == 2 ? 60 : 30, LV[t], 0);
         CHECK(r[t] > 1e-4, "%s's Surge silent (%g)", NM[t], r[t]);
     }
+    /* (22 November 2026: the Drone's Surge was 25 dB under the Sequence, heard as silent; at the same level its Pad 1
+     * a little under the Sequence's Calm, never far under, never over) */
+    CHECK(db(r[0], r[1]) > -10.0 && db(r[0], r[1]) < 3.0, "the Drone's Surge %.1f dB against the Sequence's at the "
+          "same level (-10 .. +3)", db(r[0], r[1]));
+    printf("  Surge levels at 70: Drone %.1f, Sequence %.1f, Lead %.1f, Sequence 2 %.1f dB\n", db(r[0], 1), db(r[1], 1),
+           db(r[2], 1), db(r[3], 1));
     cpu = (double)(clock() - c0) / CLOCKS_PER_SEC / (150.0 + 16.0);   /* (CPU per second of music, tails included) */
     for (k = 0; k < 6; k++) {                     /* (scene changes: every track's sound kept and the next put in) */
         t0 = now_s();
