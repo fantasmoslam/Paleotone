@@ -129,6 +129,8 @@ jobs:
           python desktop/surge/nightclaw_skin.py "$o/SurgeXTData/skins/dark-mode.surge-skin" "$o/SurgeXTData/skins"
           if ($LASTEXITCODE) { throw "NightClaw skin failed" }
           Copy-Item desktop/surge/SurgeXTUserDefaults.xml "$o/SurgeXTUserData/"
+          New-Item -ItemType Directory -Force "$o/SurgeXTUserData/Patches" | Out-Null
+          Copy-Item -Recurse desktop/surge/Dylan "$o/SurgeXTUserData/Patches/Dylan"   # (Dylan's 27 presets: the User category)
           if (-not (Test-Path "$o/Surge XT.vst3/Contents/x86_64-win/Surge XT.vst3")) { throw "No Surge XT module" }
       - uses: actions/upload-artifact@v4
         with:

@@ -111,6 +111,9 @@ static class Tests {
      Engine.pc_plug_bend_set(2,30);Check(Engine.pc_plug_bend_get(2)==24,"Surge's bend range at most 24 ("+Engine.pc_plug_bend_get(2)+")");Engine.pc_plug_bend_set(2,2);}
     string tolk=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","patches_factory","Leads","Tolk.fxp");
     Check(Engine.PlugPreset(2,tolk)==0&&Engine.PlugPatch(2)=="Tolk","a factory patch on the Lead: "+Engine.PlugPatch(2));
+    {string dy=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTUserData","Patches","Dylan");int nd=Directory.Exists(dy)?Directory.GetFiles(dy,"*.fxp").Length:0;   /* (Dylan's presets, shipped: the User category) */
+     Check(nd==27,"Dylan's 27 presets beside Surge ("+nd+")");
+     Check(nd>0&&Engine.PlugPreset(0,Path.Combine(dy,"Ocean Floor Pad.fxp"))==0&&Engine.PlugPatch(0)=="Ocean Floor Pad","one of Dylan's presets on the Drone: "+Engine.PlugPatch(0));}
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100*2);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);Check(on>.001f,"Surge plays on the Lead ("+on+")");
     string ud=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTUserData","SurgeXTUserDefaults.xml");
     Check(File.Exists(ud)&&File.ReadAllText(ud).Contains("NightClaw.surge-skin")&&Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surge","SurgeXTData","skins","NightClaw.surge-skin")),"NightClaw's skin is Surge's default");
