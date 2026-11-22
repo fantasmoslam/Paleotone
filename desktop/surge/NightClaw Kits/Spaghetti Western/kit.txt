@@ -1,9 +1,0 @@
-# NightClaw kit: Timpani, sticks, an anvil-like clank and a bell ping.
-# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
-# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
-# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
-rhythm=MARCH
-low=43 -1.7 G4
-mid=55 12.4 G1
-high=55 6.6 G2
-accent=55 9.3 G1

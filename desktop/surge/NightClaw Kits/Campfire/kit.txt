@@ -1,9 +1,0 @@
-# NightClaw kit: A box drum thump, a shaker, a hand drum and wood.
-# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
-# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
-# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
-rhythm=QUAKE
-low=48 7.8 G1
-mid=57 -3.1 G2
-high=60 1.1 G3
-accent=55 6.2 G2

@@ -217,36 +217,20 @@ than before (Surge works in blocks of 32 samples). Supernova goes up to full fee
 could, and Blur is a wow on the repeats rather than the old smearing. If `Surge XT Effects.vst3` is missing, NightClaw's
 own space plays.
 
-### The Skins' kits
+### The Skins' beats
 
-The Skin drums can play a Surge kit instead of the taiko recordings. On the Instrument page, choose **Skin drums**:
-beside the **Beat** is the **Kit**. **Taiko (recordings)** is the hardware's own and where every scene starts. The other
-17 are Surge kits from `Surge\NightClaw Kits`, each four Surge drums:
+The Skin drums play the taiko recordings, as on the hardware. On the Instrument page, choose **Skin drums**: the
+**Beat** list has the hardware's fourteen, then 24 more on the PC:
 
-- **Taiko (Surge)**, the taiko made again in Surge;
-- Western: **Wagon Train**, **Gallop Toms**, **Spaghetti Western**, **Saloon**, **Campfire**, **Tumbleweed**, **War Drums**;
-- rock and roll: **50s Rock**, **Rockabilly**, **Surf**, **Garage**;
-- darker: **Thunder**, **Stone**, **Bone**, **Tribal**, **Machine**.
+- **TRAIN**, **SHUFFLE**, **BACKBEAT**, **TWOSTEP**, **MARCH**, **STOMP**;
+- trip-hop, half-time and swung (each off sixteenth a little late): **DRIFT**, **SMOKE**, **HAZE**, **MURK**,
+  **SLUMP**, **ASH**;
+- sparse, a few hits a bar: **EMBER**, **STILL**, **SIGH**, **CAVERN**, **DRIP**, **MOSS**;
+- laid-back two-bar grooves: **AMBLE**, **ROAM**, **GRAZE**, **TIDE**, **NOMAD** (in six), **LOPE**.
 
-Each drum plays one of the taiko's hit kinds: **Low** the heavy hits, **Mid** the light hits, **High** the high hits,
-**Accent** the bends. A kit suggests a beat and sets it when you choose it; change the beat after if you like. Six beats
-are new on the PC, after the hardware's fourteen: **TRAIN**, **SHUFFLE**, **BACKBEAT**, **TWOSTEP**, **MARCH** and
-**STOMP** (the hardware keeps its fourteen).
-
-The Skins' knobs work on a kit too. **Level**, **Ghosts** and **Reverb** as before. **Tone** moves each drum's own
-low-pass, 0.4 semitones a step from how the kit was made at 45 (it reads "as made", "+4 st"). **Decay** lengthens or
-shortens each drum's envelopes, doubling every 40 steps from 45 (it reads "x2.00"): on 52 of the 68 drums it changes
-the length noticeably; on the rest (some toms, sticks and clicks whose length is in their sound itself) it does little.
-
-**Drums** opens any of the kit's four drums in Surge's own window. What you set there is kept with the scene and the
-project; while a drum's window is open the Skins' Tone and Decay rest on it. Each scene keeps its kit and beat, and the
-project keeps them all. A project naming a kit this PC doesn't have plays the taiko recordings and keeps the kit's
-name, so it plays again where the kit is.
-
-The kits were picked from Surge's own drum patches and levelled by measurement, not by ear: delays and reverbs off (the
-Skins' Reverb is the space), darkened and shortened to fit, and levelled about 2 dB under the taiko recordings (on one
-beat they measure 1.3 to 3.5 dB under). A kit costs more than the recordings: on the machine they were tested on,
-about 10% of one core with a kit playing against 1% without. `desktop/surge/kits/kits.py` makes them again.
+Only the trip-hop six swing, and only the Skins swing with them; everything else stays on the straight grid. Ghosts
+adds its random light hits on top of any beat, and every beat rolls into its downbeat now and then, as the hardware's
+do. Each scene keeps its beat and the project keeps them all (the hardware keeps its fourteen).
 
 Your own Surge patches and settings are saved inside `Surge\SurgeXTUserData` in NightClaw's folder. Copy that folder
 somewhere safe before replacing NightClaw's folder with a new build.

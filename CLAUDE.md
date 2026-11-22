@@ -20,10 +20,12 @@ Standing preferences from Dylan, the owner. Follow them in every session.
 - Surge XT is NightClaw PC's engine (Dylan, 20 November 2026: "If Surge can replace it, it does. Make it work.").
   Every melodic track (Drone, Sequence, Sequence 2, Lead) plays a Surge copy; Surge's presets, envelopes, filters
   and effects make the sound, and NightClaw's controls move Surge's own. The old voices are removed from the PC (the
-  hardware keeps them). The Skins keep their taiko recordings, with many more kits built in Surge. Surge XT ships in
+  hardware keeps them). The Skins keep their taiko recordings as their only sound: the Surge kits were tried and taken out (Dylan,
+  21 November 2026: "completely wrong for the synth"); the Skins grow by more beats for the taiko instead (trip-hop
+  and less driving ones welcome). Surge XT ships in
   NightClaw's folder. NightClaw still writes the music (the Conductor, phrases, scenes).
 - Don't make or design sounds for Dylan's instruments (tuning a voice, building a new one). Suggesting presets is
-  fine (Dylan, 20 November 2026). Drum kits are the exception: build those in Surge.
+  fine (Dylan, 20 November 2026). Writing beats (rhythms) for the Skins is fine; drum sounds are not.
 - (Before Surge, superseded for the PC:) Keep the internal synth. 0.4 is no longer a constraint (Dylan, 17 November 2026: "we need to move forward
   without creative constraints"): changes may alter the default sound. `desktop/compare/compare.sh --ref <commit>`
   stays as a tool to see which scenes a change touched, not as a rule that renders must match.

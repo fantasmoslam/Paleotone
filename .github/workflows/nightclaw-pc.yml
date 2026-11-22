@@ -67,10 +67,10 @@ jobs:
           gcc -std=gnu99 -O2 -Wall -Wextra -shared -fPIC -fvisibility=hidden -Idesktop/vst3 -o "build/host/plug/NightClaw Test Synth.vst3/Contents/x86_64-linux/NightClaw Test Synth.so" desktop/vst3/test_synth.c -lm
           gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_plugins desktop/test_plugins.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
           build/host/test_plugins "build/host/plug/NightClaw Test Synth.vst3"
-      - name: The Skins' Surge kits, without Surge (the kits' folder and order, each kit's beat; the PC's six beats; scenes and projects keep them)
+      - name: The Skins' PC beats (all 24 play, the trip-hop six swung, the rest straight; scenes and projects keep them)
         run: |
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_kits desktop/test_kits.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
-          build/host/test_kits "desktop/surge/NightClaw Kits"
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_beats desktop/test_beats.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o -ldl -lm
+          build/host/test_beats
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
@@ -197,7 +197,6 @@ jobs:
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:build\nightclaw-pc\NightClaw.exe /win32manifest:desktop\app.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll desktop\Native.cs desktop\NightClaw.cs desktop\Tools.cs desktop\MidiInput.cs desktop\MidiRouter.cs desktop\MidiPanel.cs desktop\MidiCatalog.cs desktop\MidiDestinations.cs desktop\MidimixSurface.cs desktop\MidiMapper.cs desktop\MappingTests.cs desktop\MidiTests.cs desktop\Tests.cs desktop\Theme.cs desktop\Help.cs desktop\UiTests.cs desktop\Saurus.cs desktop\Plugins.cs desktop\Surge.cs /resource:assets\fonts\Clayborn.ttf,NightClaw.Clayborn.ttf
           if ($LASTEXITCODE) { throw "C# build failed" }
           Copy-Item desktop/NightClaw.exe.config build/nightclaw-pc/
-          Copy-Item -Recurse "desktop/surge/NightClaw Kits" "build/nightclaw-pc/Surge/NightClaw Kits"   # (the Skins' kits, step 4)
           (Get-FileHash build/nightclaw-pc/nightclaw-engine.dll -Algorithm SHA256).Hash | Set-Content build/nightclaw-pc/ENGINE-SHA256.txt
       - name: Native Windows tests
         shell: pwsh

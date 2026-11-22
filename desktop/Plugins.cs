@@ -68,7 +68,7 @@ partial class NightClaw {
   f.FormClosed+=(o,e)=>{plugEditors[s]=null;Engine.pc_plug_pull(s);RefreshKnobs();};   // (its patch and controls may have changed there)
   f.Show(this);}
  void ClosePlugEditor(int s){var f=plugEditors[s];if(f!=null){f.Close();plugEditors[s]=null;}}
- void ClosePlugEditors(){for(int s=0;s<4;s++)ClosePlugEditor(s);CloseKitEditors();}
+ void ClosePlugEditors(){for(int s=0;s<4;s++)ClosePlugEditor(s);}
  bool IsOwnSurge(string p){return p!=""&&string.Equals(Path.GetFullPath(p).TrimEnd('\\','/'),Path.GetFullPath(SurgePlugin).TrimEnd('\\','/'),StringComparison.OrdinalIgnoreCase);}
  void RefreshPlugins(){if(plugTab==null)return;bool was=refreshing;refreshing=true;bool own=Directory.Exists(SurgePlugin);
   for(int s=0;s<4;s++){

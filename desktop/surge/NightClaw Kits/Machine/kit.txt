@@ -1,9 +1,0 @@
-# NightClaw kit: A metal kick, phase noise, a noise snare and metal hits.
-# Each drum: its note, its gain in dB (levelled 2 dB under the taiko recording of its hit kind), and the global FX
-# slot of its Tone (a Waveshaper with no shape, its High Cut the Skins' Tone).
-# The drums are Surge patches: open one in Surge, or from NightClaw's Skin drums row.
-rhythm=SPIRAL
-low=60 4.7 G4
-mid=60 21.8 G3
-high=60 9.9 G1
-accent=55 24.0 G2

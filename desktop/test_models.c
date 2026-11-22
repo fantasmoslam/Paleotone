@@ -382,7 +382,7 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
 /* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
-/* a v12 file as v10: the Skins' kits (pc_kits.c, every scene on the taiko here: 8 bytes, then each scene's 24) and the
+/* a v12 file as v10: the PC beats (pc_beats.c, none set here: 8 bytes, then each scene's 24) and the
  * plugin slots (pc_plugins.c, every one empty here: 8 bytes, then each 36 and a length for each scene's sound) left out */
 static int as_v10(const uint8_t *v12, int n12, uint8_t *out)
 {

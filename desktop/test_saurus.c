@@ -331,9 +331,9 @@ static void app(void)
     CHECK(n == pc_save_size() && d[4] == 12 && !memcmp(d + n - (8 + 24 * EN_NPIECES), "NCKT", 4) &&
           !memcmp(d + n - (8 + 24 * EN_NPIECES) - (8 + (36 + 4 * EN_NPIECES) * PT_NLAYER), "NCPL", 4),
           "saved %d bytes, version %d", n, d[4]);
-    n -= 8 + 24 * EN_NPIECES + 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;   /* (as v10, v9's layout: the kits, every scene on
-                                                                         * the taiko, and the plugin slots, every one empty,
-                                                                         * left out) */
+    n -= 8 + 24 * EN_NPIECES + 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;   /* (as v10, v9's layout: the PC beats, none set,
+                                                                         * and the plugin slots, every one empty, left
+                                                                         * out) */
     {
         uint32_t h = 2166136261u, v = 10, len = (uint32_t)n;
         int i;
