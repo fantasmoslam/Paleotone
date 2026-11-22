@@ -33,6 +33,10 @@ typedef struct {
     uint8_t *sc[NPIECES];                         /* (each scene's sound: its state when the scene was last left or saved;
                                                    * 0: none kept, the sound plays on as it was) */
     int sc_len[NPIECES];
+    float trim;                                   /* (22 November 2026: its patch's level evened, dB; LV_NONE: not
+                                                   * measured, 0 used) */
+    float sc_trim[NPIECES];                       /* (each kept scene sound's) */
+    char lv_name[96];                             /* (the patch it was measured on: Surge's window choosing another) */
     /* (21 November 2026) NightClaw's Surge: its controls Surge's own. map 1: every parameter below found in it; each
      * control's parameter in Surge's scene A and B (cutoff and resonance: filter 1's, or 2's where 1 is off); base, its
      * value as the knobs set it (normalised); sent, what was last sent (-1: nothing yet); hold 1: nothing sent (a
@@ -54,7 +58,27 @@ static void slot_shown(int i)
         k--;
     s->shown[k] = 0;
 }
-static void slot_gain(plug_slot *s) { s->g = powf(10.0f, (float)s->gain / 20.0f); }
+/* evening out the patches' levels (Dylan, 22 November 2026: "Go", after patches on one track came out up to 20 dB
+ * apart): each patch's level is measured as it comes in, a held note on a hidden copy of the plugin, and the track's
+ * gain moved by the difference from its first Surge patch's (LV_TARGET), at most 24 dB down and 12 up; the slot's own
+ * Gain on top. One switch, the project's (lv_on). Measured once a patch is chosen (the menu, Surge's own window, a new
+ * plugin), kept with each scene's sound and the project (v13); a sound from an older project measured when it is
+ * first heard. NightClaw's knobs moving it (Tone, the envelope) don't measure it again: they are the music's */
+#define LV_NONE -999.0f
+/* (each track's first Surge patch's level, lv_measure's, the mean of ten with Surge XT 78f07b1: Pad 1 -24.2 dB, Calm
+ * -19.3, Classical -16.7, Sub 1 -16.9; one measure within about 0.7 dB of another) */
+#define LV_T0 -24.2f
+#define LV_T1 -19.3f
+#define LV_T2 -16.7f
+#define LV_T3 -16.9f
+static int lv_on = 1;
+static void lv_update(int i);
+static float lv_measure(int i);
+static void slot_gain(plug_slot *s)
+{
+    const float t = lv_on && s->trim > LV_NONE ? s->trim : 0.0f;
+    s->g = powf(10.0f, ((float)s->gain + t) / 20.0f);
+}
 
 /* pt.c's view of them (the engine's thread, under the lock) */
 static void op_note(int i, int note, int vel, int on) { if (i >= 0 && i < NSLOT) vh_note(slots[i].inst, note, vel, on); }
@@ -99,6 +123,13 @@ static void scenes_free(plug_slot *s)
     for (k = 0; k < NPIECES; k++)
         free(s->sc[k]), s->sc[k] = 0, s->sc_len[k] = 0;
 }
+static void lv_clear(plug_slot *s)
+{
+    int k;
+    s->trim = LV_NONE, s->lv_name[0] = 0;
+    for (k = 0; k < NPIECES; k++)
+        s->sc_trim[k] = LV_NONE;
+}
 static void slot_free(int i)                      /* (the app's thread; the lock taken around the swap) */
 {
     plug_slot *s = &slots[i];
@@ -112,15 +143,18 @@ static void slot_free(int i)                      /* (the app's thread; the lock
     free(s->saved), s->saved = 0, s->saved_len = 0;
     free(s->snap), s->snap = 0, s->snap_len = 0;
     scenes_free(s);
+    lv_clear(s);
 }
 static void plugins_init(void)                    /* (a new project: every slot empty) */
 {
     int i;
     pt_plug_ops(&PLUG_OPS);
+    lv_on = 1;
     for (i = 0; i < NSLOT; i++) {
         slot_free(i);
         memset(&slots[i], 0, sizeof slots[i]);
         slots[i].bend = 2, slots[i].gain = 0;
+        lv_clear(&slots[i]);
         slot_gain(&slots[i]);
         slot_shown(i);
     }
@@ -375,7 +409,7 @@ static int slot_load(int i, const char *path, const uint8_t *state, int len)
     }
     vh_editor_close(s->inst);
     if (strcmp(path, s->path))
-        scenes_free(s);                           /* (another plugin: the scenes' sounds were the old one's) */
+        scenes_free(s), lv_clear(s);              /* (another plugin: the scenes' sounds were the old one's) */
     p = vh_create(path, PLUG_BLOCK, err, sizeof err);
     if (p && state && len > 0 && vh_set_state(p, state, len)) {
         snprintf(err, sizeof err, "%s", "its saved sound would not load into it");
@@ -444,8 +478,11 @@ static int surge_fill(void)                       /* (every empty slot Surge, on
     for (i = 0; i < NSLOT; i++) {
         plug_slot *s = &slots[i];
         if (!s->inst && !s->path[0]) {
-            if (!slot_load(i, surge_path, 0, 0))
+            if (!slot_load(i, surge_path, 0, 0)) {
                 surge_first(i);
+                if (s->inst && s->trim <= LV_NONE)
+                    lv_update(i);                 /* (no first patch there: Surge's own first sound, measured) */
+            }
         }
         else if (!s->inst && !strcmp(base_name(s->path), base_name(surge_path)) && strcmp(s->path, surge_path)) {
             uint8_t *keep = s->saved;              /* (a project from another folder: its Surge, its sound, here) */
@@ -455,6 +492,8 @@ static int surge_fill(void)                       /* (every empty slot Surge, on
                 s->saved = keep, s->saved_len = n;
             else
                 free(keep);
+            if (s->inst)
+                lv_update(i);                     /* (a sound from another folder's project: measured here) */
         }
         missing += !s->inst;
     }
@@ -492,6 +531,8 @@ API int pc_plug_preset(int i, const char *path)
             r = vh_set_state(slots[i].inst, o, (int)cs + 16);
             slot_settle(i);
             map_pull(i);                          /* (the knobs: the patch's) */
+            if (!r)
+                lv_update(i);                     /* (its level evened) */
         }
     }
     free(o);
@@ -533,7 +574,13 @@ static const int SLOT_OWN[NSLOT] = {EN_NCV, EN_NSV, EN_NBV, EN_NS2V};   /* (each
 static const int SLOT_PARAM[NSLOT] = {P_CVOICE, P_SVOICE, P_LVOICE, P_S2VOICE};
 API int pc_plug_voice(int i) { return i >= 0 && i < NSLOT ? SLOT_OWN[i] + PT_N[i] - 1 : -1; }   /* (its track's voice value) */
 API int pc_plug_param(int i) { return i >= 0 && i < NSLOT ? SLOT_PARAM[i] : -1; }   /* (its track's voice parameter) */
-API int pc_plug_load(int i, const char *path) { return i >= 0 && i < NSLOT ? slot_load(i, path, 0, 0) : -1; }
+API int pc_plug_load(int i, const char *path)
+{
+    const int r = i >= 0 && i < NSLOT ? slot_load(i, path, 0, 0) : -1;
+    if (!r && slots[i].inst)
+        lv_update(i);                             /* (a new plugin on its own first sound: its level evened) */
+    return r;
+}
 API void pc_plug_clear(int i) { if (i >= 0 && i < NSLOT) slot_load(i, 0, 0, 0); }
 /* 0 empty, 1 playing a plugin, 2 a plugin that would not load (pc_plug_error says why; its saved sound kept) */
 API int pc_plug_status(int i) { return i < 0 || i >= NSLOT || !slots[i].path[0] ? 0 : slots[i].inst ? 1 : 2; }
@@ -569,7 +616,32 @@ API void pc_plug_bend_set(int i, int v)          /* (Surge's: its own bend range
     map_set(i, SM_PBD, 0.005 + 0.99 * (double)slots[i].bend / 24.0);
 }
 /* Surge's own window open or just closed, or its patch chosen there: the knobs set to Surge's controls; 1 if any moved */
-API int pc_plug_pull(int i) { return i >= 0 && i < NSLOT && slots[i].inst ? map_pull(i) : 0; }
+API int pc_plug_pull(int i)
+{
+    int moved;
+    if (i < 0 || i >= NSLOT || !slots[i].inst)
+        return 0;
+    moved = map_pull(i);
+    if (slots[i].map && strcmp(pc_plug_patch(i), slots[i].lv_name))
+        lv_update(i);                             /* (another patch chosen in Surge's window: its level evened) */
+    return moved;
+}
+/* the patches' levels evened (the project's switch); a slot's trim in dB (-999: not measured) */
+API int pc_plug_level_on(void) { return lv_on; }
+API void pc_plug_level_on_set(int on)
+{
+    int i;
+    pc_lock();
+    lv_on = on != 0;
+    for (i = 0; i < NSLOT; i++)
+        slot_gain(&slots[i]);
+    pc_unlock();
+}
+API double pc_plug_trim(int i) { return i >= 0 && i < NSLOT ? (double)slots[i].trim : LV_NONE; }
+/* (the tests': its sound's level now, in dB; and measured again, its trim set, as a new patch's) */
+API double pc_plug_level_db(int i) { return i >= 0 && i < NSLOT ? (double)lv_measure(i) : LV_NONE; }
+API void pc_plug_level_measure(int i) { if (i >= 0 && i < NSLOT && slots[i].inst) lv_update(i); }
+API double pc_plug_gain_now(int i) { return i >= 0 && i < NSLOT ? (double)slots[i].g : 0.0; }   /* (the tests': the gain on its output now) */
 API int pc_plug_mapped(int i) { return i >= 0 && i < NSLOT && slots[i].map; }
 /* (the tests': a control of the slot's plugin by its title, normalised, as its controller has it now, and as it writes
  * it; -1 and "" if none) */
@@ -632,6 +704,84 @@ static void slot_settle(int i)
     pc_unlock();
     vh_sync(slots[i].inst);                       /* (its controller: the sound as it is now, its knobs read from it) */
 }
+/* ---- a patch's level (the app's thread, the lock not held): its state into a hidden copy of the slot's plugin, a held
+ * note there (the Drone a chord, as it plays them), the level of both channels in dB. The Drone holds a chord for
+ * half a minute to several minutes, so its patch is measured over 4 s (a patch that dies away while held measures
+ * quiet, and stays quiet after its first seconds whatever the trim); the others' notes are short, half a second. Each
+ * track's target is its first Surge patch's level so measured (Pad 1, Calm, Classical, Sub 1: those keep theirs) */
+static const int8_t LV_NOTE[NSLOT][4] = {{50, 57, 60, 65}, {60, -1, -1, -1}, {57, -1, -1, -1}, {38, -1, -1, -1}};
+static const int8_t LV_VEL[NSLOT] = {80, 90, 100, 80};
+static const float LV_TARGET[NSLOT] = {LV_T0, LV_T1, LV_T2, LV_T3};
+static const int LV_BLOCKS[NSLOT] = {5512, 689, 689, 689};   /* (4 s and half a second of 32-sample blocks) */
+static const int LV_TIMES[NSLOT] = {1, 4, 4, 4};  /* (the short notes four times: a patch's randomness evened out) */
+static vh_inst *lv_meter;
+static char lv_meter_path[1024];
+API const char *pc_plug_patch(int i);
+static float lv_measure(int i)                    /* (dB; LV_NONE if it can't be measured) */
+{
+    plug_slot *s = &slots[i];
+    float l[PLUG_BLOCK], r[PLUG_BLOCK];
+    double sum = 0.0;
+    uint8_t *d;
+    int n, b, k, t;
+    char err[256];
+    if (!s->inst || !s->path[0])
+        return LV_NONE;
+    map_rest(1);                                  /* (the knobs' values in it, not the Tone's motion of the moment) */
+    k = vh_get_state(s->inst, &d, &n);
+    map_rest(0);
+    if (k)
+        return LV_NONE;
+    if (!lv_meter || strcmp(lv_meter_path, s->path)) {
+        vh_destroy(lv_meter);
+        lv_meter = vh_create(s->path, PLUG_BLOCK, err, sizeof err);
+        snprintf(lv_meter_path, sizeof lv_meter_path, "%s", lv_meter ? s->path : "");
+    }
+    if (!lv_meter || vh_set_state(lv_meter, d, n)) {
+        free(d);
+        return LV_NONE;
+    }
+    free(d);
+    vh_tempo(lv_meter, (double)proj.par[P_TEMPO]);
+    vh_mod(lv_meter, 0.0f);
+    vh_bend(lv_meter, 0.0f);
+    for (b = 0; b < 4; b++)                       /* (its patch taken, at rest) */
+        vh_process(lv_meter, l, r, PLUG_BLOCK);
+    for (t = 0; t < LV_TIMES[i]; t++) {
+        vh_reset(lv_meter);
+        vh_process(lv_meter, l, r, PLUG_BLOCK);
+        for (k = 0; k < 4 && LV_NOTE[i][k] >= 0; k++)
+            vh_note(lv_meter, LV_NOTE[i][k], LV_VEL[i], 1);
+        for (b = 0; b < LV_BLOCKS[i]; b++) {
+            vh_process(lv_meter, l, r, PLUG_BLOCK);
+            for (k = 0; k < PLUG_BLOCK; k++)
+                sum += (double)l[k] * l[k] + (double)r[k] * r[k];
+        }
+        vh_note(lv_meter, -1, 0, 0);
+    }
+    vh_reset(lv_meter);
+    sum /= 2.0 * LV_TIMES[i] * LV_BLOCKS[i] * PLUG_BLOCK;
+    return sum > 1e-12 ? (float)(10.0 * log10(sum)) : LV_NONE;   /* (silent to it: left as it is) */
+}
+static void lv_set(int i, float t)                /* (a trim, as kept or measured) */
+{
+    pc_lock();
+    slots[i].trim = t;
+    slot_gain(&slots[i]);
+    pc_unlock();
+}
+static void lv_update(int i)                      /* (its patch just in: measured, its trim set) */
+{
+    const float db = lv_measure(i);
+    float t = 0.0f;
+    if (db > LV_NONE) {
+        t = LV_TARGET[i] - db;
+        t = t < -24.0f ? -24.0f : t > 12.0f ? 12.0f : t;
+        t = floorf(t * 10.0f + 0.5f) / 10.0f;      /* (a tenth of a dB, as the project keeps it) */
+    }
+    snprintf(slots[i].lv_name, sizeof slots[i].lv_name, "%s", pc_plug_patch(i));
+    lv_set(i, t);
+}
 /* the scenes' sounds (the app's thread, the lock not held: a plugin's state in or out can take a while, and the engine
  * plays on meanwhile; setState and getState are the app thread's by VST3's rules): the scene left keeps each slot's
  * sound as it is now; the scene entered plays the sound it kept, if it kept one */
@@ -651,6 +801,7 @@ static void scene_keep(int sc)
         if (s->inst && !vh_get_state(s->inst, &d, &n)) {
             free(s->sc[sc]);
             s->sc[sc] = d, s->sc_len[sc] = n;
+            s->sc_trim[sc] = s->trim;
         }
     }
     map_rest(0);
@@ -667,9 +818,15 @@ static void scene_enter(int sc)
             if (vh_set_state(s->inst, s->sc[sc], s->sc_len[sc]))
                 snprintf(s->err, sizeof s->err, "%s", "this scene's sound would not load into it");
             slot_settle(i);
+            if (s->sc_trim[sc] > LV_NONE)
+                lv_set(i, s->sc_trim[sc]), snprintf(s->lv_name, sizeof s->lv_name, "%s", pc_plug_patch(i));
+            else
+                s->trim = LV_NONE;                /* (an older project's: measured below) */
         }
         if (s->inst)
             map_pull(i);                          /* (the knobs: this scene's sound's) */
+        if (s->inst && s->trim <= LV_NONE)
+            lv_update(i);
     }
 }
 static void plug_snapshot(void)
@@ -789,6 +946,7 @@ static void plug_apply(const plug_read *in)       /* (the app's thread, the lock
         int k;
         slot_load(i, in[i].path, in[i].state, in[i].len);
         scenes_free(&slots[i]);
+        lv_clear(&slots[i]);                      /* (its levels: the project's, lv_apply) */
         for (k = 0; k < NPIECES; k++)
             if (in[i].sc_len[k] && (slots[i].sc[k] = malloc((size_t)in[i].sc_len[k])))
                 memcpy(slots[i].sc[k], in[i].sc[k], (size_t)in[i].sc_len[k]), slots[i].sc_len[k] = in[i].sc_len[k];
@@ -801,4 +959,70 @@ static void plug_apply(const plug_read *in)       /* (the app's thread, the lock
     }
     if (surge_engine)
         surge_fill();                             /* (a track the project left empty, or its Surge elsewhere: Surge) */
+}
+/* ---- the project file's (v13), after the beats: "NCLV", the switch, the slot count, then each slot's trim and each
+ * scene's (a tenth of a dB, -32768 not measured; the scene count first) */
+#define LV_UNSET -32768
+static int lv_size(void) { return 12 + NSLOT * (8 + 4 * NPIECES); }
+static int32_t lv_word(float t) { return t > LV_NONE ? (int32_t)floorf(t * 10.0f + 0.5f) : LV_UNSET; }
+static void lv_write(uint8_t *d)
+{
+    int i, k;
+    memcpy(d, "NCLV", 4), d += 4;
+    w32(&d, (uint32_t)lv_on);
+    w32(&d, NSLOT);
+    for (i = 0; i < NSLOT; i++) {
+        w32(&d, (uint32_t)lv_word(slots[i].trim));
+        w32(&d, NPIECES);
+        for (k = 0; k < NPIECES; k++)
+            w32(&d, (uint32_t)lv_word(slots[i].sc_trim[k]));
+    }
+}
+typedef struct {
+    int on;
+    float trim[NSLOT], sc[NSLOT][NPIECES];
+} lv_read_t;
+static int lv_value(int32_t v, float *out)      /* (0: a trim in range, or not measured) */
+{
+    if (v == LV_UNSET)
+        return *out = LV_NONE, 0;
+    if (v < -240 || v > 120)
+        return -1;
+    *out = (float)v / 10.0f;
+    return 0;
+}
+static int lv_parse(const uint8_t *d, int len, lv_read_t *out)   /* (checked whole: 0 good) */
+{
+    int i, k;
+    if (len != lv_size() || memcmp(d, "NCLV", 4) || r32(d + 4) > 1u || r32(d + 8) != NSLOT)
+        return -1;
+    out->on = (int)r32(d + 4), d += 12;
+    for (i = 0; i < NSLOT; i++) {
+        if (lv_value((int32_t)r32(d), &out->trim[i]) || r32(d + 4) != NPIECES)
+            return -1;
+        d += 8;
+        for (k = 0; k < NPIECES; k++, d += 4)
+            if (lv_value((int32_t)r32(d), &out->sc[i][k]))
+                return -1;
+    }
+    return 0;
+}
+static void lv_apply(const lv_read_t *in)        /* (after plug_apply; 0: an older project, every sound measured) */
+{
+    int i, k;
+    pc_plug_level_on_set(in ? in->on : 1);
+    for (i = 0; i < NSLOT; i++) {
+        plug_slot *s = &slots[i];
+        if (in && s->trim <= LV_NONE) {           /* (a slot surge_fill just filled keeps what it measured) */
+            for (k = 0; k < NPIECES; k++)
+                s->sc_trim[k] = s->sc[k] ? in->sc[i][k] : LV_NONE;
+            if (in->trim[i] > LV_NONE) {
+                lv_set(i, in->trim[i]);           /* (a plugin not on this PC: kept, to be saved again as it was) */
+                if (s->inst)
+                    snprintf(s->lv_name, sizeof s->lv_name, "%s", pc_plug_patch(i));
+            }
+        }
+        if (s->inst && s->trim <= LV_NONE)
+            lv_update(i);
+    }
 }

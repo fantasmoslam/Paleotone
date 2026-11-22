@@ -327,13 +327,15 @@ static void app(void)
     CHECK(strstr(t, " Hz") != 0, "RATE shows %s", t);
     pc_saurus_text(0, TOPIT, -64, t);
     CHECK(!strcmp(t, "-100 %"), "LFO to pitch -64 shows %s", t);
-    n = pc_save(d, sizeof d);                       /* the project: v12 (v9's layout, the plugin slots, the Skins' kits) */
-    CHECK(n == pc_save_size() && d[4] == 12 && !memcmp(d + n - (8 + 24 * EN_NPIECES), "NCKT", 4) &&
-          !memcmp(d + n - (8 + 24 * EN_NPIECES) - (8 + (36 + 4 * EN_NPIECES) * PT_NLAYER), "NCPL", 4),
-          "saved %d bytes, version %d", n, d[4]);
-    n -= 8 + 24 * EN_NPIECES + 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;   /* (as v10, v9's layout: the PC beats, none set,
-                                                                         * and the plugin slots, every one empty, left
-                                                                         * out) */
+    n = pc_save(d, sizeof d);                       /* the project: v13 (v9's layout, the plugin slots, the Skins' kits, the
+                                                     * patches' levels) */
+    {
+        const int lv = 12 + (8 + 4 * EN_NPIECES) * PT_NLAYER, kt = 8 + 24 * EN_NPIECES, pl = 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;
+        CHECK(n == pc_save_size() && d[4] == 13 && !memcmp(d + n - lv, "NCLV", 4) && !memcmp(d + n - lv - kt, "NCKT", 4) &&
+              !memcmp(d + n - lv - kt - pl, "NCPL", 4), "saved %d bytes, version %d", n, d[4]);
+        n -= lv + kt + pl;                          /* (as v10, v9's layout: the levels, the PC beats, none set, and the
+                                                     * plugin slots, every one empty, left out) */
+    }
     {
         uint32_t h = 2166136261u, v = 10, len = (uint32_t)n;
         int i;

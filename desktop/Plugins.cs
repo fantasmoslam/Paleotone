@@ -9,12 +9,12 @@ partial class NightClaw {
  TabPage plugTab;readonly ComboBox[] plugPick=new ComboBox[4];readonly Button[] plugEdit=new Button[4];
  readonly Fader[] plugGain=new Fader[4];readonly Label[] plugGainText=new Label[4],plugStatus=new Label[4];
  readonly NumericUpDown[] plugBend=new NumericUpDown[4];readonly Form[] plugEditors=new Form[4];
- readonly List<string> plugFound=new List<string>();
+ readonly List<string> plugFound=new List<string>();CheckBox plugLevels;
  static Engine.PlugResize plugResize;   // (kept: the engine holds it)
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…",PlugOwnSurge="Surge XT (NightClaw's)";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
-  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));   /* (all of it within the smallest window's 390 px) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
+  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));   /* (all of it within the smallest window's 390 px) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
   AddHeading(root,0,"PLUGINS","The instrument each melodic track plays.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
@@ -33,7 +33,12 @@ partial class NightClaw {
    Tip(bend,"The plugin's own pitch-bend range in semitones, as its patch sets it (Surge XT: the patch's Bend Up and Down, often 2). Set it the same here and the bend and vibrato reach it in tune.");
    var st=TextLabel("",9,Ui.Muted);st.Margin=new Padding(3,0,3,0);   /* (one 9 pt line needs the whole 20 px row) */plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,6);
    root.Controls.Add(row,0,1+s);}
-  var foot=TextLabel("Each track's Level, Tone, envelope, reverb, echo, bend, Vibrato and the mod wheel (CC 1) reach its plugin.",9,Ui.Muted);root.Controls.Add(foot,0,5);
+  var footRow=Table(2);footRow.Padding=new Padding(0);footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,210));footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+  plugLevels=new SoftToggle{Text="Even out patch levels",ForeColor=Bone,Font=Ui.Font(10),AutoSize=false,Dock=DockStyle.Fill,Checked=true,AccessibleName="Even out patch levels"};   /* (22 November 2026) */
+  plugLevels.CheckedChanged+=(o,e)=>{if(refreshing)return;Engine.pc_plug_level_on_set(plugLevels.Checked?1:0);Changed();RefreshPlugins();};
+  Tip(plugLevels,"Each patch's level is measured when you choose it (a held note on a hidden copy) and its track's level moved to match the track's first patch, at most 24 dB down or 12 up; each track's Gain still goes on top. A patch that dies away while held stays quiet on the Drone after its first seconds. Kept with the project.");
+  footRow.Controls.Add(plugLevels,0,0);
+  var foot=TextLabel("Each track's Level, Tone, envelope, reverb, echo, bend, Vibrato and the mod wheel (CC 1) reach its plugin.",9,Ui.Muted);footRow.Controls.Add(foot,1,0);root.Controls.Add(footRow,0,5);
   plugResize=(parent,w,h)=>{try{var f=Control.FromHandle(parent) as Form;if(f!=null)f.ClientSize=new Size(w,h);}catch(Exception){}};
   Engine.pc_plug_editor_resized(plugResize);
   tabs.SelectedIndexChanged+=(o,e)=>{if(tabs.SelectedTab==plugTab)RefreshPlugins();};
@@ -71,6 +76,7 @@ partial class NightClaw {
  void ClosePlugEditors(){for(int s=0;s<4;s++)ClosePlugEditor(s);}
  bool IsOwnSurge(string p){return p!=""&&string.Equals(Path.GetFullPath(p).TrimEnd('\\','/'),Path.GetFullPath(SurgePlugin).TrimEnd('\\','/'),StringComparison.OrdinalIgnoreCase);}
  void RefreshPlugins(){if(plugTab==null)return;bool was=refreshing;refreshing=true;bool own=Directory.Exists(SurgePlugin);
+  plugLevels.Checked=Engine.pc_plug_level_on()!=0;
   for(int s=0;s<4;s++){
    int status=Engine.pc_plug_status(s);string path=Engine.PlugPath(s);var pick=plugPick[s];bool ownSurge=IsOwnSurge(path);
    pick.Items.Clear();if(!SurgeOn)pick.Items.Add(PlugNone);if(own)pick.Items.Add(PlugOwnSurge);foreach(var p in plugFound)pick.Items.Add(PlugTitle(p));
@@ -81,9 +87,10 @@ partial class NightClaw {
    plugBend[s].Maximum=Engine.pc_plug_mapped(s)!=0?24:48;   /* (Surge's own bend range: at most 24) */
    plugBend[s].Value=Math.Max(1,Math.Min((int)plugBend[s].Maximum,Engine.pc_plug_bend_get(s)));
    bool plays=Engine.pc_get(Engine.pc_voice_param(s))==Engine.pc_plug_voice(s)||SurgeOn;string patch=status==1?Engine.PlugPatch(s):"";
+   double trim=Engine.pc_plug_trim(s);string evened=status==1&&Engine.pc_plug_level_on()!=0&&trim>-998?" · level evened "+(trim>0?"+":trim<0?"−":"")+Math.Abs(trim).ToString("0.0")+" dB":"";
    plugStatus[s].ForeColor=status==2?Red:Ui.Muted;
    plugStatus[s].Text=status==0?(SurgeOn?"Empty: silent. Choose Surge XT or another plugin.":"Empty: choose a plugin."):status==2?"Not loaded: "+Engine.PlugError(s)+". Its saved sound is kept; install it, or choose it again.":
-    Engine.PlugName(s)+(Engine.PlugVendor(s)!=""?" by "+Engine.PlugVendor(s):"")+(patch!=""?" · "+patch:"")+(plays?" · playing":"")+(Engine.pc_plug_has_bend(s)==0?" · takes no pitch bend":"");
+    Engine.PlugName(s)+(Engine.PlugVendor(s)!=""?" by "+Engine.PlugVendor(s):"")+(patch!=""?" · "+patch:"")+evened+(plays?" · playing":"")+(Engine.pc_plug_has_bend(s)==0?" · takes no pitch bend":"");
    if(status!=1&&plugEditors[s]!=null)ClosePlugEditor(s);}
   refreshing=was;}
 }

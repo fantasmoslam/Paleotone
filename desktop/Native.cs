@@ -155,6 +155,9 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_mapped(int slot);  // (1: NightClaw's knobs are its Surge's)
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_gain_get(int slot);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_gain_set(int slot,int db);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_level_on();   // (22 November 2026: the patches' levels evened, the project's switch)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_level_on_set(int on);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern double pc_plug_trim(int slot);   // (dB; -999: not measured)
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_has_bend(int slot);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_mod(int value);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_editor_open(int slot,IntPtr parent,out int w,out int h);

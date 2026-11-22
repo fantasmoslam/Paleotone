@@ -246,9 +246,10 @@ static void lead_voices_from_v9(project_t *p){
 /* v11 (20 November 2026): v10's, then the Lead's plugin slots (pc_plugins.c), so its size is the plugins' too:
  * pc_save_size takes their states as they are, and pc_save writes those (another pc_save_size, the states again) */
 static int plug_snapped;
-/* v12 (21 November 2026): v11's, then each scene's PC beat (pc_beats.c). New saves are v12 */
-API int pc_save_size(void){plug_snapshot();plug_snapped=1;return (int)sizeof(pc_saved_v9)+plug_size()+beats_size();}
-API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i,total;if(!plug_snapped)plug_snapshot();plug_snapped=0;total=(int)sizeof w+plug_size()+beats_size();if(cap<total)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=12;s->head.size=(uint32_t)total;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);memcpy(out,&w,sizeof w);plug_write(out+sizeof w);beats_write(out+sizeof w+plug_size());s->head.hash=checksum(out+16,total-16);memcpy(out+12,&s->head.hash,4);pc_unlock();return total;}
+/* v12 (21 November 2026): v11's, then each scene's PC beat (pc_beats.c). v13 (22 November 2026): v12's, then the
+ * patches' levels evened (pc_plugins.c lv_write). New saves are v13 */
+API int pc_save_size(void){plug_snapshot();plug_snapped=1;return (int)sizeof(pc_saved_v9)+plug_size()+beats_size()+lv_size();}
+API int pc_save(uint8_t *out,int cap){pc_saved_v9 w;pc_saved_v8 *const vp=&w.v8;pc_saved *s=&vp->v7.legacy;int i,total;if(!plug_snapped)plug_snapshot();plug_snapped=0;total=(int)sizeof w+plug_size()+beats_size()+lv_size();if(cap<total)return -1;pc_lock();keep();memset(&w,0,sizeof w);s->head.magic=0x3150434e;s->head.version=13;s->head.size=(uint32_t)total;s->project=proj;s->plan=planner;s->gain=master_gain;vp->v7.direction=direction;for(i=0;i<4;i++)vp->v7.bank[i]=bank_share[i];memcpy(vp->cast,cast,sizeof cast);vp->answers=answers;memcpy(w.saurus,saurus,sizeof saurus);memcpy(out,&w,sizeof w);plug_write(out+sizeof w);beats_write(out+sizeof w+plug_size());lv_write(out+sizeof w+plug_size()+beats_size());s->head.hash=checksum(out+16,total-16);memcpy(out+12,&s->head.hash,4);pc_unlock();return total;}
 /* a 20-scene project as today's: the ten desktop scenes at their recipes and their beats (proj: the defaults, already) */
 static void project_from20(const project20_t *o){
  int i,piece;
@@ -259,7 +260,7 @@ static void project_from20(const project20_t *o){
  piece=proj.piece;for(i=PROJECT20_N;i<NPIECES;i++){proj.piece=(uint8_t)i;project_drum_pattern_set(en_piece_beat(i));}proj.piece=(uint8_t)piece;
 }
 API int pc_load(const uint8_t *data,int len){
- static pc_saved20 s20;static pc_saved_v9 s9;static project_t prior;static plug_read pr[NSLOT];static beats_read_t kr;int used=0;
+ static pc_saved20 s20;static pc_saved_v9 s9;static project_t prior;static plug_read pr[NSLOT];static beats_read_t kr;static lv_read_t lr;int used=0;
  pc_saved_v8 *const s8p=&s9.v8;pc_saved_v7 *const s7p=&s9.v8.v7;
  pc_head h;pc_direction d={0,70,85,7391,70};const pc_planner *plan;int32_t gain,ans=0;int i,l,k,n;int32_t bank[4]={0,0,0,0};
  static int8_t cs[NPIECES][2];
@@ -276,9 +277,10 @@ API int pc_load(const uint8_t *data,int len){
   plan=&s20.plan;gain=s20.gain;n=PROJECT20_N;
   for(i=0;i<n;i++)for(l=0;l<EN_ENV_LAYERS;l++)for(k=0;k<4;k++)if(s20.project.envelope[i][l][k]>128)return -1;
  }
- else if(h.version>=7&&h.version<=12){
+ else if(h.version>=7&&h.version<=13){
   if(h.version>=11){if(len<(int)sizeof s9||plug_parse(data+sizeof s9,len-(int)sizeof s9,pr,&used))return -1;   /* (v11: its plugin part whole; v12: then its beats whole) */
-   if(h.version==11?used!=len-(int)sizeof s9:beats_parse(data+sizeof s9+used,len-(int)sizeof s9-used,&kr))return -1;}
+   if(h.version==11?used!=len-(int)sizeof s9:h.version==12?beats_parse(data+sizeof s9+used,len-(int)sizeof s9-used,&kr):
+      len-(int)sizeof s9-used<beats_size()||beats_parse(data+sizeof s9+used,beats_size(),&kr)||lv_parse(data+sizeof s9+used+beats_size(),len-(int)sizeof s9-used-beats_size(),&lr))return -1;}   /* (v13: then the patches' levels) */
   else if(len!=(int)(h.version==7?sizeof(pc_saved_v7):h.version==8?sizeof(pc_saved_v8):sizeof s9))return -1;
   memset(&s9,0,sizeof s9);memcpy(&s9,data,h.version>=11?sizeof s9:(size_t)len);
   d=s7p->direction;memcpy(bank,s7p->bank,sizeof bank);plan=&s7p->legacy.plan;gain=s7p->legacy.gain;n=NPIECES;
@@ -304,7 +306,7 @@ API int pc_load(const uint8_t *data,int len){
  if(!project_valid()){proj=prior;pc_unlock();return -1;}
  tools_release();en_panic();direction=d;apply_direction();for(i=0;i<4;i++)bank_share[i]=bank[i];apply_bank();memcpy(cast,cs,sizeof cast);answers=ans;memcpy(saurus,s9.saurus,sizeof saurus);en_desktop_direction_reset();planner=*plan;master_gain=gain;manual_note=-1;playing=0;project_apply();beats_apply(h.version>=12?&kr:0);apply_cast();apply_saurus();en_regrow();en_lead_auto(!planner.enabled);en_play(0);reset_clock();flush();pc_unlock();
  if(h.version<11){memset(pr,0,sizeof pr);for(i=0;i<NSLOT;i++)pr[i].bend=2;}   /* (before v11: no plugins) */
- plug_apply(pr);return 0;
+ plug_apply(pr);lv_apply(h.version>=13?&lr:0);return 0;
 }
 
 #include "tool_groups.h"

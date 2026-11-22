@@ -44,6 +44,8 @@ int pc_plug_mapped(int); int pc_plug_pull(int); double pc_plug_value(int, const 
 void pc_value_text(int, int, char *); int pc_envelope_get(int, int); int pc_min(int); int pc_max(int);
 int pc_space_start(const char *); void pc_space_stop(void); int pc_space_surge(void); const char *pc_space_error(void);
 double pc_space_value(int, int); const char *pc_space_text(int, int); double pc_space_rms(int);
+int pc_plug_level_on(void); void pc_plug_level_on_set(int); double pc_plug_trim(int); double pc_plug_level_db(int);
+void pc_plug_level_measure(int); double pc_plug_gain_now(int);
 
 void en_desktop_lead_note(int note, int velocity);
 void en_desktop_lead_bend(float semis);
@@ -362,6 +364,7 @@ static void seal(uint8_t *d, uint32_t ver, int len)
     memcpy(d + 12, &h, 4);
 }
 static uint8_t file[1 << 21], file2[1 << 21];
+static void put_le32(uint8_t *d, uint32_t v) { d[0] = (uint8_t)v, d[1] = (uint8_t)(v >> 8), d[2] = (uint8_t)(v >> 16), d[3] = (uint8_t)(v >> 24); }
 static void project(const char *path)
 {
     const int k = PT_NLEAD - 2;   /* (k + 1: the Lead's Surge, slot 2) */
@@ -375,13 +378,13 @@ static void project(const char *path)
     pc_plug_bend_set(2, 7);
     pc_set(P_LVOICE, EN_NBV + k + 1);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 12, "saved %d bytes, version %d", n, file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 13, "saved %d bytes, version %d", n, file[4]);
     CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
     pc_init();
     CHECK(pc_plug_status(2) == 0, "a new project keeps a plugin");
     CHECK(pc_load(file, n) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_path(2), path) && !strcmp(pc_plug_label(2), "Stratus") &&
           pc_plug_gain_get(2) == -5 && pc_plug_bend_get(2) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
-          pc_plug_status(0) == 0, "v12: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
+          pc_plug_status(0) == 0, "v13: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
           pc_plug_gain_get(2), pc_plug_bend_get(2), probe(7));
     {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
         for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
@@ -389,7 +392,7 @@ static void project(const char *path)
         CHECK(off < n - 15, "the path in the file");
         memcpy(file2, file, (size_t)n);
         file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
-        seal(file2, 12u, n);
+        seal(file2, 13u, n);
         pc_init();
         CHECK(pc_load(file2, n) == 0 && pc_plug_status(2) == 2 && strstr(pc_plug_error(2), "would not load") &&
               strstr(pc_plug_path(2), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(2), pc_plug_error(2));
@@ -408,18 +411,18 @@ static void project(const char *path)
         pc_load(file2, n);
         memcpy(file, file2, (size_t)n);
         for (cut = 1; cut < 140; cut += 23) {
-            seal(file, 12u, n - cut);
-            CHECK(pc_load(file, n - cut) != 0, "a v12 project %d bytes short opens", cut);
+            seal(file, 13u, n - cut);
+            CHECK(pc_load(file, n - cut) != 0, "a v13 project %d bytes short opens", cut);
         }
         memcpy(file, file2, (size_t)n);
         for (i = n - 1; i > 16 && memcmp(file + i, "NCPL", 4); i--)
             ;
         file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
-        seal(file, 12u, n);
+        seal(file, 13u, n);
         CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(2) == -5, "a bend range of 49 opens");
         memcpy(file, file2, (size_t)n);
         file[i + 16] = 1;                         /* (slot 1's label: a control character) */
-        seal(file, 12u, n);
+        seal(file, 13u, n);
         CHECK(pc_load(file, n) != 0, "a label with a control character opens");
     }
     {   /* v10: no plugins */
@@ -539,15 +542,159 @@ static void tracks(const char *path)
         CHECK(pc_save(file, sizeof file) == n, "saved");
         pc_init();
         CHECK(pc_load(file, n) == 0 && pc_scene_current() == 1, "a project with each scene's sound won't open");
-        pc_surge_start(path);
+        pc_surge_start(path);                    /* (its other slots filled and measured on hidden copies, which set the
+                                                  * test instrument's shared probes: the Lead's own Level read instead) */
         pc_render_test(256);
-        CHECK(probe(7) == 750, "opened in scene 2: level %ld", probe(7));
+        CHECK(fabs(pc_plug_value(2, "Level") - 0.75) < 1e-6, "opened in scene 2: level %.3f", pc_plug_value(2, "Level"));
         pc_scene(0);
         pc_render_test(256);
-        CHECK(probe(7) == 250, "opened, scene 1: level %ld", probe(7));
+        CHECK(fabs(pc_plug_value(2, "Level") - 0.25) < 1e-6, "opened, scene 1: level %.3f", pc_plug_value(2, "Level"));
     }
     printf("ok: Surge as the engine: each melodic track plays its own slot whatever its voice is set to (the Drone in "
            "chords, the Lead one line), its level and mute; each scene keeps its own sound, in the project too\n");
+}
+
+/* ---- the patches' levels evened (22 November 2026): each patch measured as it comes in, its track's gain moved to
+ * its first Surge patch's level (the Lead's: -16.7 dB), at most 24 down and 12 up, the Gain on top; one switch; kept
+ * with each scene's sound and the project (v13); a v12 project's sounds measured */
+#define LV_LEAD -16.7
+static double lv_want(double level)              /* (the trim a sound of this level gets on the Lead) */
+{
+    double t = LV_LEAD - level;
+    t = t < -24.0 ? -24.0 : t > 12.0 ? 12.0 : t;
+    return floor(t * 10.0 + 0.5) / 10.0;
+}
+static double gain_db(void) { return 20.0 * log10(pc_plug_gain_now(2)); }   /* (the Lead's slot: on its output, dB) */
+static void levels(const char *path)
+{
+    const int lvl = 12 + 4 * (8 + 4 * EN_NPIECES), t2at = 12 + 2 * (8 + 4 * EN_NPIECES);   /* (the levels' part, last in a v13 file) */
+    double d0, d1, t0, t1, t2;
+    int n, i;
+    pc_init();
+    pc_scene(0);
+    CHECK(pc_plug_level_on() == 1 && pc_plug_trim(2) < -998.0, "a new project: levels not evened, or a trim on an empty slot");
+    pc_plug_load(2, path);                       /* (the test instrument on its own first Level) */
+    t0 = pc_plug_trim(2), d0 = pc_plug_level_db(2);
+    CHECK(t0 > -998.0 && fabs(t0 - lv_want(d0)) < 0.15, "a new plugin's trim %.1f dB, its level %.1f: not %.1f", t0, d0, lv_want(d0));
+    CHECK(fabs(pc_plug_level_db(2) - d0) < 0.01, "the test instrument measured twice: %.2f and %.2f dB", d0, pc_plug_level_db(2));
+    /* (the gain on the slot's output: the trim and the Gain; the Gain's own reaching the output is checked in lead()) */
+    CHECK(fabs(gain_db() - t0) < 0.01, "evened: %.3f dB on its output, not its trim %.1f", gain_db(), t0);
+    pc_plug_level_on_set(0);
+    CHECK(fabs(gain_db()) < 0.01, "the switch off: %.3f dB on its output, not 0", gain_db());
+    pc_plug_gain_set(2, 6);
+    CHECK(fabs(gain_db() - 6.0) < 0.01, "the switch off, Gain +6: %.3f dB", gain_db());
+    pc_plug_level_on_set(1);
+    CHECK(fabs(gain_db() - 6.0 - t0) < 0.01, "Gain +6 on the trim: %.3f dB, not %.1f", gain_db(), 6.0 + t0);
+    pc_plug_gain_set(2, 0);
+    edit(0.75);                                  /* (the plugin's own Level, 0.5 to 0.75: in its window, not measured again) */
+    en_render(ob, 256, 2048);
+    d1 = pc_plug_level_db(2);
+    CHECK(pc_plug_trim(2) == t0 && fabs(d1 - d0 - 20.0 * log10(750.0 / 500.0)) < 0.2,
+          "its own Level 0.5 to 0.75: trim %.1f (was %.1f), level up %.2f dB", pc_plug_trim(2), t0, d1 - d0);
+    pc_plug_level_measure(2);
+    t1 = pc_plug_trim(2);
+    CHECK(fabs(t1 - lv_want(d1)) < 0.15, "measured again: %.1f, not %.1f", t1, lv_want(d1));
+    pc_scene(1);                                 /* (nothing kept there: plays on, as it was) */
+    CHECK(pc_plug_trim(2) == t1, "a new scene with nothing kept: trim %.1f, not %.1f", pc_plug_trim(2), t1);
+    edit(0.25);
+    en_render(ob, 256, 2048);
+    pc_plug_level_measure(2);
+    t2 = pc_plug_trim(2);
+    pc_scene(0);
+    CHECK(pc_plug_trim(2) == t1 && probe(7) == 750, "back in scene 1: trim %.1f, level %ld (not %.1f, 750)", pc_plug_trim(2), probe(7), t1);
+    pc_scene(1);
+    CHECK(pc_plug_trim(2) == t2 && probe(7) == 250, "back in scene 2: trim %.1f, level %ld (not %.1f, 250)", pc_plug_trim(2), probe(7), t2);
+    n = pc_save_size();
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 13 && !memcmp(file + n - lvl, "NCLV", 4), "saved: version %d", file[4]);
+    pc_init();
+    CHECK(pc_load(file, n) == 0 && pc_plug_level_on() == 1 && pc_plug_trim(2) == t2, "opened: trim %.1f, not %.1f", pc_plug_trim(2), t2);
+    pc_scene(0);
+    CHECK(pc_plug_trim(2) == t1, "opened, scene 1: trim %.1f, not %.1f", pc_plug_trim(2), t1);
+    pc_plug_level_on_set(0);
+    n = pc_save(file, sizeof file);
+    pc_init();
+    CHECK(pc_load(file, n) == 0 && pc_plug_level_on() == 0, "saved off: opened on");
+    pc_plug_level_on_set(1);
+    n = pc_save(file, sizeof file);
+    memcpy(file2, file, (size_t)n);              /* (scene 1 playing, trim t1; scene 2's kept, t2) */
+    seal(file2, 12u, n - lvl);                   /* v12: no levels. Each sound measured: now, and a scene's when entered */
+    pc_init();
+    CHECK(pc_load(file2, n - lvl) == 0 && pc_plug_level_on() == 1 && fabs(pc_plug_trim(2) - t1) < 0.15,
+          "a v12 project: on %d, trim %.1f, not measured as %.1f", pc_plug_level_on(), pc_plug_trim(2), t1);
+    pc_scene(1);
+    CHECK(fabs(pc_plug_trim(2) - t2) < 0.15, "a v12 project's scene 2: trim %.1f, not measured as %.1f", pc_plug_trim(2), t2);
+    {   /* damaged levels refused */
+        static const struct { int at; uint8_t v; const char *what; } BAD[] = {
+            {0, 'X', "its name"}, {4, 2, "the switch 2"}, {8, 5, "five slots"}, {16, 9, "another scene count"}};
+        for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
+            memcpy(file2, file, (size_t)n);
+            file2[n - lvl + BAD[i].at] = BAD[i].v;
+            seal(file2, 13u, n);
+            CHECK(pc_load(file2, n) != 0, "levels with %s open", BAD[i].what);
+        }
+        memcpy(file2, file, (size_t)n);
+        put_le32(file2 + n - lvl + t2at, 121u);
+        seal(file2, 13u, n);
+        CHECK(pc_load(file2, n) != 0, "a trim of +12.1 dB opens");
+        memcpy(file2, file, (size_t)n);
+        put_le32(file2 + n - lvl + t2at, (uint32_t)(int32_t)-241);
+        seal(file2, 13u, n);
+        CHECK(pc_load(file2, n) != 0, "a trim of -24.1 dB opens");
+        memcpy(file2, file, (size_t)n);
+        put_le32(file2 + n - lvl + t2at, (uint32_t)(int32_t)-35);
+        seal(file2, 13u, n);
+        CHECK(pc_load(file2, n) == 0 && pc_plug_trim(2) == -3.5, "a trim of -3.5 dB opened as %.1f", pc_plug_trim(2));
+    }
+    pc_plug_clear(2);
+    CHECK(pc_plug_trim(2) < -998.0, "a cleared slot keeps its trim");
+    printf("ok: patches' levels evened: a new plugin measured, its trim the difference from the track's first patch, applied "
+           "with the Gain on top, the switch; its own edits not measured again; each scene's kept; v13 keeps them and the "
+           "switch; a v12 project's sounds measured; damaged levels refused (trims %.1f, %.1f, %.1f dB)\n", t0, t1, t2);
+}
+
+/* ---- the patches' levels evened with real Surge: each track's first patch at its own level (its trim near 0), other
+ * factory patches brought to it (the trim the difference, within a patch's own randomness: two measures of one
+ * patch, its random phases and modulation, here up to 1.7 dB apart; at most 24 down and 12 up), the time a measure
+ * takes */
+static double now_s(void);
+static void surge_levels(const char *path)
+{
+    static const char *const NM[4] = {"Drone", "Sequence", "Lead", "Sequence 2"};
+    static const double TARGET[4] = {-24.2, -19.3, -16.7, -16.9};   /* (pc_plugins.c LV_T0..3) */
+    static const char *const P[4][3] = {{"Pads/Bell Pad", "Pads/Choir Pad Thing", "Pads/Bright"},
+                                        {"Sequences/Acid Seq 1", "Sequences/Bell Seq", "Sequences/Barrelish"},
+                                        {"Leads/Acidofil", "Leads/Asymptote", "Leads/Tolk"},
+                                        {"Basses/Rumble", "Basses/Bass 2", "Basses/FM Bass 5"}};
+    char dir[1200], fx[1400];
+    const char *slash = strrchr(path, '/');
+    double worst = 0.0, slow[2] = {0.0, 0.0};
+    int t, k;
+    snprintf(dir, sizeof dir, "%.*s/SurgeXTData/patches_factory", slash ? (int)(slash - path) : 0, path);
+    pc_init();
+    pc_scene(0);
+    CHECK(pc_surge_start(path) == 0, "Surge on every track");
+    for (t = 0; t < 4; t++)
+        CHECK(fabs(pc_plug_trim(t)) <= 1.0, "%s's first patch %s: trim %.1f dB, not within 1 of 0", NM[t], pc_plug_patch(t), pc_plug_trim(t));
+    for (t = 0; t < 4; t++)
+        for (k = 0; k < 3; k++) {
+            double t0, lv, want, e;
+            snprintf(fx, sizeof fx, "%s/%s.fxp", dir, P[t][k]);
+            t0 = now_s();
+            CHECK(pc_plug_preset(t, fx) == 0, "%s: %s won't load", NM[t], P[t][k]);
+            t0 = now_s() - t0;
+            if (t0 > slow[t != 0])
+                slow[t != 0] = t0;
+            lv = pc_plug_level_db(t);
+            want = TARGET[t] - lv;
+            want = want < -24.0 ? -24.0 : want > 12.0 ? 12.0 : want;
+            e = fabs(pc_plug_trim(t) - want);
+            if (e > worst)
+                worst = e;
+            CHECK(e < 2.0, "%s, %s: level %.1f dB, trim %.1f, not about %.1f", NM[t], P[t][k], lv, pc_plug_trim(t), want);
+        }
+    printf("ok: patches' levels evened with real Surge: each track's first patch near its own level, twelve others brought "
+           "to it within %.2f dB of a second measure; a patch chosen in %.0f ms at most (the Drone's 4 s hold), %.0f the others\n",
+           worst, slow[0] * 1000.0, slow[1] * 1000.0);
 }
 
 /* ---- another plugin (Surge XT): loads, plays in tune, its state round trip */
@@ -1116,12 +1263,13 @@ int main(int argc, char **argv)
         lead(abs_path);
         project(abs_path);
         tracks(abs_path);
+        levels(abs_path);
     }
     if (argc > 2) {
         char *surge = realpath(argv[2], 0);
         other(argv[2]);
         if (surge)
-            surge_engine(surge), surge_controls(surge);
+            surge_engine(surge), surge_controls(surge), surge_levels(surge);
         if (surge && argc > 3) {
             char *fx = realpath(argv[3], 0);
             CHECK(fx != 0, "no Surge XT Effects at %s", argv[3]);

@@ -347,6 +347,12 @@ static tresult CALL e_info(void *t, Steinberg_int32 i, struct Steinberg_Vst_Para
     memset(p, 0, sizeof *p);
     p->id = (Steinberg_Vst_ParamID)i;
     p->defaultNormalizedValue = i == P_LEVEL ? 0.5 : i == P_BEND ? 0.5 : 0.0;
+    {   /* (its title, for a host's own reading of one instance: "Level", "Bend", "Mod") */
+        static const char *const T[3] = {"Level", "Bend", "Mod"};
+        int k;
+        for (k = 0; T[i][k]; k++)
+            p->title[k] = (Steinberg_char16)T[i][k];
+    }
     return OK;
 }
 static tresult CALL e_tostr(void *t, Steinberg_Vst_ParamID id, double v, Steinberg_Vst_String128 s) { (void)t, (void)id, (void)v; s[0] = 0; return OK; }

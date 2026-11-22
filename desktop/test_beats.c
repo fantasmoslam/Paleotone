@@ -3,7 +3,7 @@
  * STOMP; the trip-hop DRIFT .. ASH, swung; the sparse EMBER .. MOSS; the laid-back AMBLE .. LOPE), on the taiko:
  *   each by name, each plays, none as another; the swung ones' off sixteenths late by their swing, every other hit on
  *     its sixteenth (the straight beats straight); a stop dropping a swung hit not yet played;
- *   each scene keeps its own beat, a hardware beat in a PC one's place; the project keeps them (v12); a v11 project
+ *   each scene keeps its own beat, a hardware beat in a PC one's place; the project keeps them (v12, v13); a v11 project
  *     opens on its own beats; a project saved with a Surge kit (step 4's) opens, its beats kept; damaged parts refused;
  *     Reset scene its own beat back.
  *   gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o ptd.o
@@ -166,7 +166,8 @@ static void seal(uint8_t *d, uint32_t ver, int len)
 }
 static void put32(uint8_t *d, uint32_t v) { d[0] = (uint8_t)v, d[1] = (uint8_t)(v >> 8), d[2] = (uint8_t)(v >> 16), d[3] = (uint8_t)(v >> 24); }
 static uint8_t file[1 << 22], file2[1 << 22];
-static int part_at(const uint8_t *d, int n)      /* (the beats' part's offset in a v12 file) */
+#define LVL (12 + 4 * (8 + 4 * EN_NPIECES))          /* (v13's patch levels' part, last: pc_plugins.c lv_size) */
+static int part_at(const uint8_t *d, int n)      /* (the beats' part's offset in a v12 or v13 file) */
 {
     int i;
     for (i = n - 8; i > 16 && memcmp(d + i, "NCKT", 4); i--)
@@ -197,13 +198,13 @@ static void project(void)
     CHECK(pc_beat() == 5, "a beat past the list taken (%d)", pc_beat());
     pc_scene(0);
     n = pc_save(file, sizeof file);
-    CHECK(file[4] == 12, "saved as version %d", file[4]);
+    CHECK(file[4] == 13, "saved as version %d", file[4]);
     pc_init();
-    CHECK(pc_load(file, n) == 0 && pc_beat() == 17, "v12: scene 0's beat %d, not 17", pc_beat());
+    CHECK(pc_load(file, n) == 0 && pc_beat() == 17, "v13: scene 0's beat %d, not 17", pc_beat());
     pc_scene(1);
-    CHECK(pc_beat() == 37, "v12: scene 1's beat %d, not 37", pc_beat());
+    CHECK(pc_beat() == 37, "v13: scene 1's beat %d, not 37", pc_beat());
     pc_scene(2);
-    CHECK(pc_beat() == 3, "v12: scene 2's beat %d, not 3", pc_beat());
+    CHECK(pc_beat() == 3, "v13: scene 2's beat %d, not 3", pc_beat());
     pc_scene(1);
     pc_tool_action(4);                            /* (Reset scene) */
     CHECK(pc_beat() < 14, "Reset scene kept the PC beat (%d)", pc_beat());
@@ -225,7 +226,8 @@ static void project(void)
         memcpy(file2 + off, file + off, 8);
         i = off + 8;
         put32(file2 + i, (uint32_t)nl), memcpy(file2 + i + 4, NAME, (size_t)nl), i += 4 + nl;
-        memcpy(file2 + i, file + off + 8 + 4, (size_t)(n - off - 12)), i += n - off - 12;   /* (scene 0's beat on, as saved) */
+        memcpy(file2 + i, file + off + 8 + 4, (size_t)(n - LVL - off - 12)), i += n - LVL - off - 12;   /* (scene 0's beat on, as
+                                                  * saved; v12: no levels after) */
         {   /* scene 0's first drum: 10 bytes */
             const int at = off + 8 + 4 + nl + 4;
             memmove(file2 + at + 14, file2 + at + 4, (size_t)(i - at - 4));
@@ -241,29 +243,29 @@ static void project(void)
     {   /* damaged parts refused */
         for (cut = 1; cut < 60; cut += 7) {
             memcpy(file2, file, (size_t)n);
-            seal(file2, 12u, n - cut);
-            CHECK(pc_load(file2, n - cut) != 0, "a v12 project %d bytes short opens", cut);
+            seal(file2, 13u, n - cut);
+            CHECK(pc_load(file2, n - cut) != 0, "a v13 project %d bytes short opens", cut);
         }
         off = part_at(file, n);
         memcpy(file2, file, (size_t)n);
         file2[off + 4] = 9;                       /* (9 scenes) */
-        seal(file2, 12u, n);
+        seal(file2, 13u, n);
         CHECK(pc_load(file2, n) != 0, "a beats' part of the wrong scene count opens");
         memcpy(file2, file, (size_t)n);
         put32(file2 + off + 12, 3u);              /* (scene 0's PC beat: 3, a hardware one) */
-        seal(file2, 12u, n);
+        seal(file2, 13u, n);
         CHECK(pc_load(file2, n) != 0, "a PC beat of 3 opens");
         memcpy(file2, file, (size_t)n);
         put32(file2 + off + 12, 38u);             /* (past the list) */
-        seal(file2, 12u, n);
+        seal(file2, 13u, n);
         CHECK(pc_load(file2, n) != 0, "a PC beat of 38 opens");
         memcpy(file2, file, (size_t)n);
         put32(file2 + off + 16, 5u);              /* (a drum's sound with no kit) */
-        seal(file2, 12u, n);
+        seal(file2, 13u, n);
         CHECK(pc_load(file2, n) != 0, "a drum's sound with no kit opens");
     }
     (void)n2;
-    printf("ok: each scene its own beat, a hardware beat in a PC one's place; v12 keeps them; Reset scene; a v11 project "
+    printf("ok: each scene its own beat, a hardware beat in a PC one's place; v13 keeps them; Reset scene; a v11 project "
            "on its own beats; one saved with a Surge kit opens with its beats; damaged parts refused\n");
 }
 
