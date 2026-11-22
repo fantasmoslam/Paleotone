@@ -14,7 +14,7 @@ partial class NightClaw {
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…",PlugOwnSurge="Surge XT (NightClaw's)";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
-  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,36));   /* (all of it within the smallest window's 390 px) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
+  var root=Card(1);root.RowCount=7;root.RowStyles.Add(new RowStyle(SizeType.Absolute,46));for(int i=0;i<4;i++)root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (all of it within the smallest window's 390 px; the footer's 9 pt line needs 36 at 200%) */root.RowStyles.Add(new RowStyle(SizeType.Percent,100));plugTab.Controls.Add(root);
   AddHeading(root,0,"PLUGINS","The instrument each melodic track plays.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
