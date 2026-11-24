@@ -214,7 +214,8 @@ void en_lead_forget(void);                      /* (PERFORM's top key) the Lead 
 /* (BERLIN, the Lead's memory) its phrases' roles: a pair's call (an open ending) and answer (closed), a sentence's
  * sequence and fragment, its cadence (the run); the role of the phrase playing, and a count of its phrases so far (for
  * tests: a phrase begins where the count moves) */
-enum { LR_CALL, LR_ANSWER, LR_SEQ, LR_FRAG, LR_CADENCE };
+enum { LR_CALL, LR_ANSWER, LR_SEQ, LR_FRAG, LR_CADENCE, LR_GUEST };   /* (LR_GUEST, desktop: its answer to
+                                                  * another part's bank call) */
 extern volatile uint8_t en_lead_role, en_lead_phr;
 #define FM_NREC_HOST 16                         /* (the voices batch, item 5) fm1_open's FM recipes (fm.c's FM_NREC) */
 #ifdef EN_HOST
@@ -266,7 +267,7 @@ void en_lead_vary(int slot);                     /* (between renders: motif slot
 /* (the Lead's offspring) how a fresh idea was made: the generator's own; from a theme the keys played, its head (2-4
  * notes) continued; its head and the head again on another chord tone (a sequence); its contour mirrored; its notes
  * backwards; its tail continued; its rhythm with new notes */
-enum { LK_PLAIN, LK_HEAD, LK_SEQ, LK_MIRROR, LK_BACK, LK_TAIL, LK_RHY };
+enum { LK_PLAIN, LK_HEAD, LK_SEQ, LK_MIRROR, LK_BACK, LK_TAIL, LK_RHY, LK_BANK };   /* (LK_BANK: desktop, the phrase bank's) */
 #define LD_REST (-128)                          /* a rest inside a motif */
 #ifndef EN_LEAD_CPMAX
 #define EN_LEAD_CPMAX 16                        /* (the user's ear, Part 3) the white keys' figure: the most entries
@@ -385,6 +386,10 @@ const char *en_chord_label(int root, int kind, int type, char *buf);   /* "Fm7",
 #error "Legacy fixtures are host-test only"
 #endif
 #define EN_NPIECES 10
+#elif defined(EN_DESKTOP)
+#define EN_NPIECES 30                            /* NightClaw PC: the 20 factory scenes, then ten more with palettes of
+                                                  * their own (the modelled instruments, the modes no other scene uses);
+                                                  * the hardware keeps its 20 */
 #else
 #define EN_NPIECES 20
 #endif
@@ -394,13 +399,25 @@ const char *en_piece_name(int i);
 int en_piece_replaced(int i); /* six authorized western factory replacements */
 int en_piece_beat(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
+#ifdef EN_DESKTOP
+int en_piece_cast(int i, int slot);              /* (NightClaw PC) scene i's Creature 2 (slot 1), 3 (2): -1 none */
+void en_desktop_cast(int c2, int c3);            /* the scene's Creature 2 and 3 now (-1 none) */
+void en_desktop_answers(int v);                  /* how often a creature's call is answered, 0..100 (0 with no cast:
+                                                  * the calls as before) */
+int en_desktop_cast_get(int slot);
+#endif
 void en_piece_theme(int i);                    /* the piece playing, for en_regrow: a piece with a written theme (Umeda)
                                                 * starts its Lead from it (the keys' kind of theme: its offspring follow) */
 
 /* Calls are manual at boot; mode is a live performance choice, never saved. */
 void en_call(int voice);                     /* 0..7: one shot, negative: stop */
 void en_calls_auto(int on);
-#define EN_NBEAT 14
+#define EN_NBEAT_HW 14                           /* (the hardware's beats: a project keeps one in four bits) */
+#ifdef EN_DESKTOP
+#define EN_NBEAT 38                              /* (NightClaw PC: 24 more, taiko_rhythm.h; pc_beats.c keeps them) */
+#else
+#define EN_NBEAT EN_NBEAT_HW
+#endif
 void en_drum_pattern(int i);
 const char *en_beat_name(int i);
 extern volatile uint8_t en_beat;
@@ -423,3 +440,40 @@ int en_worker_wait(void);
 void en_envelope(int layer,int stage,int value);
 int en_envelope_value(int layer,int stage);
 int en_envelope_custom(int layer);
+#ifdef EN_DESKTOP
+void en_saurus(int layer, int k, int value); /* NightClaw PC: SAURUS's control k on the layer's SAURUS voice (pt.h) */
+void en_saurus_call(int slot, int k, int value); /* and on the creature calls: the scene's cast's slot (0 its own, 1, 2) */
+void en_desktop_surge(int on);                  /* NightClaw PC: 1: every melodic track plays its Surge (pt.h PT_NPL) */
+/* NightClaw PC, step 3 (21 November 2026): the shared space from Surge XT Effects (desktop/pc_space.c), one plugin a
+ * bus: the echo Surge's Delay, the plate Surge's Reverb 2, the Cloud Surge's Nimbus, the Drone's phaser Surge's Phaser.
+ * amb.c still makes what goes into them (every track's sends, the throws, Wash, the Shimmer's octave) and mixes what
+ * comes out; each bus's controls, as amb.c sets them once a chunk (en_space), are moved onto the plugin's own by
+ * pc_space.c. A bus runs in blocks of EN_SB_BLOCK through a FIFO (its wet that much later: 0.7 ms). fn processes bus b
+ * (the engine's thread, under its lock): its input il, ir to l, r (n 0: the bus reset, its tails gone); mask: the buses it has (a bus not in it: amb.c's own
+ * processor). en_desktop_space(0, 0): amb.c's own, all of them (set under the engine's lock) */
+enum { EN_SB_ECHO, EN_SB_REVERB, EN_SB_CLOUD, EN_SB_PHASER, EN_NSB };
+#define EN_SB_BLOCK 32
+typedef int (*en_space_fn)(int b, const float *il, const float *ir, float *l, float *r, int n);
+void en_desktop_space(en_space_fn fn, unsigned mask);
+typedef struct {
+    float echo_s;                                /* the echo: its time, seconds (Time, the tempo, the grid's Time and
+                                                  * Tape stop, eased as the tape's) */
+    float echo_fb;                               /* its gain a repeat, 0..1 (Feedback; Repeat, Dub, Supernova; 1 in dub
+                                                  * hold) */
+    float echo_pp;                               /* ping-pong 0..1 (Width): what goes round crosses to the other side */
+    float echo_lo, echo_hi;                      /* its repeats' band, Hz (the band-pass moving with Motion and the
+                                                  * sweep; Tone its top) */
+    float echo_mod;                              /* the repeats' wow and blur, cents (Motion, Blur) */
+    float rev_decay;                             /* the reverb: its decay, seconds (Size; 64 in dub hold) */
+    float rev_size;                              /* its room, 0..1 (Size) */
+    float rev_mod;                               /* its modulation, 0..1 (Motion) */
+    float cl_density;                            /* the Cloud: its grains, 0..1 (Cloud, Freeze) */
+    float cl_freeze;                             /* its freeze, 0..1 (Freeze; 1 in dub hold) */
+    float cl_feedback;                           /* what goes round, 0..1 (Cloud) */
+    float ph_mix;                                /* the Drone's phaser: its mix, 0..1 (the Phaser knob) */
+    float ph_fb;                                 /* its feedback, 0..1 */
+    float rms[EN_NSB];                           /* each bus's output (the phaser's: the Drone after it), its RMS over
+                                                  * about 50 ms, either space's (for the tests) */
+} en_space_t;
+extern en_space_t en_space;
+#endif

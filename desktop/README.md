@@ -10,7 +10,11 @@ Select All channels or one Lead channel. **Play MIDI in the background** allows 
 
 **Creature pads** optionally routes MIDI channel 10 notes 48-55 to the existing eight calls. It is off by default. Program your controller's pad notes if its current preset uses other numbers. Other channel-10 notes are ignored while this option is enabled. This option is generic and does not depend on a controller brand.
 
-To map a knob or fader, choose one of four macros, seven track levels, master level, three conductor controls or tempo, press Learn next knob, then move the control. Pedal and panic CCs are reserved. Each target has one mapping, and each channel/CC pair controls one target. Macros are bipolar (-50 to +50, centred near CC64); track levels use 0-100. Save map and Load map transfer assignments in a separate XML file. Project files retain their version-3 format; controller maps are not embedded in them. Learned level changes are saved as scene edits, while macro moves remain temporary.
+To map a knob or fader, choose one of four macros, seven track levels, master level, three conductor controls, tempo, a track's tone, movement or reverb, or a phrase bank (the Lead's, the Sequence's, Sequence 2's or the Skin drums'), press Learn next knob, then move the control. Pedal and panic CCs are reserved. Each target has one mapping, and each channel/CC pair controls one target. Macros are bipolar (-50 to +50, centred near CC64); track levels use 0-100. Save map and Load map transfer assignments in a separate XML file. Controller maps are not embedded in project files. Learned level changes are saved as scene edits, while macro moves remain temporary.
+
+**MPK mini Plus (37 keys):** connecting it with an empty map applies the recommended map, and the MIDI page's *MPK recommended* button applies it at any time: K1 Filter, K2 Energy, K3 Space, K4 Dub, K5 Lead level, K6 Drone level, K7 Sequence level, K8 Master, from the factory program's CC 70-77 on channel 1. Keys play the Lead, pads stay creature calls, and Learn changes any knob. Neither recommended map has a free knob for the phrase banks; learn them onto any spare control.
+
+**Akai MIDImix:** connecting it with an empty map, or the *MIDImix recommended* button, applies its map (factory preset, channel 1). Strips 1-7 are Drone, Sequence, Lead, Sequence 2, Atmosphere, Skin drums and Creature calls: top knob tone, middle knob movement (Ghosts for the drums, Auto chance for the calls), bottom knob reverb, fader level. Strip 8: knobs Focus, Closing space and Development, fader Energy. Master fader: Master. Bank Left/Right: previous/next scene; Solo: Conductor on/off; strip 8 Rec Arm: play/stop; strip 8 Mute: silence. Its other buttons do nothing (they never play the Lead). Only one MIDI input is open at a time, so the MPK and the MIDImix can't be used together yet.
 
 Use normal absolute 7-bit CC messages. Relative encoders, velocity response, pitch bend, aftertouch/MPE, clock/transport input, generic effect-button learning, MIDI output/LED feedback and simultaneous input from multiple devices are not implemented in this first MIDI pass. The MPK can currently be used as the selected input; a future second control surface will require multi-device input and additional mappings.
 
@@ -30,14 +34,14 @@ This is a control-restoration pass, not a claim of complete desktop feature pari
 
 ## Conductor development
 
-Enable Conductor in Composer to hear eight four-bar stages: Statement, Build, Lead, Drive, Contrast, Return, Climax and Release. The original motif and sequence generators still write the notes. This revision adds positive activity and development instead of mostly removing entries.
+Enable the Conductor on the Conductor page to hear eight four-bar stages: Statement, Build, Lead, Drive, Contrast, Return, Climax and Release. The original motif and sequence generators still write the notes. This revision adds positive activity and development instead of mostly removing entries.
 
 - **Development** controls staged lifts to sequence density, Lead phrase opportunities and existing drum ghost-note density. It also asks the existing sequence developer for changes at section boundaries, restores the opening sequences at Return, and can vary an automatic Lead motif at new-pair boundaries during Drive and Climax. Additional Lead variation keeps its note durations; player-captured themes are excluded from this additional mutation. At zero, these new lifts and development actions are disabled.
 - **Focus** reduces supporting entries by up to 35%, rather than silencing them at maximum. Resting or muted foreground parts still yield to the ensemble; a manually held Lead takes the foreground outside Release.
 - **Closing space** reduces new entries by up to 45% in Release. Existing notes and complete Lead continuations can ring through.
 - **Seed** controls foreground exchanges and the new sequence-development choices. It does not reseed the entire original generator.
 
-Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Original generator disables the conductor.
+Saved mix levels, envelopes and the core drum pattern are not changed. Manual Pattern mode, written sequences and Lock prevent the additional automatic sequence edits. Existing Lead In and filter intros still apply; voices or density controls set to zero are not automatically switched on. Section labels describe direction, not a guaranteed note score. Return to classic (formerly Original generator) disables the conductor and turns every phrase bank off.
 
 The new director remains a testing feature. Three 96-second scene comparisons produced more musical entries than 0.3 and 21-23 pattern/motif changes each; automated counts do not establish musical quality. The restored toolset can also be used with the original generator.
 
@@ -45,19 +49,224 @@ The new director remains a testing feature. Three 96-second scene comparisons pr
 
 Select a track on the left, choose its instrument or beat, and edit the large sliders. ADSR set to **Voice** uses the voice's original envelope. Skin drums retain their percussion decay model. Hold the lower numbered pads to play Lead manually; click the creature buttons to trigger calls. Manual Lead retains the original engine's priority and motif capture behavior.
 
-Twenty scenes, fourteen beats and all existing native voices remain available. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & effects contains tempo, scale, Lead In, Bridge, Arc, Memory, effects, audio output selection and Master. Rest stops transport and permits tails; Silence stops notes and effects.
+**Creature calls** has a cast for each scene: its **Creatures** row holds its own creature (near), Creature 2 in the middle distance and Creature 3 far off (quieter and wetter, the top of the call cut away while its body stays, as a roar sounds across a valley; Creature 2 halfway; None leaves one out). **Creature answers**, on the Conductor page, sets how often another creature answers a call or the end of a Lead phrase (Off: none). With Automatic calls on they call in the Lead's gaps, never over one another; a pad press is answered too. The list holds 43 creatures: SAURUS's whole Classic set (20), then Layered SAURUS 2's (22, named with a 2: up to three throats a call, layered like a film roar), then **Big Rex**, a T-rex call matched by measurement to one Dylan layered from roars in Dehumanizer (a rough, dark body, a rumble an octave under it and a breathy rasp high up; bright as it opens, darkening into the rumble as it dies). Its call shape is SAURUS 2's **Rex** (Call, on the SAURUS page), so any SAURUS 2 creature can take it; the pads stay the first eight. The cast is saved with each scene, Answers with the project; Reset scene brings back the factory cast and Return to classic clears every cast.
+
+Thirty scenes, fourteen beats and all existing native voices are available. The first twenty are the factory scenes as they were (the hardware's twenty); the last ten, desktop only, each have a palette of their own: a mode no other scene uses (Lydian, Mixolydian, major pentatonic, Ionian; THUNDER VALLEY Aeolian), the modelled instruments, a beat, and the moods the phrase banks draw from in place of the mode's. They are FIRST LIGHT, OPEN PLAINS, GREAT MIGRATION, THUNDER VALLEY, NEW WORLD, SUMMIT, RIVER CROSSING, STARFALL, HOMEWARD and LONG HORIZON; the four at 116 BPM and up are the fast cinematic ones. The separate expanded sound collection is paused and is **not integrated in this executable**. Scene & space contains tempo, scale, Motion, Lead In, Bridge, Arc, Memory, echo, reverb, cloud and audio output selection; Master is beside Play and the phrase banks are on Conductor.
+
+**Lead bank** (0-100, Off by default) is the share of the Lead's fresh ideas taken from the phrase bank (`desktop/phrases/bank`, 303 written Lead families) instead of the generator. At Off the Lead plays exactly as before. A bank idea is chosen for the arc's moment, the tempo, the scale and the mode, and its form (restrained, the idea or intense) by intensity; from there the Lead remembers, varies, answers and brings it back as it does its own ideas. While the Lead's ideas are growing from a theme played on the keys, those come first. A bank idea's answer is its family's written answer, in the same octave. It waits until the Lead has the foreground (two bars at most), and some calls are left unanswered, an arrival or withdrawal more often than a statement, with a silence after at least as long as the call, never twice running; the form grows restrained, then the idea, then intense, one step at a time (desktop/phrases/RULES.md). Its written articulation is played as the voice can sound it: slurred notes glide legato, other notes take their own attack, short notes sound for half their length, accents at full level (other bank notes a little under), scoops rise into the note from two semitones below, a breath leaves a sixteenth's gap, and a blown or bowed model's note ends at that instrument's longest held note. A plucked or struck voice never slurs. It applies to every scene and is saved with the project.
+
+**Sequence bank**, **Sequence 2 bank** and **Skin drums bank** (0-100, Off by default) do the same for the other parts: the Sequence as the accompaniment (40 written families), Sequence 2 as the bass (48) and the Skin drums (40). At Off a part plays exactly as before. Above Off, at the start of a four-bar stretch, the part sometimes plays a written phrase of a bar or two in place of its loop or beat, then its loop comes back where it would have been. With the Conductor on, a Sequence starts a phrase only in its turn in front or when everyone plays, never in the closing space; drum fills come at the end of a four-bar stretch. The phrase follows the chord as the loop does, through the same Transpose setting, and rings by the part's Decay. Parts also answer each other: a Sequence's phrase can be answered a beat later by the Lead, the other Sequence or the drums, and a Lead call that the Lead leaves unanswered is sometimes answered by one of the others. The rules are in desktop/phrases/RULES.md.
+
+Rest stops transport and permits tails; Silence stops notes and effects.
+
+## Modelled instruments
+
+The Drone, Sequence, Lead and Sequence 2 voice lists end with instruments synthesized from recordings: each one
+measured from every note and dynamic layer of its recordings (the partials' levels over time, a plucked string's
+stiffness, the breath, bow and hammer noise between the partials, vibrato, drift and the instrument's body), and
+played back by additive synthesis. No recording ships with the app.
+
+- **Drone (8):** Cellos, Tremolo, SoloCello, Harmonica, Special20, Super 64, Timp Roll, Gong.
+- **Sequence and Sequence 2 (18):** Pizz, Spiccato, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat, VI Mute,
+  VI Finger, Tpt Stac, Timpani, Bass Drum, Frame Drm, Tom, Log Drum, Anvil, Gong, Slapstick.
+- **Lead (24, one note at a time, legato):** Trumpet, Tpt Vib, Tpt Mute, Harmon, Tpt Stac, Harmonica, Special20,
+  Spec Vib, Super 64, Super Vib, Cellos, Tremolo, SoloCello, Cello Stc, Cello Plk, Nylon Gtr, Bass VI, VI Flat,
+  Whistler, and the electric guitars MetalGtr, Std Gtr, Emily Gtr, Shiny Gtr and DI Gtr.
+
+The **Whistler** is a human whistle, built rather than recorded (no free recordings of a whistler exist to measure):
+an almost pure tone with breath around it, a slow vibrato that comes in after about half a second, and a breath
+every 6 s or so on a long held note. Its notes reach from C4 to C6, lower than most people can whistle, so the Lead
+can sit low, and it sits about 3 dB under the other modelled Lead voices.
+
+The **electric guitars** are five guitars recorded straight from their pickups (METAL-GTX and Standard Guitar from
+Unreal Instruments, Karoryfer's Emilyguitar and Shinyguitar, Boyss's Guitar DI Lite; Dylan's own downloads, not
+CC0), each measured like the other instruments and played into a rig of its own built into the engine, for a
+singing, sustaining lead. Every rig is the same kind of amp (a boost in front, two gain stages run at four times the
+sample rate so the clipping doesn't alias, a fixed tone stack, a power amp), set differently, and a cabinet
+convolved with no added latency; after the last note the cabinet rings out, then the amp rests. A note holds at nearly
+full level for as long as the key is held, as a guitar does through a high-gain amp.
+
+- **MetalGtr:** a modern high-gain head, tight, into a Bogner 4x12 with Vintage 30s (Origin Effects).
+- **Std Gtr:** a cranked plexi, the power amp working, fuller lows, into a Marshall 1960 4x12 (Origin Effects).
+- **Emily Gtr:** a fuzz, hard and woolly, into a Marshall 1960 with Greenbacks (Redwirez).
+- **Shiny Gtr:** a class A chime, the warmest and darkest, into an alnico 2x12 (Origin Effects).
+- **DI Gtr:** a hot-rodded British head with a mid boost in front, the brightest, into a checkerboard 4x12 (Origin
+  Effects).
+
+- **The track's ADSR and velocity** act after the preamp, as a volume pedal in the amp's loop: a slow attack is a
+  swell through the gain (into the gain, it would be flattened), and a soft key plays quieter. Tone is the amp's
+  treble, and Movement moves it. A slur is a hammer-on: the string goes on at the new pitch, no new pick. Bend,
+  glide, vibrato, the reverb and echo sends, level, mute and the meters work as on every voice.
+- They sit 3 dB under the levelling tool's level, as a held, compressed note sounds louder than its level says.
+
+The Lead's list keeps every earlier sound in its place except Rex Roar, now five places on; a project saved before
+the guitars (version 9 or earlier) opens with Rex Roar where it was chosen.
+
+After the modelled instruments, the Drone and the Lead each end with a **dinosaur voice**, played from Layered SAURUS 2's
+throats held steady enough to play in tune: **Sauropod** on the Drone (a big, slow bellow with a soft growl under it,
+playing chords like the other Drone voices) and **Rex Roar** on the Lead (a rougher roar, one note at a time, legato).
+Both are dark and quiet to start with, and take the track's controls and effects like their neighbours: Attack and
+Release, Tone and Movement, reverb, echo, mute and the meters.
+
+The **SAURUS** page (after MIDI) holds SAURUS's own controls for them and for the creature calls: pick **Drone**,
+**Lead** or **Creature calls** at the top (for the calls, then which of the scene's cast: its own creature, Creature 2
+or Creature 3, each with its own settings; a pad of a creature in the cast plays that slot's, a creature not in the
+cast its own). On
+the left is the throat: **Call** (Tuned holds steady and in tune; the others are SAURUS's call shapes, which rise and
+fall over each note), **Body size**, **Swoop** and **Call length** (how a call's pitch moves and how long it takes:
+nothing on Tuned), **Growl**, **Breath**, **Mouth** and **Wild**. On the right is its motion: an LFO with its **rate**,
+**wave**, **sync** to the scene's tempo and **fade in**, sent to the **pitch**, the **mouth** and the **level**, and
+the envelope to the mouth. Each starts at the voice's own; a change reaches the notes as they play, is kept with the
+scene in the project, and **Voice's own** (or Reset scene) brings the voice's settings back; a creature's take effect
+from its next call, and putting another creature in a slot starts it at its own. A Classic creature's Call goes up to
+Keys (its kit), a SAURUS 2 creature's up to Tuned. Every control is a MIDI Learn target (Parts → Drone, Lead or
+Creature calls → SAURUS), and Open SAURUS is a page target.
+
+They behave like the track's other voices:
+
+- **ADSR.** The track's envelope shapes them; *Voice* is the instrument's own. On a bowed or blown instrument the
+  envelope is a dynamic, not a volume knob: a slow attack is a crescendo from nothing (darker while it is quiet,
+  without the recording's tongued or bowed start), and the release darkens as it dies. Plucked and struck ones ring
+  down at their measured rate.
+- **Breath and bow.** A blown instrument held past its longest note breathes: a short silence, then it is tongued
+  again (the trumpets after about 9 s, Tpt Vib 5.5 s, the harmonicas 4.5 s). A bowed one changes bow after about 9 s,
+  a brief dip with a little bow noise, never a silence. Each next one comes a little earlier or later, and the Drone's
+  held instruments do it too. A note let go first never breathes, and a note let go mid-breath stays over.
+- **Legato.** On the Lead, a slurred note takes the new note's own sound from the recordings around it, without a new
+  attack.
+- **Velocity** moves through the recorded dynamic layers, softer and darker, on every track (the Lead's key
+  velocity too).
+- **Tone** on the Sequences and the Lead is a 24 dB-per-octave low-pass on each note, a little dark at the middle,
+  moved by Movement (and Sweep on the Sequence). The Drone's Colour and Reso filter them as they filter the Drone's
+  other Paleotone sounds.
+- **Lead:** the Vibrato knob scales the recorded vibrato (40 plays it as recorded, 0 removes it; on instruments
+  recorded without vibrato, turning past 40 adds some). Glide slides between held notes. Pitch bend reaches them.
+- Level, mute, Drop (on the Sequences), the meters and the reverb and echo sends work as for every voice. Projects save the choice as
+  the track's voice.
+- On the Drone, the cellos and the timpani roll sound an octave below the chord, where they were recorded.
+
+`desktop/sound-library/model/` holds the measurement (`manifest.py`: which recordings make each instrument;
+`analyze.py`: the measuring; `verify.py`: each instrument played back and measured again against its recordings) and
+`report.md`, the numbers. Played back on 150 of their recorded notes and layers and measured again, the partials come
+within 2.5 dB of the recordings' over the note's life (median; the worst instrument, the slapstick, 7 dB) and the noise
+within 4.2 dB. `sound-library/acquisition/fetch.sh` fetches the CC0 recordings at pinned commits; the electric
+guitars and the cabinet are put in `build/sources` by hand (`sound-library/acquisition/PROVENANCE.md`), and
+`sound-library/cab/gen_cab.py` writes the cabinet into the engine.
+
+Not modelled: VCSL's harmonica release samples, the solo cello's noises and the bass drum and tom rolls. Noise bands
+stay at the recorded frequencies when an instrument is played away from its recorded notes.
+
+## Surge XT, the melodic tracks' engine
+
+NightClaw PC ships with Surge XT in its own folder (`Surge\Surge XT.vst3`, with Surge's `SurgeXTData` and
+`SurgeXTUserData` folders beside it, Surge's portable layout: nothing is installed in Windows). When NightClaw starts it
+loads a copy of Surge on each melodic track: the **Drone** (its chords too), the **Sequence**, the **Lead** and
+**Sequence 2**. NightClaw still writes the music (the Conductor, the phrases, the scenes); Surge makes those tracks'
+sound. The Atmosphere, the Skin drums and the Creature calls keep NightClaw's own sounds.
+
+A track that has no patch yet (a new project, or one saved before Surge) starts on a dark factory patch, not Surge's
+own bare saw (Init Saw): the Drone on **Pad 1**, the Sequence on **Calm**, the Lead on **Classical** and Sequence 2 on
+**Sub 1**. A project that chose its patches keeps them.
+
+On a Surge track NightClaw's knobs are Surge's own controls: one value, kept in Surge's patch (so each scene and the
+project keep it), shown in Surge's units. The **Tone** (the Drone's Colour) is the cutoff of the patch's first low-pass
+filter (else its first filter that is on), the Drone's **Reso** that filter's resonance, **Attack**, **Decay**,
+**Sustain** and **Release** Surge's Amp EG, the Lead's **Glide** Surge's Portamento, and the Plugins page's bend range
+Surge's Pitch Bend Up and Down (at most 24). Surge's scene B moves with scene A. Choosing a patch, changing scene, or
+setting something in Surge's own window moves the knobs to match. The **Movement** and the performance sweeps move
+Surge's cutoff while the music plays (not while that track's Surge window is open: what you set there stays as set).
+NightClaw's own filter and envelope are not used on Surge tracks. The Level stays NightClaw's mix fader; the Vibrato
+reaches Surge as pitch bend.
+Of Surge's 3,563 factory and third-party patches, 2,716 have a low-pass for the Tone, 544 another kind of filter (the
+Tone moves that one), and 303 none in scene A (the Tone does nothing on them).
+
+On the Instrument page a melodic track's row is its **Surge patch**: a category, then a patch (Surge's factory patches,
+the third-party sets that come with it, and your own under User). Choosing a patch loads it at once. **Editor** opens
+that track's Surge in its own window, in NightClaw's colours (Surge's dark skin, recoloured), where everything Surge has
+is there: its own patch browser, oscillators, filters, envelopes, modulation and effects. The row follows a patch chosen
+in Surge's own browser.
+
+Each scene keeps its own patches: what each track's Surge sounds like when you leave a scene is what it plays when you
+come back, and the project keeps every scene's patches. A project saved with Surge in another folder opens with the Surge
+beside this NightClaw and keeps its sounds. If the `Surge` folder is missing, the tracks play NightClaw's own voices and
+the Instrument page says so.
+
+### The space: Surge's effects
+
+The space every track shares is made of Surge's effects, from **Surge XT Effects** (Surge's effects as a plugin of their
+own, shipped beside Surge as `Surge\Surge XT Effects.vst3`). NightClaw loads four copies of it:
+
+- the **echo** is Surge's **Delay**. Its time is NightClaw's Time knob, in beats of the scene's tempo. Feedback sets
+  how long its repeats last, Width makes them ping-pong between left and right (at 0 they sit in the middle), Tone sets
+  how dark they are, Motion and Blur add a slow wow.
+- the **reverb** is Surge's **Reverb 2**. Size sets its decay (about 0.7 s to 11 s) and its room, Motion its modulation.
+  It starts dark: its highs are damped more than its lows.
+- the **Cloud** is Surge's **Nimbus** (its granular mode). Cloud sets how many grains there are and how much goes round
+  again.
+- the Drone's **Phaser** is Surge's **Phaser**, six stages, turning once in about 14 seconds.
+
+Every track's Reverb and Echo sends go into it as before, the Atmosphere, Skins and Calls included, and so do the
+performance effects: **Repeat** throws the Sequence in and raises the feedback, the grid's **Time** doubles the echo,
+**Tape stop** slows it, **Supernova** pushes its feedback, **Reverb** and **Wash** push more into the reverb, **Freeze**
+holds the Cloud, the **Shimmer** climbs in the reverb, and dub hold holds the echo, the reverb (64 s) and the Cloud. The
+sweeps stay on each track's own cutoff. Quiet lets the space ring out; a new project starts it silent. The patches' own
+effects are not changed. The knobs stay NightClaw's: scenes and projects keep them as before, and Surge's effects follow.
+
+Its levels were matched by measurement to about 2 dB under NightClaw's old space. The wet sound is about 0.7 ms later
+than before (Surge works in blocks of 32 samples). Supernova goes up to full feedback, not past it as the old tape echo
+could, and Blur is a wow on the repeats rather than the old smearing. If `Surge XT Effects.vst3` is missing, NightClaw's
+own space plays.
+
+### The Skins' beats
+
+The Skin drums play the taiko recordings, as on the hardware. On the Instrument page, choose **Skin drums**: the
+**Beat** list has the hardware's fourteen, then 24 more on the PC:
+
+- **TRAIN**, **SHUFFLE**, **BACKBEAT**, **TWOSTEP**, **MARCH**, **STOMP**;
+- trip-hop, half-time and swung (each off sixteenth a little late): **DRIFT**, **SMOKE**, **HAZE**, **MURK**,
+  **SLUMP**, **ASH**;
+- sparse, a few hits a bar: **EMBER**, **STILL**, **SIGH**, **CAVERN**, **DRIP**, **MOSS**;
+- laid-back two-bar grooves: **AMBLE**, **ROAM**, **GRAZE**, **TIDE**, **NOMAD** (in six), **LOPE**.
+
+Only the trip-hop six swing, and only the Skins swing with them; everything else stays on the straight grid. Ghosts
+adds its random light hits on top of any beat, and every beat rolls into its downbeat now and then, as the hardware's
+do. Each scene keeps its beat and the project keeps them all (the hardware keeps its fourteen).
+
+Your own Surge patches and settings are saved inside `Surge\SurgeXTUserData` in NightClaw's folder. Copy that folder
+somewhere safe before replacing NightClaw's folder with a new build.
+
+The **PLUGINS** page (the last page) shows each melodic track's instrument. A track can play another VST3 instrument
+instead of NightClaw's Surge (RipplerX, or anything installed in `C:\Program Files\Common Files\VST3` or your own
+`AppData\Local\Programs\Common\VST3`, or **Browse for a .vst3…**). For each track:
+
+- **Editor** opens the plugin's own window (for Surge, the same as the Instrument page's Editor).
+- **Gain** (-24 to +12 dB) levels the plugin against the other tracks.
+- **Bend range** (1 to 48 semitones) must match the patch's own pitch-bend range, so that bends, the pitch wheel and
+  the vibrato land in tune (most Surge patches use 2).
+
+What reaches a track's plugin: its notes and their velocity (the Drone's chords as chords; the Lead one line, legato
+notes overlapping by a moment, as a mono synth expects), pitch bend and the Lead's vibrato, the mod wheel (CC 1, when
+no MIDI map uses it), and the scene's tempo for a patch's synced LFOs and delays. NightClaw then still applies the
+track's Level, mute, meter, Tone, reverb and echo sends, and its ADSR when it is set off *Voice*. Stop and Silence stop
+its notes and its tails.
+
+Still to come (the Surge plan's next steps): NightClaw's controls moving Surge's own (Tone onto Surge's filter, the
+ADSR onto its envelope, Movement, the Conductor's filter motion, the Perform macros), Surge's effects in place of
+NightClaw's reverb and echo, and the old voices removed from the PC.
 
 ## Projects
 
 Version-1 and version-2 projects open with their original scenes and settings, stopped. They receive Development 70 when first loaded into this build. Legacy experimental Lead planner projects retain that mode until Original generator or Conductor is selected.
 
-New saves use version 3 to include Development. These saves require 0.4 or newer. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
+Projects saved by the builds that had recorded instruments (versions 4 and 5) open with everything but their recorded-instrument choices, which are gone with the player. New saves use version 11 (version 10 added the guitars, version 11 the plugin slots and each scene's plugin sounds): every scene, the ten desktop scenes too, with the phrase banks (the Lead's, the Sequence's, Sequence 2's and the Skin drums'), the conductor, each scene's creature cast and Answers; they need this build or newer. Version-7 projects open with no cast and Answers 0, as they sounded. Projects from versions 1 to 6 hold the first twenty scenes and open with the ten new scenes at their recipes. Version-3 projects open with every phrase bank off; version-6 projects saved before the other parts' banks open with them off. All scene parameters, custom scale, pattern lanes, envelopes and the existing planner state are preserved; performance macros, mutes and held effects remain temporary. Snapshots preserve settings and motif material, not an exact playback cursor.
 
 ## Build and checks
 
 Run desktop/build.ps1 -Gcc C:/path/to/gcc.exe with native MinGW-w64 GCC. Without -Gcc, the existing WSL cross-compiler route is used. The interface compiler ships with Windows .NET Framework. Both routes produce build/nightclaw-pc/NightClaw.exe.
 
-NightClaw.exe --self-test OUTPUT_DIRECTORY checks all twenty scenes both with and without direction, legacy planner, envelopes, project validation, conductor persistence and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
+NightClaw.exe --self-test OUTPUT_DIRECTORY checks all thirty scenes both with and without direction, legacy planner, envelopes, project validation, conductor and phrase bank persistence (all four parts), the Lead bank's ideas in all thirty scenes, every part's bank phrases in all thirty scenes, and muted WASAPI output. --smoke OUTPUT.png renders the Instrument and Composer forms.
+
+desktop/test_plugins.c checks the VST3 host and the melodic tracks' plugin slots against a test instrument (desktop/vst3/test_synth.c), and, given a Surge XT build as its second argument, Surge on all four tracks (a patch by its file, a project from another folder); given Surge XT Effects as its third, the space from it (desktop/pc_space.c: each bus heard, each knob and performance effect on the Surge control it moves, scenes, saving). The self-test loads the test instrument from qa\ beside the exe when the build made one, and Surge from Surge\ when the build ships it. The CI builds Surge XT for Windows from a pinned commit and adds NightClaw's skin (desktop/surge/nightclaw_skin.py).
 
 desktop/test_conductor.c checks direction permissions and seeds. The Python integration check takes baseline DLL, new DLL, a real version-1 project and output folder; it compares original audio, directed output and project migration. It uses Python standard-library modules only. Automated checks establish behavior and compatibility, not a human listening assessment.
 
@@ -68,3 +277,8 @@ Activity regression checks: run desktop/test_responsive.py with baseline DLL, ne
 Additional tests: desktop/test_tools.py validates parameter persistence, signed pattern masks, custom scales, macros and effects. desktop/test_ui.ps1 checks all control entries are reachable, a real bit-16 checkbox edit, held effect routing/release, and bounded playback redraws.
 
 Run NightClaw.exe --midi-test OUTPUT_DIRECTORY for deterministic MIDI routing, sustain, channel, map validation, callback-queue and native held-note checks. The regular --self-test includes these checks.
+
+
+## Redesigned PC interface
+The `codex/nightclaw-pc-interface` branch rebuilds the six pages with rounded controls, the FM-1's Clayborn typeface for all text and plain-language hover help. Master is beside Play; the Lead bank is on Conductor. Scene & effects is now Scene & space. Performance actions, toggles and holds are grouped separately. Pattern lanes use a lane picker and a full sixteen-step row. Controller maps remain on MIDI. Details and validation are in [UI-REDESIGN.md](UI-REDESIGN.md).
+
