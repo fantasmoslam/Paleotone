@@ -26,6 +26,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nightclaw-engine
+          retention-days: 1   # (25 November 2026: the account's artifact storage filled; only this run's windows job needs it)
           path: |
             build/nightclaw-pc/nightclaw-engine.dll
             build/nightclaw-pc/qa/
@@ -135,6 +136,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: surge-xt-windows
+          retention-days: 1   # (25 November 2026: the account's artifact storage filled; only this run's windows job needs it; Surge's build is cached by commit)
           path: build/surge/
   # Surge XT Effects (step 3, 21 November 2026): Surge's effects as a plugin of their own, from the same commit, the
   # shared space's four buses (desktop/pc_space.c); a job of its own beside Surge's, cached the same way, laid in the
@@ -175,6 +177,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: surge-xt-effects-windows
+          retention-days: 1   # (25 November 2026: the account's artifact storage filled; only this run's windows job needs it)
           path: build/surge-fx/
   windows:
     needs: [engine, surge, surge-fx]
@@ -248,4 +251,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NightClaw-PC-Windows-x64
+          retention-days: 14   # (25 November 2026: the account's artifact storage filled; the build to try: two weeks)
           path: build/nightclaw-pc/
