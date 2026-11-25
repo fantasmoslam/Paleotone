@@ -382,16 +382,16 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(
 static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
 static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
 /* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
-/* a v13 file as v10: the patches' levels (pc_plugins.c lv_size: 12 bytes, then each slot's 8 and each scene's 4), the PC
+/* a v14 file as v10: the octaves (pc_plugins.c oc_size: 8 bytes, then each slot's 8 and each scene's 4), the patches' levels (pc_plugins.c lv_size: 12 bytes, then each slot's 8 and each scene's 4), the PC
  * beats (pc_beats.c, none set here: 8 bytes, then each scene's 24) and the plugin slots (pc_plugins.c, every one empty
  * here: 8 bytes, then each 36 and a length for each scene's sound) left out */
-static int as_v10(const uint8_t *v13, int n13, uint8_t *out)
+static int as_v10(const uint8_t *v14, int n14, uint8_t *out)
 {
-    const int n12 = n13 - (12 + (8 + 4 * EN_NPIECES) * PT_NLAYER), n11 = n12 - (8 + 24 * EN_NPIECES),
+    const int n13 = n14 - (8 + (8 + 4 * EN_NPIECES) * PT_NLAYER), n12 = n13 - (12 + (8 + 4 * EN_NPIECES) * PT_NLAYER), n11 = n12 - (8 + 24 * EN_NPIECES),
               n10 = n11 - (8 + (36 + 4 * EN_NPIECES) * PT_NLAYER);
-    CHECK(v13[4] == 13 && !memcmp(v13 + n12, "NCLV", 4) && !memcmp(v13 + n11, "NCKT", 4) && !memcmp(v13 + n10, "NCPL", 4),
-          "as_v10: not a v13 file with no kits and empty plugin slots");
-    memmove(out, v13, (size_t)n10);
+    CHECK(v14[4] == 14 && !memcmp(v14 + n13, "NCOC", 4) && !memcmp(v14 + n12, "NCLV", 4) && !memcmp(v14 + n11, "NCKT", 4) &&
+          !memcmp(v14 + n10, "NCPL", 4), "as_v10: not a v14 file with no kits and empty plugin slots");
+    memmove(out, v14, (size_t)n10);
     seal(out, 10u, n10);
     return n10;
 }
@@ -554,7 +554,7 @@ static void files(void)
         pc_set(p, g0);
         n = pc_save(data, sizeof data);
         pc_init();
-        CHECK(data[4] == 13 && pc_load(data, n) == 0 && pc_get(p) == g0, "v13: MetalGtr not kept (%d)", pc_get(p));
+        CHECK(data[4] == 14 && pc_load(data, n) == 0 && pc_get(p) == g0, "v14: MetalGtr not kept (%d)", pc_get(p));
         n = as_v10(data, n, data);
         pc_init();
         CHECK(pc_load(data, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));

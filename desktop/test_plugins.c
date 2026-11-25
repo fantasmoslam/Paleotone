@@ -38,7 +38,7 @@ int pc_save_size(void); void pc_panic(void); void pc_envelope_set(int, int, int)
 int pc_plug_load(int, const char *); int pc_surge_start(const char *); int pc_surge_engine(void); void pc_scene(int); int pc_scene_current(void); void pc_plug_clear(int); int pc_plug_status(int); const char *pc_plug_path(int);
 const char *pc_plug_name(int); const char *pc_plug_error(int); const char *pc_plug_shown(int); void pc_plug_label_set(int, const char *);
 const char *pc_plug_label(int); int pc_plug_bend_get(int); void pc_plug_bend_set(int, int); int pc_plug_gain_get(int);
-void pc_plug_gain_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); int pc_plug_slots(void);
+void pc_plug_gain_set(int, int); int pc_plug_octave_get(int); void pc_plug_octave_set(int, int); int pc_plug_voice(int); void pc_plug_mod(int); int pc_plug_slots(void);
 void pc_play(int); void pc_render(float *, int); int pc_plug_preset(int, const char *); const char *pc_plug_patch(int);
 int pc_plug_mapped(int); int pc_plug_pull(int); double pc_plug_value(int, const char *); double pc_plug_sent(int); const char *pc_plug_value_text(int, const char *);
 void pc_value_text(int, int, char *); int pc_envelope_get(int, int); int pc_min(int); int pc_max(int);
@@ -378,13 +378,13 @@ static void project(const char *path)
     pc_plug_bend_set(2, 7);
     pc_set(P_LVOICE, EN_NBV + k + 1);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 13, "saved %d bytes, version %d", n, file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 14, "saved %d bytes, version %d", n, file[4]);
     CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
     pc_init();
     CHECK(pc_plug_status(2) == 0, "a new project keeps a plugin");
     CHECK(pc_load(file, n) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_path(2), path) && !strcmp(pc_plug_label(2), "Stratus") &&
           pc_plug_gain_get(2) == -5 && pc_plug_bend_get(2) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
-          pc_plug_status(0) == 0, "v13: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
+          pc_plug_status(0) == 0, "v14: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
           pc_plug_gain_get(2), pc_plug_bend_get(2), probe(7));
     {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
         for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
@@ -392,7 +392,7 @@ static void project(const char *path)
         CHECK(off < n - 15, "the path in the file");
         memcpy(file2, file, (size_t)n);
         file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
-        seal(file2, 13u, n);
+        seal(file2, 14u, n);
         pc_init();
         CHECK(pc_load(file2, n) == 0 && pc_plug_status(2) == 2 && strstr(pc_plug_error(2), "would not load") &&
               strstr(pc_plug_path(2), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(2), pc_plug_error(2));
@@ -411,18 +411,18 @@ static void project(const char *path)
         pc_load(file2, n);
         memcpy(file, file2, (size_t)n);
         for (cut = 1; cut < 140; cut += 23) {
-            seal(file, 13u, n - cut);
-            CHECK(pc_load(file, n - cut) != 0, "a v13 project %d bytes short opens", cut);
+            seal(file, 14u, n - cut);
+            CHECK(pc_load(file, n - cut) != 0, "a v14 project %d bytes short opens", cut);
         }
         memcpy(file, file2, (size_t)n);
         for (i = n - 1; i > 16 && memcmp(file + i, "NCPL", 4); i--)
             ;
         file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
-        seal(file, 13u, n);
+        seal(file, 14u, n);
         CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(2) == -5, "a bend range of 49 opens");
         memcpy(file, file2, (size_t)n);
         file[i + 16] = 1;                         /* (slot 1's label: a control character) */
-        seal(file, 13u, n);
+        seal(file, 14u, n);
         CHECK(pc_load(file, n) != 0, "a label with a control character opens");
     }
     {   /* v10: no plugins */
@@ -556,7 +556,7 @@ static void tracks(const char *path)
 
 /* ---- the patches' levels evened (22 November 2026): each patch measured as it comes in, its track's gain moved to
  * its first Surge patch's level (the Lead's: -16.7 dB), at most 24 down and 12 up, the Gain on top; one switch; kept
- * with each scene's sound and the project (v13); a v12 project's sounds measured */
+ * with each scene's sound and the project (v13 on); a v12 project's sounds measured */
 #define LV_LEAD -16.7
 static double lv_want(double level)              /* (the trim a sound of this level gets on the Lead) */
 {
@@ -567,7 +567,8 @@ static double lv_want(double level)              /* (the trim a sound of this le
 static double gain_db(void) { return 20.0 * log10(pc_plug_gain_now(2)); }   /* (the Lead's slot: on its output, dB) */
 static void levels(const char *path)
 {
-    const int lvl = 12 + 4 * (8 + 4 * EN_NPIECES), t2at = 12 + 2 * (8 + 4 * EN_NPIECES);   /* (the levels' part, last in a v13 file) */
+    const int oc = 8 + 4 * (8 + 4 * EN_NPIECES);   /* (the octaves' part, last in a v14 file) */
+    const int lvl = 12 + 4 * (8 + 4 * EN_NPIECES), t2at = 12 + 2 * (8 + 4 * EN_NPIECES);   /* (the levels' part, before it) */
     double d0, d1, t0, t1, t2;
     int n, i;
     pc_init();
@@ -605,7 +606,7 @@ static void levels(const char *path)
     pc_scene(1);
     CHECK(pc_plug_trim(2) == t2 && probe(7) == 250, "back in scene 2: trim %.1f, level %ld (not %.1f, 250)", pc_plug_trim(2), probe(7), t2);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 13 && !memcmp(file + n - lvl, "NCLV", 4), "saved: version %d", file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 14 && !memcmp(file + n - oc - lvl, "NCLV", 4), "saved: version %d", file[4]);
     pc_init();
     CHECK(pc_load(file, n) == 0 && pc_plug_level_on() == 1 && pc_plug_trim(2) == t2, "opened: trim %.1f, not %.1f", pc_plug_trim(2), t2);
     pc_scene(0);
@@ -617,9 +618,9 @@ static void levels(const char *path)
     pc_plug_level_on_set(1);
     n = pc_save(file, sizeof file);
     memcpy(file2, file, (size_t)n);              /* (scene 1 playing, trim t1; scene 2's kept, t2) */
-    seal(file2, 12u, n - lvl);                   /* v12: no levels. Each sound measured: now, and a scene's when entered */
+    seal(file2, 12u, n - oc - lvl);                   /* v12: no levels. Each sound measured: now, and a scene's when entered */
     pc_init();
-    CHECK(pc_load(file2, n - lvl) == 0 && pc_plug_level_on() == 1 && fabs(pc_plug_trim(2) - t1) < 0.15,
+    CHECK(pc_load(file2, n - oc - lvl) == 0 && pc_plug_level_on() == 1 && fabs(pc_plug_trim(2) - t1) < 0.15,
           "a v12 project: on %d, trim %.1f, not measured as %.1f", pc_plug_level_on(), pc_plug_trim(2), t1);
     pc_scene(1);
     CHECK(fabs(pc_plug_trim(2) - t2) < 0.15, "a v12 project's scene 2: trim %.1f, not measured as %.1f", pc_plug_trim(2), t2);
@@ -628,28 +629,124 @@ static void levels(const char *path)
             {0, 'X', "its name"}, {4, 2, "the switch 2"}, {8, 5, "five slots"}, {16, 9, "another scene count"}};
         for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
             memcpy(file2, file, (size_t)n);
-            file2[n - lvl + BAD[i].at] = BAD[i].v;
-            seal(file2, 13u, n);
+            file2[n - oc - lvl + BAD[i].at] = BAD[i].v;
+            seal(file2, 14u, n);
             CHECK(pc_load(file2, n) != 0, "levels with %s open", BAD[i].what);
         }
         memcpy(file2, file, (size_t)n);
-        put_le32(file2 + n - lvl + t2at, 121u);
-        seal(file2, 13u, n);
+        put_le32(file2 + n - oc - lvl + t2at, 121u);
+        seal(file2, 14u, n);
         CHECK(pc_load(file2, n) != 0, "a trim of +12.1 dB opens");
         memcpy(file2, file, (size_t)n);
-        put_le32(file2 + n - lvl + t2at, (uint32_t)(int32_t)-241);
-        seal(file2, 13u, n);
+        put_le32(file2 + n - oc - lvl + t2at, (uint32_t)(int32_t)-241);
+        seal(file2, 14u, n);
         CHECK(pc_load(file2, n) != 0, "a trim of -24.1 dB opens");
         memcpy(file2, file, (size_t)n);
-        put_le32(file2 + n - lvl + t2at, (uint32_t)(int32_t)-35);
-        seal(file2, 13u, n);
+        put_le32(file2 + n - oc - lvl + t2at, (uint32_t)(int32_t)-35);
+        seal(file2, 14u, n);
         CHECK(pc_load(file2, n) == 0 && pc_plug_trim(2) == -3.5, "a trim of -3.5 dB opened as %.1f", pc_plug_trim(2));
     }
     pc_plug_clear(2);
     CHECK(pc_plug_trim(2) < -998.0, "a cleared slot keeps its trim");
     printf("ok: patches' levels evened: a new plugin measured, its trim the difference from the track's first patch, applied "
-           "with the Gain on top, the switch; its own edits not measured again; each scene's kept; v13 keeps them and the "
+           "with the Gain on top, the switch; its own edits not measured again; each scene's kept; v14 keeps them and the "
            "switch; a v12 project's sounds measured; damaged levels refused (trims %.1f, %.1f, %.1f dB)\n", t0, t1, t2);
+}
+
+/* ---- each track's octave (25 November 2026): its notes reach its plugin that many octaves up or down (Sequence 2 one
+ * up, the others as written), a note let go in the octave it went out in, the notes held let go when it moves; -2..2;
+ * kept with each scene's sound and the project (v14); a v13 project opens with the first octaves */
+static void oct_note(int on, int note)            /* (Sequence 2's own note, the music stopped; one block to its plugin) */
+{
+    if (on)
+        pt_note_on(PT_SEQ2, note, 90, 0);
+    else
+        pt_note_off(PT_SEQ2, note);
+    pc_render_test(256);
+}
+static void octaves(const char *path)
+{
+    const int oc = 8 + 4 * (8 + 4 * EN_NPIECES), s3 = 8 + 3 * (8 + 4 * EN_NPIECES);   /* (the octaves' part, slot 3's) */
+    int n, t, i;
+    pc_init();
+    pc_scene(0);
+    for (t = 0; t < 4; t++)
+        CHECK(pc_plug_octave_get(t) == (t == 3), "a new project: track %d's octave %d", t, pc_plug_octave_get(t));
+    CHECK(pc_plug_load(3, path) == 0 && pc_surge_start(path) == 0, "Sequence 2's slot");
+    pc_plug_clear(0), pc_plug_clear(1), pc_plug_clear(2);   /* (only Sequence 2's, for its probes) */
+    pc_play(0);
+    pc_render_test(256);
+    probe_set(13, 0);
+    oct_note(1, 50);
+    CHECK(probe(13) == 62 && probe(11) == 1, "Sequence 2's D3 reached its plugin as %ld (%ld held), not an octave up, 62",
+          probe(13), probe(11));
+    oct_note(0, 50);
+    CHECK(probe(11) == 0, "let go: %ld still held (its note-off not in its octave)", probe(11));
+    oct_note(1, 50);
+    pc_plug_octave_set(3, 0);
+    pc_render_test(256);
+    CHECK(probe(11) == 0, "the octave moved: %ld notes still held", probe(11));
+    probe_set(13, 0);
+    oct_note(1, 50);
+    CHECK(probe(13) == 50, "octave 0: %ld, not 50", probe(13));
+    oct_note(0, 50);
+    pc_plug_octave_set(3, -2);
+    probe_set(13, 0);
+    oct_note(1, 50);
+    CHECK(probe(13) == 26, "octave -2: %ld, not 26", probe(13));
+    oct_note(0, 50);
+    pc_plug_octave_set(3, 9);
+    CHECK(pc_plug_octave_get(3) == 2, "octave 9 taken as %d, not 2", pc_plug_octave_get(3));
+    pc_plug_octave_set(3, -9);
+    CHECK(pc_plug_octave_get(3) == -2, "octave -9 taken as %d, not -2", pc_plug_octave_get(3));
+    pc_plug_octave_set(3, 2);
+    probe_set(10, 0);
+    oct_note(1, 120);                             /* (past the top: not sent, nothing worse) */
+    oct_note(0, 120);
+    CHECK(probe(10) == 0, "note 120 two octaves up reached the plugin");
+    CHECK(pc_plug_trim(3) > -998.0, "Sequence 2's level not measured in its octave");
+    pc_scene(1);                                  /* (nothing kept there: plays on, as it was) */
+    CHECK(pc_plug_octave_get(3) == 2, "a new scene with nothing kept: octave %d, not 2", pc_plug_octave_get(3));
+    pc_plug_octave_set(3, -1);
+    pc_scene(0);
+    CHECK(pc_plug_octave_get(3) == 2, "back in scene 1: octave %d, not 2", pc_plug_octave_get(3));
+    pc_scene(1);
+    CHECK(pc_plug_octave_get(3) == -1, "back in scene 2: octave %d, not -1", pc_plug_octave_get(3));
+    n = pc_save_size();
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 14 && !memcmp(file + n - oc, "NCOC", 4), "saved: version %d", file[4]);
+    pc_init();
+    CHECK(pc_load(file, n) == 0 && pc_plug_octave_get(3) == -1 && pc_plug_octave_get(0) == 0, "opened: octave %d, not -1",
+          pc_plug_octave_get(3));
+    pc_scene(0);
+    CHECK(pc_plug_octave_get(3) == 2, "opened, scene 1: octave %d, not 2", pc_plug_octave_get(3));
+    memcpy(file2, file, (size_t)n);
+    seal(file2, 13u, n - oc);                    /* v13: no octaves, the first ones */
+    pc_init();
+    pc_plug_octave_set(3, -2);
+    CHECK(pc_load(file2, n - oc) == 0 && pc_plug_octave_get(3) == 1 && pc_plug_octave_get(2) == 0 && pc_plug_trim(3) > -998.0,
+          "a v13 project: Sequence 2's octave %d, the Lead's %d, trim %.1f", pc_plug_octave_get(3), pc_plug_octave_get(2), pc_plug_trim(3));
+    pc_scene(1);
+    CHECK(pc_plug_octave_get(3) == 1, "a v13 project's scene 2: octave %d, not 1", pc_plug_octave_get(3));
+    {   /* damaged octaves refused */
+        static const struct { int at; uint32_t v; const char *what; } BAD[] = {
+            {4, 5, "five slots"}, {s3, 3, "Sequence 2 at +3"}, {s3, (uint32_t)-3, "Sequence 2 at -3"},
+            {s3 + 4, 9, "another scene count"}, {s3 + 8, 3, "a scene at +3"}};
+        for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
+            memcpy(file2, file, (size_t)n);
+            put_le32(file2 + n - oc + BAD[i].at, BAD[i].v);
+            seal(file2, 14u, n);
+            CHECK(pc_load(file2, n) != 0, "octaves with %s open", BAD[i].what);
+        }
+        memcpy(file2, file, (size_t)n);
+        file2[n - oc] = 'X';
+        seal(file2, 14u, n);
+        CHECK(pc_load(file2, n) != 0, "octaves under another name open");
+        seal(file2, 14u, n - 4);
+        CHECK(pc_load(file2, n - 4) != 0, "octaves 4 bytes short open");
+    }
+    printf("ok: each track's octave: Sequence 2 an octave up, the others as written; notes let go in their octave, the "
+           "held ones when it moves; -2..2; each scene's kept; v14 keeps them; a v13 project the first ones, measured; "
+           "damaged octaves refused\n");
 }
 
 /* ---- the patches' levels evened with real Surge: each track's first patch at its own level (its trim near 0), other
@@ -1264,6 +1361,7 @@ int main(int argc, char **argv)
         project(abs_path);
         tracks(abs_path);
         levels(abs_path);
+        octaves(abs_path);
     }
     if (argc > 2) {
         char *surge = realpath(argv[2], 0);

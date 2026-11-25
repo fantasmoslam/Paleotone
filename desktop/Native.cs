@@ -151,6 +151,8 @@ internal static class Engine {
  public static void PlugLabelSet(int s,string t){pc_plug_label_set(s,Utf8z(t));}
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_bend_get(int slot);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_bend_set(int slot,int semis);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_octave_get(int slot);   // (25 November 2026: its notes this many octaves up or down, -2..2)
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_octave_set(int slot,int octaves);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_pull(int slot);    // (Surge's controls read: 1 if a knob moved)
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_mapped(int slot);  // (1: NightClaw's knobs are its Surge's)
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_plug_gain_get(int slot);

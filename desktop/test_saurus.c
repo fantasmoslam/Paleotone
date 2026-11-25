@@ -327,13 +327,13 @@ static void app(void)
     CHECK(strstr(t, " Hz") != 0, "RATE shows %s", t);
     pc_saurus_text(0, TOPIT, -64, t);
     CHECK(!strcmp(t, "-100 %"), "LFO to pitch -64 shows %s", t);
-    n = pc_save(d, sizeof d);                       /* the project: v13 (v9's layout, the plugin slots, the Skins' kits, the
-                                                     * patches' levels) */
+    n = pc_save(d, sizeof d);                       /* the project: v14 (v9's layout, the plugin slots, the Skins' kits, the
+                                                     * patches' levels, the octaves) */
     {
-        const int lv = 12 + (8 + 4 * EN_NPIECES) * PT_NLAYER, kt = 8 + 24 * EN_NPIECES, pl = 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;
-        CHECK(n == pc_save_size() && d[4] == 13 && !memcmp(d + n - lv, "NCLV", 4) && !memcmp(d + n - lv - kt, "NCKT", 4) &&
-              !memcmp(d + n - lv - kt - pl, "NCPL", 4), "saved %d bytes, version %d", n, d[4]);
-        n -= lv + kt + pl;                          /* (as v10, v9's layout: the levels, the PC beats, none set, and the
+        const int oc = 8 + (8 + 4 * EN_NPIECES) * PT_NLAYER, lv = 12 + (8 + 4 * EN_NPIECES) * PT_NLAYER, kt = 8 + 24 * EN_NPIECES, pl = 8 + (36 + 4 * EN_NPIECES) * PT_NLAYER;
+        CHECK(n == pc_save_size() && d[4] == 14 && !memcmp(d + n - oc, "NCOC", 4) && !memcmp(d + n - oc - lv, "NCLV", 4) &&
+              !memcmp(d + n - oc - lv - kt, "NCKT", 4) && !memcmp(d + n - oc - lv - kt - pl, "NCPL", 4), "saved %d bytes, version %d", n, d[4]);
+        n -= oc + lv + kt + pl;                     /* (as v10, v9's layout: the octaves, the levels, the PC beats, none set, and the
                                                      * plugin slots, every one empty, left out) */
     }
     {

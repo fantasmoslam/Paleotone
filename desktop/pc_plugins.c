@@ -37,6 +37,8 @@ typedef struct {
                                                    * measured, 0 used) */
     float sc_trim[NPIECES];                       /* (each kept scene sound's) */
     char lv_name[96];                             /* (the patch it was measured on: Surge's window choosing another) */
+    int oct;                                      /* (25 November 2026: its notes moved this many octaves, -2..2) */
+    int8_t sc_oct[NPIECES];                       /* (each kept scene sound's) */
     /* (21 November 2026) NightClaw's Surge: its controls Surge's own. map 1: every parameter below found in it; each
      * control's parameter in Surge's scene A and B (cutoff and resonance: filter 1's, or 2's where 1 is off); base, its
      * value as the knobs set it (normalised); sent, what was last sent (-1: nothing yet); hold 1: nothing sent (a
@@ -66,14 +68,22 @@ static void slot_shown(int i)
  * first heard. NightClaw's knobs moving it (Tone, the envelope) don't measure it again: they are the music's */
 #define LV_NONE -999.0f
 /* (each track's first Surge patch's level, lv_measure's, the mean of ten with Surge XT 78f07b1: Pad 1 -24.2 dB, Calm
- * -19.3, Classical -16.7, Sub 1 -16.9; one measure within about 0.7 dB of another) */
+ * -19.3, Classical -16.7, Sub 1 -15.6 (an octave up, as Sequence 2 plays it: -16.9 in its own); one measure within
+ * about 0.7 dB of another) */
 #define LV_T0 -24.2f
 #define LV_T1 -19.3f
 #define LV_T2 -16.7f
-#define LV_T3 -16.9f
+#define LV_T3 -15.6f
 static int lv_on = 1;
 static void lv_update(int i);
 static float lv_measure(int i);
+/* each track's octave (Dylan, 24 November 2026: "Good, proceed"): its notes reach its plugin this many octaves up
+ * or down, -2..2. Surge's basses mostly play an octave or more under the note they are given (53 of its 59 factory
+ * basses), so Sequence 2 starts an octave up: its patch sounds where its part is written (in Tar Pit C#2 to D3), not
+ * under 50 Hz, where studio monitors hardly reach. Kept with each scene's sound, as its trim is, and the project (v14);
+ * a project saved before it opens with these */
+static const int8_t OCT_FIRST[NSLOT] = {0, 0, 0, 1};
+static int8_t held_oct[NSLOT][128];               /* (the octave each held note went out in: its note-off the same) */
 static void slot_gain(plug_slot *s)
 {
     const float t = lv_on && s->trim > LV_NONE ? s->trim : 0.0f;
@@ -81,7 +91,21 @@ static void slot_gain(plug_slot *s)
 }
 
 /* pt.c's view of them (the engine's thread, under the lock) */
-static void op_note(int i, int note, int vel, int on) { if (i >= 0 && i < NSLOT) vh_note(slots[i].inst, note, vel, on); }
+static void op_note(int i, int note, int vel, int on)
+{
+    int n;
+    if (i < 0 || i >= NSLOT || note > 127)
+        return;
+    if (note < 0) {                               /* (-1: every note it holds) */
+        vh_note(slots[i].inst, note, vel, on);
+        return;
+    }
+    if (on)
+        held_oct[i][note] = (int8_t)slots[i].oct;
+    n = note + 12 * held_oct[i][note];
+    if (n >= 0 && n <= 127)
+        vh_note(slots[i].inst, n, vel, on);
+}
 static void op_bend(int i, float semis) { if (i >= 0 && i < NSLOT && slots[i].inst) vh_bend(slots[i].inst, semis / (float)slots[i].bend); }
 static void op_tempo(int i, int bpm) { if (i >= 0 && i < NSLOT) vh_tempo(slots[i].inst, (double)bpm); }
 static void op_reset(int i) { if (i >= 0 && i < NSLOT) vh_reset(slots[i].inst); }
@@ -123,6 +147,22 @@ static void scenes_free(plug_slot *s)
     for (k = 0; k < NPIECES; k++)
         free(s->sc[k]), s->sc[k] = 0, s->sc_len[k] = 0;
 }
+static void oct_first(int i)                      /* (a new project's) */
+{
+    int k;
+    slots[i].oct = OCT_FIRST[i];
+    for (k = 0; k < NPIECES; k++)
+        slots[i].sc_oct[k] = OCT_FIRST[i];
+}
+static void oct_set(int i, int v)                 /* (its held notes let go: their note-offs went out in the old one) */
+{
+    pc_lock();
+    if (slots[i].oct != v) {
+        slots[i].oct = v;
+        vh_note(slots[i].inst, -1, 0, 0);
+    }
+    pc_unlock();
+}
 static void lv_clear(plug_slot *s)
 {
     int k;
@@ -154,6 +194,7 @@ static void plugins_init(void)                    /* (a new project: every slot 
         slot_free(i);
         memset(&slots[i], 0, sizeof slots[i]);
         slots[i].bend = 2, slots[i].gain = 0;
+        oct_first(i);
         lv_clear(&slots[i]);
         slot_gain(&slots[i]);
         slot_shown(i);
@@ -615,6 +656,19 @@ API void pc_plug_bend_set(int i, int v)          /* (Surge's: its own bend range
     map_set(i, SM_PBU, 0.005 + 0.99 * (double)slots[i].bend / 24.0);   /* (Surge's whole semitones, as it stores them) */
     map_set(i, SM_PBD, 0.005 + 0.99 * (double)slots[i].bend / 24.0);
 }
+/* the track's octave, -2..2 (its notes held let go; its patch's level measured again in it) */
+API int pc_plug_octave_get(int i) { return i >= 0 && i < NSLOT ? slots[i].oct : 0; }
+API void pc_plug_octave_set(int i, int v)
+{
+    if (i < 0 || i >= NSLOT)
+        return;
+    v = v < -2 ? -2 : v > 2 ? 2 : v;
+    if (v == slots[i].oct)
+        return;
+    oct_set(i, v);
+    if (slots[i].inst)
+        lv_update(i);
+}
 /* Surge's own window open or just closed, or its patch chosen there: the knobs set to Surge's controls; 1 if any moved */
 API int pc_plug_pull(int i)
 {
@@ -750,8 +804,8 @@ static float lv_measure(int i)                    /* (dB; LV_NONE if it can't be
     for (t = 0; t < LV_TIMES[i]; t++) {
         vh_reset(lv_meter);
         vh_process(lv_meter, l, r, PLUG_BLOCK);
-        for (k = 0; k < 4 && LV_NOTE[i][k] >= 0; k++)
-            vh_note(lv_meter, LV_NOTE[i][k], LV_VEL[i], 1);
+        for (k = 0; k < 4 && LV_NOTE[i][k] >= 0; k++)   /* (in the octave it plays in) */
+            vh_note(lv_meter, LV_NOTE[i][k] + 12 * s->oct, LV_VEL[i], 1);
         for (b = 0; b < LV_BLOCKS[i]; b++) {
             vh_process(lv_meter, l, r, PLUG_BLOCK);
             for (k = 0; k < PLUG_BLOCK; k++)
@@ -802,6 +856,7 @@ static void scene_keep(int sc)
             free(s->sc[sc]);
             s->sc[sc] = d, s->sc_len[sc] = n;
             s->sc_trim[sc] = s->trim;
+            s->sc_oct[sc] = (int8_t)s->oct;
         }
     }
     map_rest(0);
@@ -817,6 +872,7 @@ static void scene_enter(int sc)
             map_hold(i);
             if (vh_set_state(s->inst, s->sc[sc], s->sc_len[sc]))
                 snprintf(s->err, sizeof s->err, "%s", "this scene's sound would not load into it");
+            oct_set(i, s->sc_oct[sc]);
             slot_settle(i);
             if (s->sc_trim[sc] > LV_NONE)
                 lv_set(i, s->sc_trim[sc]), snprintf(s->lv_name, sizeof s->lv_name, "%s", pc_plug_patch(i));
@@ -1025,4 +1081,73 @@ static void lv_apply(const lv_read_t *in)        /* (after plug_apply; 0: an old
         if (s->inst && s->trim <= LV_NONE)
             lv_update(i);
     }
+}
+/* ---- the project file's (v14), after the levels: "NCOC", the slot count, then each slot's octave and each scene's
+ * (the scene count first) */
+static int oc_size(void) { return 8 + NSLOT * (8 + 4 * NPIECES); }
+static void oc_write(uint8_t *d)
+{
+    int i, k;
+    memcpy(d, "NCOC", 4), d += 4;
+    w32(&d, NSLOT);
+    for (i = 0; i < NSLOT; i++) {
+        w32(&d, (uint32_t)(int32_t)slots[i].oct);
+        w32(&d, NPIECES);
+        for (k = 0; k < NPIECES; k++)
+            w32(&d, (uint32_t)(int32_t)slots[i].sc_oct[k]);
+    }
+}
+typedef struct {
+    int8_t oct[NSLOT], sc[NSLOT][NPIECES];
+} oc_read_t;
+static int oc_value(uint32_t w, int8_t *out)      /* (0: an octave in range) */
+{
+    const int32_t v = (int32_t)w;
+    if (v < -2 || v > 2)
+        return -1;
+    *out = (int8_t)v;
+    return 0;
+}
+static int oc_parse(const uint8_t *d, int len, oc_read_t *out)   /* (checked whole: 0 good) */
+{
+    int i, k;
+    if (len != oc_size() || memcmp(d, "NCOC", 4) || r32(d + 4) != NSLOT)
+        return -1;
+    d += 8;
+    for (i = 0; i < NSLOT; i++) {
+        if (oc_value(r32(d), &out->oct[i]) || r32(d + 4) != NPIECES)
+            return -1;
+        d += 8;
+        for (k = 0; k < NPIECES; k++, d += 4)
+            if (oc_value(r32(d), &out->sc[i][k]))
+                return -1;
+    }
+    return 0;
+}
+static void oc_apply(const oc_read_t *in)         /* (before plug_apply, which may measure; 0: an older project's, the
+                                                   * first octaves) */
+{
+    int i, k;
+    for (i = 0; i < NSLOT; i++) {
+        if (!in) {
+            oct_first(i);
+            oct_set(i, OCT_FIRST[i]);
+            continue;
+        }
+        for (k = 0; k < NPIECES; k++)
+            slots[i].sc_oct[k] = in->sc[i][k];
+        oct_set(i, in->oct[i]);
+    }
+}
+static void oc_older(void)                        /* (after lv_apply, a project from before v14: a track it now plays
+                                                   * in another octave was measured in its old one: measured again,
+                                                   * its scenes' sounds as each is first entered) */
+{
+    int i, k;
+    for (i = 0; i < NSLOT; i++)
+        if (slots[i].oct && slots[i].inst) {
+            for (k = 0; k < NPIECES; k++)
+                slots[i].sc_trim[k] = LV_NONE;
+            lv_update(i);
+        }
 }

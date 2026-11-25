@@ -4,13 +4,16 @@ using System;using System.Collections.Generic;using System.Drawing;using System.
 // Sequence 2). With Surge XT as the engine each slot holds NightClaw's own Surge; another VST3 instrument (RipplerX, any
 // other) can take a track's place. For each: the plugin (NightClaw's Surge, the ones installed in Windows' VST3 folders,
 // or any .vst3 file), its own editor, its Gain against the other sounds and its bend range (as set in the plugin, so
-// the Lead's pitch bend and vibrato reach it in tune). Everything is kept with the project, each scene's sound too.
+// the Lead's pitch bend and vibrato reach it in tune), and its octave (25 November 2026: its notes moved, -2..+2;
+// Sequence 2 starts one up, as Surge's basses play under the note they're given). Everything is kept with the project,
+// each scene's sound too.
 partial class NightClaw {
  TabPage plugTab;readonly ComboBox[] plugPick=new ComboBox[4];readonly Button[] plugEdit=new Button[4];
  readonly Fader[] plugGain=new Fader[4];readonly Label[] plugGainText=new Label[4],plugStatus=new Label[4];
- readonly NumericUpDown[] plugBend=new NumericUpDown[4];readonly Form[] plugEditors=new Form[4];
+ readonly NumericUpDown[] plugBend=new NumericUpDown[4];readonly ComboBox[] plugOct=new ComboBox[4];readonly Form[] plugEditors=new Form[4];
  readonly List<string> plugFound=new List<string>();CheckBox plugLevels;
  static Engine.PlugResize plugResize;   // (kept: the engine holds it)
+ static readonly string[] OctNames={"−2 oct","−1 oct","As written","+1 oct","+2 oct"};
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…",PlugOwnSurge="Surge XT (NightClaw's)";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);
@@ -18,8 +21,8 @@ partial class NightClaw {
   AddHeading(root,0,"PLUGINS","The instrument each melodic track plays.");
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
-   var row=Table(7);row.Padding=new Padding(0,2,0,2);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
-   foreach(int w in new[]{110,0,96,58,130,70,70})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
+   var row=Table(8);row.Padding=new Padding(0,2,0,2);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
+   foreach(int w in new[]{110,0,96,58,130,70,70,96})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
    row.Controls.Add(TextLabel(name,12,Bone),0,0);
    var pick=Combo();pick.AccessibleName=name+": plugin";plugPick[s]=pick;row.Controls.Add(pick,1,0);
    pick.SelectedIndexChanged+=(o,e)=>{if(!refreshing)PickPlugin(slot);};Tip(pick,"The instrument "+name+" plays: NightClaw's own Surge XT, one installed in Windows' VST3 folders, or Browse for any .vst3. Changing it starts the new plugin on its own first sound.");
@@ -31,7 +34,10 @@ partial class NightClaw {
    var bend=new NumericUpDown{Minimum=1,Maximum=48,Value=2,Dock=DockStyle.Fill,BackColor=PanelColor,ForeColor=Bone,Font=Ui.Font(10),Margin=new Padding(4,8,4,4),AccessibleName=name+": bend range"};
    bend.ValueChanged+=(o,e)=>{if(!refreshing){Engine.pc_plug_bend_set(slot,(int)bend.Value);Changed();}};plugBend[s]=bend;row.Controls.Add(bend,6,0);
    Tip(bend,"The plugin's own pitch-bend range in semitones, as its patch sets it (Surge XT: the patch's Bend Up and Down, often 2). Set it the same here and the bend and vibrato reach it in tune.");
-   var st=TextLabel("",9,Ui.Muted);st.Margin=new Padding(3,0,3,0);   /* (one 9 pt line needs the whole 20 px row) */plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,6);
+   var oct=Combo();oct.AccessibleName=name+": octave";foreach(var o in OctNames)oct.Items.Add(o);oct.SelectedIndex=2;plugOct[s]=oct;row.Controls.Add(oct,7,0);
+   oct.SelectedIndexChanged+=(o,e)=>{if(!refreshing&&oct.SelectedIndex>=0){Engine.pc_plug_octave_set(slot,oct.SelectedIndex-2);Changed();RefreshPlugins();}};
+   Tip(oct,"Where "+name+"'s notes reach its plugin: as written, or up to two octaves up or down. Surge's basses mostly play an octave or more under the note they get, so Sequence 2 starts one up. Notes held let go when it changes; the patch's level is measured again. Kept with the scene's sound and the project.");
+   var st=TextLabel("",9,Ui.Muted);st.Margin=new Padding(3,0,3,0);   /* (one 9 pt line needs the whole 20 px row) */plugStatus[s]=st;row.Controls.Add(st,1,1);row.SetColumnSpan(st,7);
    root.Controls.Add(row,0,1+s);}
   var footRow=Table(2);footRow.Padding=new Padding(0);footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,260));   /* (its text 188 px at 150%, beside its box) */footRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
   plugLevels=new SoftToggle{Text="Even out patch levels",ForeColor=Bone,Font=Ui.Font(10),AutoSize=false,Dock=DockStyle.Fill,Checked=true,AccessibleName="Even out patch levels"};   /* (22 November 2026) */
@@ -86,6 +92,7 @@ partial class NightClaw {
    plugGain[s].Value=Engine.pc_plug_gain_get(s);plugGainText[s].Text=(plugGain[s].Value>0?"+":"")+plugGain[s].Value+" dB";
    plugBend[s].Maximum=Engine.pc_plug_mapped(s)!=0?24:48;   /* (Surge's own bend range: at most 24) */
    plugBend[s].Value=Math.Max(1,Math.Min((int)plugBend[s].Maximum,Engine.pc_plug_bend_get(s)));
+   plugOct[s].SelectedIndex=Math.Max(0,Math.Min(4,Engine.pc_plug_octave_get(s)+2));
    bool plays=Engine.pc_get(Engine.pc_voice_param(s))==Engine.pc_plug_voice(s)||SurgeOn;string patch=status==1?Engine.PlugPatch(s):"";
    double trim=Engine.pc_plug_trim(s);string evened=status==1&&Engine.pc_plug_level_on()!=0&&trim>-998?" · level evened "+(trim>0?"+":trim<0?"−":"")+Math.Abs(trim).ToString("0.0")+" dB":"";
    plugStatus[s].ForeColor=status==2?Red:Ui.Muted;
