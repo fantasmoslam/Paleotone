@@ -77,6 +77,12 @@ itself a fork of GHOULBOX by Jason Persinger on Felucca by Leo Kuroshita, Hügel
 
 - **AL-255**, [FM-1-RE](https://github.com/AL-255/FM-1-RE): the FM-1's reverse engineering, which the SMK-37 work
   extends.
+- **Charles Vestal**, [felucca-bsp](https://github.com/hugelton/felucca-bsp) (MPL-2.0): the flash wait that never goes back to XIP while the part is busy, the
+  360 MHz clock restore under m-bootloader, and the USB audio input paced by the crystal (macOS's clock for the FM-1).
+- **[DUB-1](https://github.com/sbegueria/fm1-dub) 1.5.0**: the update loader writes the app's first sector last, so a cut-off install leaves no half app.
+- **[Dinghy](https://github.com/zvenson/dinghy)** and **Jake Handy** ([h1](https://github.com/jakehandy/h1)): M-VAVE's full ST7789 set-up for the newer FM-1
+  screens.
+- **darosh** (Felucca #67): macOS 13-15 need the MIDI interface after the audio ones.
 - **kagaimiq**, [jl-uboot-tool](https://github.com/kagaimiq/jl-uboot-tool) and the JieLi research: the full flash
   backup and the chip's recovery mode.
 - **JieLi**, the [AC79 SDK](https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK) (Apache-2.0): the build reads three of its

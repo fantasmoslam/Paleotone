@@ -278,6 +278,7 @@ static void ota_commit(const uint8_t *parm)
 #if FELUCCA_OTA
 #include "editor.c"          /* web editor SysEx (needs the OTA SysEx plumbing) */
 #endif
+#include "fm1_clock.h"      /* the system clock back to M-VAVE's 360 MHz under other bootloaders (main.c) */
 #if FELUCCA_CDC
 #include "console.c"
 #endif

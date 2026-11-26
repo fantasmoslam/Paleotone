@@ -29,6 +29,12 @@ UI_SMALL static uint8_t lowram_test(void)
 }
 UI_SMALL static uint32_t lowram_state(void) { return lowram_ok; }   /* console.c */
 
+/* The system clock at boot (hal/fm1_clock.h, felucca-bsp): M-VAVE's bootloader leaves 360 MHz; m-bootloader (V16)
+ * left 320 MHz with PLL1 off, so every firmware ran 11 % slow and the LCD's SPI with it. fm1_cstart sets the stock
+ * clock when it is not. Console: clk_fix (0 was stock, 1 set, -1 set but did not read back stock), clk_khz. */
+static int8_t clk_fix;
+UI_SMALL static int32_t clock_fix_state(void) { return clk_fix; }   /* console.c */
+
 /* core 0's two stacks (app.ld: 24 KB from _ustack_lo, 8 KB from _sstack_lo), never measured before: painted at boot
  * with a mark up to 512 B below whichever of sp / ssp / usp sits in each region (the live frames), so the console
  * can say how deep each has gone since (stack_free, sstack_free: bytes above the guard band never reached) and which
@@ -512,6 +518,7 @@ UI_SMALL void fm1_cstart(void)
         *d = *s;                                /* flash driver code that must run from RAM */
     for (s = _c1_load, d = _c1_start; d < _c1_end; s++, d++)
         *d = *s;                                /* the second core's waiting loop (fm1_cpu1.h) */
+    clk_fix = (int8_t)fm1_clock_stock();        /* (after the .ram_text copy: its RAM step; interrupts still off) */
     fm1_mailbox_clear();
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     fm1_boot.p3_rst = (uint8_t)p3;

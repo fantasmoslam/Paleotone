@@ -30,6 +30,8 @@ static size_t logical_len;
 static uint8_t rx[1024];
 static uint32_t rx_len, rx_full, now_ms, requests, erases, bad_range, record_cleared, f0_asked;
 static uint32_t corrupt_at, corrupt_once, no_finish;   /* the host serves a damaged byte / never says "success" */
+/* the order of the write (PALEOTONE, F1): 0x4000 erased before any other sector, programmed last; a cut install */
+static uint32_t erase_seq, first_erase_at, other_erase_before, progs, last_prog, cut_after;
 
 static uint32_t pack7(const uint8_t *in, uint32_t n, uint8_t *out)
 {
@@ -106,6 +108,9 @@ static int ldr_erase(uint32_t off)
     if (off < 0x4000u || off >= T_ERASE_HI || (off & 0xFFFu)) bad_range++;
     if (off < 0x4000u) { printf("ERASE IN THE HEAD %#x\n", off); exit(1); }
     erases++;
+    erase_seq++;
+    if (off == 0x4000u && !first_erase_at) first_erase_at = erase_seq;
+    if (off != 0x4000u && !first_erase_at) other_erase_before++;
     memset(nor + off, 0xFF, 0x1000);
     return 0;
 }
@@ -114,6 +119,9 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
     const uint8_t *s = p;
     uint32_t i;
     if (off < 0x4000u || off + n > T_APP_HI || ((off & 0xFFu) + n) > 256u) bad_range++;
+    if (cut_after && progs >= cut_after) return -1;   /* the power goes */
+    progs++;
+    last_prog = off;
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
 }
@@ -214,6 +222,8 @@ int main(int argc, char **argv)
     rc = ldr_session();
     printf("  rc %d, %u requests, %u sector erases\n", rc, requests, erases);
     bad += check("install completes", rc == 0);
+    bad += check("0x4000 erased before any other sector (F1)", first_erase_at && !other_erase_before);
+    bad += check("the last page written is 0x4000, the app's start (F1)", last_prog == 0x4000u);
     bad += check("app area == the new package's flash.bin", !memcmp(nor + 0x4000, logical + nfo + 0x4000, T_APP_HI - 0x4000));
     bad += check("flash head [0, 0x4000) untouched", !memcmp(nor, head, sizeof head));
     bad += check("finish asked (0xF0000000)", f0_asked >= 1);
@@ -276,6 +286,23 @@ int main(int argc, char **argv)
         bad += check("unknown flash chip: nothing written, record dropped", rc == -14 && record_cleared && erases == 1
                      && nor[T_REC + 6u] == 0xFF && !memcmp(nor, old + ofo, T_APP_HI));
         flash_unknown = 0;
+    }
+    /* the power goes half-way (F1): the app's first sector is blank, so the SPL runs the loader from the flash record
+     * instead of starting a half-old, half-new app; the next session finishes */
+    {
+        uint32_t i, blank = 1;
+        memcpy(nor, old + ofo, T_APP_HI);
+        put_record();
+        record_cleared = 0;
+        progs = 0;
+        cut_after = 100;                             /* (of ~460 page programs) */
+        rc = ldr_session();
+        for (i = 0x4000u; i < 0x5000u; i++) blank &= nor[i] == 0xFF;
+        bad += check("power cut half-way: 0x4000 blank, the record stays", rc != 0 && blank && nor[T_REC + 6u] == 0x41);
+        cut_after = 0;
+        rc = ldr_session();
+        bad += check("... and the next session finishes", rc == 0 && record_cleared
+                     && !memcmp(nor + 0x4000, logical + nfo + 0x4000, T_APP_HI - 0x4000));
     }
     bad += check("protected ranges untouched (SMK: BTIF, USRTRIM, USR, key_mac)", protect_ok());
     printf("%s\n", bad ? "LOADER TEST FAILED" : "loader test passed");

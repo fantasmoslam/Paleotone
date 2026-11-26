@@ -7,7 +7,7 @@
  *                built in but the menu's USB SERIAL OFF (-DT_CDC=2: as a T_CDC=0 build, byte for byte: UAC_DUMP=1)
  *   ring         uac_render_start / uac_tap (the audio ISR) against uac_packet (TIMER5): renders of 256
  *                frames at the I2S rate, as late as the load makes them, packets at 1 kHz: sizes 43..46,
- *                44.1 on average, every frame delivered in order, then an underrun (repeats), an
+ *                44.1176 on average (the crystal's pattern, not the ring's fill), every frame delivered in order, then an underrun (repeats), an
  *                overrun (drops, the ring never overfills) and a restart.
  * The SIE is never touched (uac_service and usb_poll are not called). */
 #include <stdint.h>
@@ -28,6 +28,9 @@
 #endif
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"   /* SIE register macros (never touched here) */
+/* (PALEOTONE) uac_size's clock: the FM-1's crystal, 24 MHz, on the test's time (the I2S at FS_DEV keeps it) */
+static uint64_t now_ns;
+#define FELUCCA_UAC_CLOCK() ((uint32_t)(now_ns * 24u / 1000u))
 #include "../firmware/src/usb.c"
 #define RATES (FELUCCA_UAC_48K ? T_RATE : 1)   /* 0: both; 1: 44.1 only (as 2.4: a FELUCCA_UAC_48K=0 build); 2: 48 only */
 
@@ -77,7 +80,7 @@ static void test_descriptors(void)
     check(RATES == 0 ? "bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x)" :
           RATES == 1 ? "bcdDevice of the audio input at 44.1 only (x.1x, as 2.4)" : "bcdDevice of 48 kHz only (x.3x)",
           (dv[12] & 0xF0u) == (RATES == 0 ? 0x20u : RATES == 1 ? 0x10u : 0x30u) && dv[13] == 3);
-    check("bcdDevice +0.08: the AC collection's order of 2.7.2 (the audio streaming interface first)", (dv[12] & 0x0Eu) == 0x08u);
+    check("bcdDevice +0.04: MIDI streaming the last interface (macOS 13-15, Felucca 1.8.3)", (dv[12] & 0x0Eu) == 0x04u);
     check(CDC_SHOWN ? "device class misc / IAD (EF 02 01)" : "device class 0 (per interface)",
           CDC_SHOWN ? dv[4] == 0xEF && dv[5] == 2 && dv[6] == 1 : dv[4] == 0);
     check("configuration: type 2, wTotalLength = the bytes sent", c[1] == 2 && total == n);
@@ -507,7 +510,8 @@ static void test_ring48(void)
     cons_bad = cons_rep = 0;
     base = uac.underruns + uac.overruns;
     run(3000, 0, 1, 1);
-    check("48 -> 44.1 mid-stream: primed again, every frame in order", cons_n > 3000u * 44u && cons_bad == 0 &&
+    /* (the packets follow the crystal, not the ring's fill: up to the prime and a render stay in the ring at the end) */
+    check("48 -> 44.1 mid-stream: primed again, every frame in order", cons_n > 3000u * 44u - UA_N && cons_bad == 0 &&
           cons_rep == 0 && uac.underruns + uac.overruns == base);
 }
 

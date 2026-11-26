@@ -46,6 +46,8 @@ $CC -o "$OUT/recovery_test" tests/recovery_test.c
 run "application USB recovery and boot-loop guard" "$OUT/recovery_test"
 $CC -Ifirmware/hal -o "$OUT/fm1_jedec_test" tests/fm1_jedec_test.c
 run "FM-1 flash chips: P25Q80 and UC25HQ80 (newer units), app and update loader" "$OUT/fm1_jedec_test"
+$CC -o "$OUT/flash_wait_test" tests/flash_wait_test.c
+run "flash erase / program wait: never back to XIP while the part is busy (felucca-bsp's model)" "$OUT/flash_wait_test"
 
 $CC -o "$OUT/arranger_test" tests/arranger_test.c
 run "song order, timing, repeats and missing scenes" "$OUT/arranger_test"

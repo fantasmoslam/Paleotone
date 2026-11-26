@@ -7,6 +7,7 @@ on:
   push:
     branches: [main, claude/project-thread-n5rqg8, paleotone-fm1]
     tags: ['v*']           # a release: the package on the GitHub release (the FM-1 Firmware Hub lists it from there)
+  pull_request:            # a check that the firmware builds and the host tests pass; the result as a run artifact
   workflow_dispatch:
 
 permissions:
@@ -87,8 +88,15 @@ jobs:
             out/sha256.txt
             out/tests.log
 
+      - name: Keep the result with the run (a pull request)
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paleotone-fm1-pr-${{ github.event.pull_request.number }}
+          path: out/
+
       - name: Put the result on the paleotone-fm1-output branch
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         shell: bash
         run: |
           mkdir -p /tmp/o && cp -r out/. /tmp/o/ 2>/dev/null || true

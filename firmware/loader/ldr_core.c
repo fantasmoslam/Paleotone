@@ -11,15 +11,21 @@
  *      package for another key is refused before anything is erased;
  *   3. writes ONLY the app area [0x4000, 0x93000), sector by sector, skipping
  *      sectors that are already equal, and verifies each one; the flash head
- *      (SPL, isd_config) is never written;
+ *      (SPL, isd_config) is never written. The app's first sector (0x4000,
+ *      what the SPL starts) is erased before any other sector changes and
+ *      written only after the package has checked out, so a cut install never
+ *      leaves a half-old, half-new app that the SPL starts (PALEOTONE, from
+ *      DUB-1 1.5.0's loader, F1);
  *   4. checks the CRC16 the package stores for flash.bin against everything it
  *      was served (the head too, which it never writes; a mismatch: up to two
  *      more passes, rewriting what differs), asks 0xF0000000 ("success"), then
  *      invalidates the update record (RAM and flash) so the SPL boots the new
  *      app, and resets. A damaged package or no "success" leaves the record:
  *      the loader stays (also after a power cycle) and the host can resume.
- * Power loss during 3: the record is still there, the SPL runs the loader
- * again on the next power-on and the host can resume.
+ * Power loss during 3: the record is still there and 0x4000 is blank, the SPL
+ * runs the loader again on the next power-on and the host can resume (seen
+ * once on an FM-1 with DUB-1's loader, 2026-11-23: FM-1 Developers' Wiki,
+ * Update Protocol and Installers, "The order of the write").
  *
  * Hooks from the platform (loader.c, tests/ldr_test.c):
  *   ldr_fread(off, p, n)  ldr_erase(off)  ldr_prog(off, p, n)   flash, 0 = ok
@@ -112,10 +118,48 @@ static void ldr_records_drop(void)
     }
 }
 
+static int ldr_blank(const uint8_t *p)
+{
+    uint32_t i;
+    for (i = 0; i < 0x1000u; i++)
+        if (p[i] != 0xFFu)
+            return 0;
+    return 1;
+}
+/* F1 (DUB-1 1.5.0, GPL-3.0): the app's first sector erased (unless blank already) before any other sector changes */
+static int ldr_hold(uint8_t *cur)
+{
+    if (ldr_fread(LDR_APP_LO, cur, 0x1000u))
+        return -8;
+    if (!ldr_blank(cur) && (ldr_erase(LDR_APP_LO) || ldr_fread(LDR_APP_LO, cur, 0x1000u)))
+        return -9;
+    return ldr_blank(cur) ? 0 : -9;
+}
+/* one sector: erase, program (the last page first: 0x4000's first page, the app's start, is the very last
+ * write of an update), read back; twice at most */
+static int ldr_put(uint32_t s, const uint8_t *src, uint8_t *cur)
+{
+    uint32_t tries, k;
+    for (tries = 0; tries < 2u; tries++) {
+        if (ldr_erase(s))
+            return -9;
+        for (k = 0x1000u; k;) {
+            k -= 256u;
+            if (ldr_prog(s + k, src + k, 256))
+                return -10;
+        }
+        if (ldr_fread(s, cur, 0x1000u))
+            return -8;
+        if (ota_memeq(src, cur, 0x1000u))
+            return 0;
+    }
+    return -11;                                         /* verify failed twice */
+}
+
 static int ldr_pass(void)
 {
-    static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
-    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0;
+    static uint8_t hdr[0x400], sec[0x1000], cur[0x1000], first[0x1000];
+    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, n, want, crc = 0, done = 0, held = 0;
     int rc;
     /* 1. UFW header + entry list (ota.c) */
     if ((rc = ota_ufw(hdr, &fl_off, &fl_size, &ota_off, &ota_len, &want)) != 0)
@@ -140,29 +184,22 @@ static int ldr_pass(void)
             return -7;
         crc = ota_crc16(sec, 512, crc);
     }
-    /* 3. app area, sector by sector */
+    /* 3. app area, sector by sector, in the package's order (the host's reads unchanged); the first sector kept in
+     *    `first`, erased as soon as anything differs (held), written after the package has checked out (4) */
     for (s = LDR_APP_LO; s < LDR_APP_HI; s += 0x1000u) {
+        uint8_t *b = s == LDR_APP_LO ? first : sec;
         for (k = 0; k < 0x1000u; k += 512u)
-            if (ota_read(fl_off + s + k, sec + k, 512))
+            if (ota_read(fl_off + s + k, b + k, 512))
                 return -7;
-        crc = ota_crc16(sec, 0x1000u, crc);
+        crc = ota_crc16(b, 0x1000u, crc);
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
-        if (!ota_memeq(sec, cur, 0x1000u)) {
-            uint32_t tries;
-            for (tries = 0; tries < 2u; tries++) {
-                if (ldr_erase(s))
-                    return -9;
-                for (k = 0; k < 0x1000u; k += 256u)
-                    if (ldr_prog(s + k, sec + k, 256))
-                        return -10;
-                if (ldr_fread(s, cur, 0x1000u))
-                    return -8;
-                if (ota_memeq(sec, cur, 0x1000u))
-                    break;
-            }
-            if (tries == 2u)
-                return -11;                              /* verify failed twice */
+        if (!ota_memeq(b, cur, 0x1000u)) {
+            if (!held && (rc = ldr_hold(cur)) != 0)
+                return rc;
+            held = 1;
+            if (s != LDR_APP_LO && (rc = ldr_put(s, sec, cur)) != 0)
+                return rc;
         }
         done += 0x1000u;
         ldr_progress(done, LDR_APP_HI - LDR_APP_LO);
@@ -176,7 +213,9 @@ static int ldr_pass(void)
     /* 4. finish: the whole package arrived as it was built, the host confirms, the record goes,
      *    the SPL boots the app */
     if (crc != want)
-        return LDR_EBADPKG;
+        return LDR_EBADPKG;                              /* (0x4000 stays blank: the next pass, or the SPL, runs us) */
+    if (held && (rc = ldr_put(LDR_APP_LO, first, cur)) != 0)    /* last: from here the SPL starts the app */
+        return rc;
     for (i = 0; i < 4u; i++)
         if (!ota_read(0xF0000000u, sec, 8))
             break;
