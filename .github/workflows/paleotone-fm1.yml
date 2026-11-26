@@ -61,8 +61,10 @@ jobs:
         shell: bash
         continue-on-error: true
         run: |
-          sh tests/run_tests.sh > out/tests.log 2>&1; echo "exit $?" | tee -a out/tests.log
+          rc=0; sh tests/run_tests.sh > out/tests.log 2>&1 || rc=$?   # (bash -e: keep going to print the FAIL lines)
+          echo "exit $rc" | tee -a out/tests.log
           grep -E "FAIL|^exit" out/tests.log | tail -60
+          exit $rc
 
       - name: Release (a v* tag whose package built; the host tests' result goes with it)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -90,6 +92,7 @@ jobs:
 
       - name: Keep the result with the run (a pull request)
         if: always() && github.event_name == 'pull_request'
+        continue-on-error: true          # (the account's artifact storage may be full; the log above has the FAIL lines)
         uses: actions/upload-artifact@v4
         with:
           name: paleotone-fm1-pr-${{ github.event.pull_request.number }}
