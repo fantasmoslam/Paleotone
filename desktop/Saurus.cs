@@ -12,8 +12,8 @@ partial class NightClaw {
  static readonly int[] SaurusParts={0,2,4};   // (the Drone, the Lead, the Creature calls: its slots are sets 4-6)
  TabPage saurusTab;readonly SliderRow[] saurusRows=new SliderRow[16];readonly SoftButton[] saurusPartButtons=new SoftButton[3];ComboBox saurusSlot;TableLayoutPanel saurusPick;Label saurusVoice,saurusHint;Button saurusReset;int saurusPart;
  void BuildSaurus(){
-  saurusTab=new TabPage("SAURUS"){BackColor=Dark};tabs.TabPages.Add(saurusTab);
-  var root=Card(1);root.RowCount=3;root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));saurusTab.Controls.Add(root);
+  var classicHost=BuildSaurusShell();   // (the tab's Creatures and Classic; this page is Classic, as it was)
+  var root=Table(1);root.Padding=new Padding(0);root.RowCount=3;root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));classicHost.Controls.Add(root);
   var head=Table(5);head.Padding=new Padding(0);head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,130));head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));PercentRows(head,1);
   saurusPick=Table(2);saurusPick.Padding=new Padding(0);saurusPick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,0));saurusPick.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));PercentRows(saurusPick,1);head.Controls.Add(saurusPick,4,0);   // (the creature list for the calls, else the voice's name)
   head.Controls.Add(TextLabel("SAURUS",18,Bone),0,0);
@@ -28,15 +28,16 @@ partial class NightClaw {
   saurusReset=Btn("Voice's own");saurusReset.Dock=DockStyle.Fill;saurusReset.Click+=(o,e)=>{Engine.pc_saurus_reset(saurusPart);RefreshSaurus();Changed();};foot.Controls.Add(saurusReset,0,0);Tip(saurusReset,"Bring every SAURUS control on this voice or creature back to its own settings.");
   saurusHint=TextLabel("",9,Ui.Muted);foot.Controls.Add(saurusHint,1,0);root.Controls.Add(foot,0,2);
   saurusPart=0;foreach(int s in new[]{0,2,4})if(Engine.pc_saurus_active(s)!=0){saurusPart=s;break;}
-  tabs.SelectedIndexChanged+=(o,e)=>{if(tabs.SelectedTab==saurusTab)RefreshSaurus();};
+  tabs.SelectedIndexChanged+=(o,e)=>{if(tabs.SelectedTab==saurusTab){if(saurusViews.SelectedTab==classicPage)RefreshSaurus();else{Designs.Scan();RefreshDesignList();RefreshDesigner();}}MicFollowPage();};
  }
  // The chosen voice's or creature's controls as it plays them: its own, or what was set. Off when the track isn't on a
  // dinosaur voice or the slot has no creature. The slot list names each slot's creature.
- void RefreshSaurus(){if(saurusTab==null)return;bool was=refreshing;refreshing=true;bool on=Engine.pc_saurus_active(saurusPart)!=0,calls=saurusPart>=4;
+ void RefreshSaurus(){if(saurusTab==null||saurusSlot==null)return;bool was=refreshing;refreshing=true;bool on=Engine.pc_saurus_active(saurusPart)!=0,calls=saurusPart>=4;
   for(int i=0;i<3;i++){saurusPartButtons[i].Selected=calls?i==2:SaurusParts[i]==saurusPart;saurusPartButtons[i].Invalidate();}
-  for(int s=0;s<3;s++){int c=Engine.pc_saurus_sound(4+s);string t=SaurusSlots[s]+": "+(c>=0?Engine.CreatureName(c):"None");if((string)saurusSlot.Items[s]!=t)saurusSlot.Items[s]=t;}
+  for(int s=0;s<3;s++){string t=SaurusSlots[s]+": "+SlotCreatureName(s);if((string)saurusSlot.Items[s]!=t)saurusSlot.Items[s]=t;}
+  bool designed=calls&&Engine.pc_des_slot_get(saurusPart-4)>=0;if(designed)on=false;   // (a designed creature: its sound is its design, not these controls)
   saurusSlot.Visible=calls;saurusPick.ColumnStyles[0]=new ColumnStyle(SizeType.Absolute,calls?340:0);if(calls)saurusSlot.SelectedIndex=saurusPart-4;
-  saurusHint.Text=calls&&!on?"This scene has no "+SaurusSlots[saurusPart-4]+". Choose one on the Creature calls part.":calls?"Changes reach its next call. Kept with the scene.":"Changes reach the notes as they play. Kept with the scene.";
+  saurusHint.Text=designed?SaurusSlots[saurusPart-4]+" is a designed creature: change it on the Creatures page.":calls&&!on?"This scene has no "+SaurusSlots[saurusPart-4]+". Choose one on the Creature calls part.":calls?"Changes reach its next call. Kept with the scene.":"Changes reach the notes as they play. Kept with the scene.";
   saurusVoice.Text=calls?"":on?Engine.ValueText(Engine.pc_voice_param(saurusPart),Engine.pc_get(Engine.pc_voice_param(saurusPart))):"Choose "+(saurusPart==0?"Sauropod":"Rex Roar")+" for the "+tracks[saurusPart]+" to shape it here.";
   for(int k=0;k<16;k++){var r=saurusRows[k];r.Set(Engine.pc_saurus_min(saurusPart,k),Engine.pc_saurus_max(saurusPart,k),Engine.pc_saurus_get(saurusPart,k));r.Bar.Enabled=r.Name.Enabled=r.Value.Enabled=on;if(!on)r.Value.Text="—";}
   saurusReset.Enabled=on;refreshing=was;}

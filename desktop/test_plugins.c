@@ -378,13 +378,13 @@ static void project(const char *path)
     pc_plug_bend_set(2, 7);
     pc_set(P_LVOICE, EN_NBV + k + 1);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 14, "saved %d bytes, version %d", n, file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 15, "saved %d bytes, version %d", n, file[4]);
     CHECK(pc_save(file2, n - 1) == -1, "a save into too little room");
     pc_init();
     CHECK(pc_plug_status(2) == 0, "a new project keeps a plugin");
     CHECK(pc_load(file, n) == 0 && pc_plug_status(2) == 1 && !strcmp(pc_plug_path(2), path) && !strcmp(pc_plug_label(2), "Stratus") &&
           pc_plug_gain_get(2) == -5 && pc_plug_bend_get(2) == 7 && pc_get(P_LVOICE) == EN_NBV + k + 1 && probe(7) == 750 &&
-          pc_plug_status(0) == 0, "v14: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
+          pc_plug_status(0) == 0, "v15: the Lead's slot not as saved (%d, %s, %d, %d, level %ld)", pc_plug_status(2), pc_plug_label(2),
           pc_plug_gain_get(2), pc_plug_bend_get(2), probe(7));
     {   /* a plugin not installed on this PC: what was saved kept, and saved again as it was */
         for (off = 16; off < n - 15 && memcmp(file + off, "Test Synth.vst3", 15); off++)
@@ -392,7 +392,7 @@ static void project(const char *path)
         CHECK(off < n - 15, "the path in the file");
         memcpy(file2, file, (size_t)n);
         file2[off + 9] = 'X';                    /* ("Test SyntX.vst3": nowhere) */
-        seal(file2, 14u, n);
+        seal(file2, 15u, n);
         pc_init();
         CHECK(pc_load(file2, n) == 0 && pc_plug_status(2) == 2 && strstr(pc_plug_error(2), "would not load") &&
               strstr(pc_plug_path(2), "SyntX"), "a missing plugin: %d, %s", pc_plug_status(2), pc_plug_error(2));
@@ -411,18 +411,18 @@ static void project(const char *path)
         pc_load(file2, n);
         memcpy(file, file2, (size_t)n);
         for (cut = 1; cut < 140; cut += 23) {
-            seal(file, 14u, n - cut);
-            CHECK(pc_load(file, n - cut) != 0, "a v14 project %d bytes short opens", cut);
+            seal(file, 15u, n - cut);
+            CHECK(pc_load(file, n - cut) != 0, "a v15 project %d bytes short opens", cut);
         }
         memcpy(file, file2, (size_t)n);
         for (i = n - 1; i > 16 && memcmp(file + i, "NCPL", 4); i--)
             ;
         file[i + 8] = 49;                         /* (slot 1's bend range: 49) */
-        seal(file, 14u, n);
+        seal(file, 15u, n);
         CHECK(pc_load(file, n) != 0 && pc_plug_gain_get(2) == -5, "a bend range of 49 opens");
         memcpy(file, file2, (size_t)n);
         file[i + 16] = 1;                         /* (slot 1's label: a control character) */
-        seal(file, 14u, n);
+        seal(file, 15u, n);
         CHECK(pc_load(file, n) != 0, "a label with a control character opens");
     }
     {   /* v10: no plugins */
@@ -567,7 +567,8 @@ static double lv_want(double level)              /* (the trim a sound of this le
 static double gain_db(void) { return 20.0 * log10(pc_plug_gain_now(2)); }   /* (the Lead's slot: on its output, dB) */
 static void levels(const char *path)
 {
-    const int oc = 8 + 4 * (8 + 4 * EN_NPIECES);   /* (the octaves' part, last in a v14 file) */
+    const int oc = 8 + 4 * (8 + 4 * EN_NPIECES) + 8 + 12 * EN_NPIECES;   /* (the octaves' part and after it, last, v15's
+                                                  * designed creatures' part, none set) */
     const int lvl = 12 + 4 * (8 + 4 * EN_NPIECES), t2at = 12 + 2 * (8 + 4 * EN_NPIECES);   /* (the levels' part, before it) */
     double d0, d1, t0, t1, t2;
     int n, i;
@@ -606,7 +607,7 @@ static void levels(const char *path)
     pc_scene(1);
     CHECK(pc_plug_trim(2) == t2 && probe(7) == 250, "back in scene 2: trim %.1f, level %ld (not %.1f, 250)", pc_plug_trim(2), probe(7), t2);
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 14 && !memcmp(file + n - oc - lvl, "NCLV", 4), "saved: version %d", file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 15 && !memcmp(file + n - oc - lvl, "NCLV", 4), "saved: version %d", file[4]);
     pc_init();
     CHECK(pc_load(file, n) == 0 && pc_plug_level_on() == 1 && pc_plug_trim(2) == t2, "opened: trim %.1f, not %.1f", pc_plug_trim(2), t2);
     pc_scene(0);
@@ -630,20 +631,20 @@ static void levels(const char *path)
         for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
             memcpy(file2, file, (size_t)n);
             file2[n - oc - lvl + BAD[i].at] = BAD[i].v;
-            seal(file2, 14u, n);
+            seal(file2, 15u, n);
             CHECK(pc_load(file2, n) != 0, "levels with %s open", BAD[i].what);
         }
         memcpy(file2, file, (size_t)n);
         put_le32(file2 + n - oc - lvl + t2at, 121u);
-        seal(file2, 14u, n);
+        seal(file2, 15u, n);
         CHECK(pc_load(file2, n) != 0, "a trim of +12.1 dB opens");
         memcpy(file2, file, (size_t)n);
         put_le32(file2 + n - oc - lvl + t2at, (uint32_t)(int32_t)-241);
-        seal(file2, 14u, n);
+        seal(file2, 15u, n);
         CHECK(pc_load(file2, n) != 0, "a trim of -24.1 dB opens");
         memcpy(file2, file, (size_t)n);
         put_le32(file2 + n - oc - lvl + t2at, (uint32_t)(int32_t)-35);
-        seal(file2, 14u, n);
+        seal(file2, 15u, n);
         CHECK(pc_load(file2, n) == 0 && pc_plug_trim(2) == -3.5, "a trim of -3.5 dB opened as %.1f", pc_plug_trim(2));
     }
     pc_plug_clear(2);
@@ -667,6 +668,7 @@ static void oct_note(int on, int note)            /* (Sequence 2's own note, the
 static void octaves(const char *path)
 {
     const int oc = 8 + 4 * (8 + 4 * EN_NPIECES), s3 = 8 + 3 * (8 + 4 * EN_NPIECES);   /* (the octaves' part, slot 3's) */
+    const int des = 8 + 12 * EN_NPIECES;          /* (after it, last: v15's designed creatures' part, none set) */
     int n, t, i;
     pc_init();
     pc_scene(0);
@@ -713,17 +715,17 @@ static void octaves(const char *path)
     pc_scene(1);
     CHECK(pc_plug_octave_get(3) == -1, "back in scene 2: octave %d, not -1", pc_plug_octave_get(3));
     n = pc_save_size();
-    CHECK(pc_save(file, sizeof file) == n && file[4] == 14 && !memcmp(file + n - oc, "NCOC", 4), "saved: version %d", file[4]);
+    CHECK(pc_save(file, sizeof file) == n && file[4] == 15 && !memcmp(file + n - des - oc, "NCOC", 4), "saved: version %d", file[4]);
     pc_init();
     CHECK(pc_load(file, n) == 0 && pc_plug_octave_get(3) == -1 && pc_plug_octave_get(0) == 0, "opened: octave %d, not -1",
           pc_plug_octave_get(3));
     pc_scene(0);
     CHECK(pc_plug_octave_get(3) == 2, "opened, scene 1: octave %d, not 2", pc_plug_octave_get(3));
     memcpy(file2, file, (size_t)n);
-    seal(file2, 13u, n - oc);                    /* v13: no octaves, the first ones */
+    seal(file2, 13u, n - des - oc);                    /* v13: no octaves, the first ones */
     pc_init();
     pc_plug_octave_set(3, -2);
-    CHECK(pc_load(file2, n - oc) == 0 && pc_plug_octave_get(3) == 1 && pc_plug_octave_get(2) == 0 && pc_plug_trim(3) > -998.0,
+    CHECK(pc_load(file2, n - des - oc) == 0 && pc_plug_octave_get(3) == 1 && pc_plug_octave_get(2) == 0 && pc_plug_trim(3) > -998.0,
           "a v13 project: Sequence 2's octave %d, the Lead's %d, trim %.1f", pc_plug_octave_get(3), pc_plug_octave_get(2), pc_plug_trim(3));
     pc_scene(1);
     CHECK(pc_plug_octave_get(3) == 1, "a v13 project's scene 2: octave %d, not 1", pc_plug_octave_get(3));
@@ -733,19 +735,20 @@ static void octaves(const char *path)
             {s3 + 4, 9, "another scene count"}, {s3 + 8, 3, "a scene at +3"}};
         for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
             memcpy(file2, file, (size_t)n);
-            put_le32(file2 + n - oc + BAD[i].at, BAD[i].v);
-            seal(file2, 14u, n);
+            put_le32(file2 + n - des - oc + BAD[i].at, BAD[i].v);
+            seal(file2, 15u, n);
             CHECK(pc_load(file2, n) != 0, "octaves with %s open", BAD[i].what);
         }
         memcpy(file2, file, (size_t)n);
-        file2[n - oc] = 'X';
-        seal(file2, 14u, n);
+        file2[n - des - oc] = 'X';
+        seal(file2, 15u, n);
         CHECK(pc_load(file2, n) != 0, "octaves under another name open");
-        seal(file2, 14u, n - 4);
-        CHECK(pc_load(file2, n - 4) != 0, "octaves 4 bytes short open");
+        memcpy(file2, file, (size_t)n);
+        seal(file2, 14u, n - des - 4);            /* (as v14, its octaves last, 4 bytes short) */
+        CHECK(pc_load(file2, n - des - 4) != 0, "octaves 4 bytes short open");
     }
     printf("ok: each track's octave: Sequence 2 an octave up, the others as written; notes let go in their octave, the "
-           "held ones when it moves; -2..2; each scene's kept; v14 keeps them; a v13 project the first ones, measured; "
+           "held ones when it moves; -2..2; each scene's kept; v15 keeps them; a v13 project the first ones, measured; "
            "damaged octaves refused\n");
 }
 

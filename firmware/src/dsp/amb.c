@@ -4835,9 +4835,14 @@ static const float CRT_G[3] = {1.0f, 0.5f, 0.28f}, CRT_C[3] = {1.0f, 1.0f, 1.0f}
  * exactly as before. CRT_F the distance's place on that (0 near .. 1 far), eased like the others. */
 static const float CRT_F[3] = {0.0f, 0.645f, 1.0f};
 static float crt_f, crt_hp, crt_bq[3][2];          /* (as it sounds; the high-pass's state; each section's two) */
-static void crt_air_clear(void) { crt_f = 0.0f, crt_hp = 0.0f; memset(crt_bq, 0, sizeof crt_bq); }
-static float crt_air(float *x, uint32_t n)           /* (in place; returns the last high-pass coefficient) */
+static float des_hp, des_bq[3][2];                 /* (the same for a designed creature's call: des_, below) */
+static void crt_air_clear(void) { crt_f = 0.0f, crt_hp = 0.0f; memset(crt_bq, 0, sizeof crt_bq); des_hp = 0.0f; memset(des_bq, 0, sizeof des_bq); }
+static float crt_air_with(float *x, uint32_t n, float *hp, float (*bq)[2]);
+static float crt_air(float *x, uint32_t n) { return crt_air_with(x, n, &crt_hp, crt_bq); }
+static float crt_air_with(float *x, uint32_t n, float *hp, float (*bq)[2])   /* (in place; returns the last high-pass
+                                                                             * coefficient) */
 {
+    float crt_hp = *hp;                           /* (the state given: the calls' own, or a designed call's) */
     static const float Q[3] = {0.5176381f, 0.7071068f, 1.9318517f};
     const float fc = 20000.0f * fm_exp2f(-3.837f * crt_f), fh = 20.0f * fm_exp2f(2.0f * crt_f);
     const float w = 6.28318531f * fc / EN_SR, cw = fm_cosf(w), sw = fm_sinf(w), kh = 1.0f - fm_exp2f(-9.06472f * fh / EN_SR);
@@ -4849,16 +4854,16 @@ static float crt_air(float *x, uint32_t n)           /* (in place; returns the l
     for (q = 0; q < 3; q++) {
         const float al = sw / (2.0f * Q[q]), a0 = 1.0f / (1.0f + al), b1 = (1.0f - cw) * a0, b0 = b1 * 0.5f;
         const float a1 = -2.0f * cw * a0, a2 = (1.0f - al) * a0;
-        float z1 = crt_bq[q][0], z2 = crt_bq[q][1];
+        float z1 = bq[q][0], z2 = bq[q][1];
         for (i = 0; i < n; i++) {                    /* (transposed direct form II) */
             const float y = b0 * x[i] + z1;
             z1 = b1 * x[i] - a1 * y + z2;
             z2 = b0 * x[i] - a2 * y;
             x[i] = y;
         }
-        crt_bq[q][0] = fm_flush(z1), crt_bq[q][1] = fm_flush(z2);
+        bq[q][0] = fm_flush(z1), bq[q][1] = fm_flush(z2);
     }
-    crt_hp = fm_flush(crt_hp);
+    *hp = fm_flush(crt_hp);
     return kh;
 }
 #ifdef EN_HOST
@@ -4866,8 +4871,83 @@ volatile uint32_t en_crt_calls[4], en_crt_answers, en_crt_lead_answers, en_crt_o
 volatile int8_t en_crt_now = -1, en_crt_dist = -1;                   /* (tests': the slot calling now, its creature, its distance) */
 volatile int16_t en_crt_creature = -1;
 #endif
-static int crt_on(void) { return crt_answers || crt_cast[1] >= 0 || crt_cast[2] >= 0; }
+/* (5 December 2026) designed creatures (amb.h en_designed_t): a slot holding one calls with one of its takes, whole, at
+ * its own pitch (no random octave, no 3 s gate), never the take it played last; through the calls' level, distance,
+ * reverb, mutes and stops as any call, but not the scene's Call tone (the design is its sound). One call at a time: a
+ * call starting cuts the one before (a designed one fades out over 5 ms) */
+static en_designed_t *crt_des[3];
+static const en_designed_t *des_who, *des_old_who;  /* (the creature whose take plays; the one fading out) */
+static const float *des_x, *des_old_x;
+static uint32_t des_n, des_pos, des_old_n, des_old_pos, des_old_fade;
+static float des_buf[256];
+#define DES_FADE 220u
+#ifdef EN_HOST
+volatile uint32_t en_des_calls, en_des_over;      /* (tests': designed calls begun, those begun over one still sounding,
+                                                  * the take each played) */
+volatile int8_t en_des_take = -1;
+#endif
+static void des_cut(void)                          /* the take playing: faded out */
+{
+    if (des_x)
+        des_old_x = des_x, des_old_n = des_n, des_old_pos = des_pos, des_old_fade = DES_FADE, des_old_who = des_who;
+    des_x = 0, des_who = 0;
+}
+static void des_quiet(void)                        /* nothing of a designed creature sounding, now */
+{
+    des_x = des_old_x = 0, des_who = des_old_who = 0;
+    des_hp = 0.0f;
+    memset(des_bq, 0, sizeof des_bq);
+}
+static uint32_t des_start(en_designed_t *d)        /* a call of it; its length (0: none, no takes) */
+{
+    int t;
+    if (!d || d->n <= 0)
+        return 0;
+    if (d->n == 1 || d->last < 0 || d->last >= d->n)
+        t = d->n == 1 ? 0 : (int)(seq_rand(&wild_rng) % (uint32_t)d->n);
+    else if ((t = (int)(seq_rand(&wild_rng) % (uint32_t)(d->n - 1))) >= d->last)
+        t++;                                      /* (never the one it played last) */
+    d->last = t;
+#ifdef EN_HOST
+    if (des_x)
+        en_des_over++;
+#endif
+    des_cut();
+    if (!des_old_x)                               /* (nothing fading: its air afresh) */
+        des_hp = 0.0f, memset(des_bq, 0, sizeof des_bq);
+    des_x = d->take[t], des_n = d->len[t], des_pos = 0, des_who = d;
+#ifdef EN_HOST
+    en_des_calls++;
+    en_des_take = (int8_t)t;
+#endif
+    return des_n;
+}
+static int des_render(float *out, uint32_t n)      /* the next n samples of the designed call (and the one fading) */
+{
+    uint32_t j;
+    if (!des_x && !des_old_x)
+        return 0;
+    for (j = 0; j < n; j++) {
+        float v = 0.0f;
+        if (des_x) {
+            v = des_x[des_pos];
+            if (++des_pos >= des_n)
+                des_x = 0, des_who = 0;
+        }
+        if (des_old_x) {
+            v += des_old_x[des_old_pos] * (float)des_old_fade * (1.0f / (float)DES_FADE);
+            if (++des_old_pos >= des_old_n || !--des_old_fade)
+                des_old_x = 0, des_old_who = 0;
+        }
+        out[j] = v;
+    }
+    return 1;
+}
+static int crt_on(void) { return crt_answers || crt_cast[1] >= 0 || crt_cast[2] >= 0 || crt_des[1] || crt_des[2]; }
 static int crt_creature(int slot) { return slot == 0 ? par[P_CLVOICE] : crt_cast[slot]; }
+/* a slot that can call: its designed creature's takes, else its legacy creature (the scene's own always) */
+static int crt_has(int slot) { return crt_des[slot] ? crt_des[slot]->n > 0 : slot == 0 || crt_cast[slot] >= 0; }
+static int crt_key(int slot) { return crt_des[slot] ? 1000 + crt_des[slot]->id : crt_creature(slot); }   /* (which creature) */
 static int16_t crt_sau[3][PT_NSAU];               /* each cast slot's SAURUS controls (en_saurus_call; PT_SAU_OWN) */
 static int8_t crt_sau_cur = -1;                   /* the slot whose are on the calls' layer, -1 none: the creature's own */
 static void crt_sau_use(int slot)                 /* (after the calls' layer's pt_sound: a SAURUS creature takes them) */
@@ -4883,7 +4963,7 @@ static int crt_sau_slot(int creature, int slot)   /* a call's slot for its contr
     if ((unsigned)slot < 3u)
         return slot;
     for (i = 0; i < 3; i++)
-        if (crt_creature(i) == creature % PT_NCALL)
+        if (!crt_des[i] && crt_creature(i) == creature % PT_NCALL)
             return i;
     return -1;
 }
@@ -4902,6 +4982,16 @@ static void crt_start(int creature, int slot, int dist)
     en_crt_creature = (int16_t)creature;
     en_crt_dist = (int8_t)dist;
 #endif
+    if (slot < 3 && crt_des[slot]) {               /* (a designed creature: a take, whole) */
+        const float len = (float)des_start(crt_des[slot]), s16 = len / 44100.0f * (float)(par[P_TEMPO] > 0 ? par[P_TEMPO] : 60) / 15.0f + 1.0f;
+        (void)note;
+        pt_notes_off(PT_CALLS);                   /* (a legacy call ringing: let go, as for any new call) */
+        crt_who = (int8_t)slot;
+        crt_dist = (uint8_t)dist;
+        crt_left = (uint16_t)(s16 < 65535.0f ? s16 : 65535.0f);   /* (its length, in sixteenths) */
+        return;
+    }
+    des_cut();                                    /* (a designed call playing: faded out) */
     pt_sound(PT_CALLS, creature % PT_NCALL);
     crt_sau_use(crt_sau_slot(creature, slot));
     pt_notes_off(PT_CALLS);
@@ -4915,11 +5005,11 @@ static int crt_pick(int not)                       /* a slot of the cast to call
 {
     int c[3], n = 0, i;
     for (i = 0; i < 3; i++)
-        if (i != not && crt_creature(i) >= 0 && (not < 0 || not > 2 || crt_creature(i) != crt_creature(not)))
+        if (i != not && crt_has(i) && (not < 0 || not > 2 || crt_key(i) != crt_key(not)))
             c[n++] = i;
     if (!n)
         return -1;
-    if (not < 0 && seq_rand(&wild_rng) % 2u == 0u)   /* (a call of its own: the near one half the time) */
+    if (not < 0 && seq_rand(&wild_rng) % 2u == 0u && crt_has(0))   /* (a call of its own: the near one half the time) */
         return 0;
     return c[seq_rand(&wild_rng) % (uint32_t)n];
 }
@@ -4949,16 +5039,16 @@ static void crt_tick(int st)
     if (crt_due && !--crt_due) {
         const int a = crt_due_slot, slot = a < 0 ? -1 - a : a;
         const int dist = a < 0 ? (slot == 2 ? 1 : 2) : slot;
-        if (crt_can() && crt_who < 0 && crt_creature(slot) >= 0 && !crt_lead_busy()) {   /* (the Lead back: let it be) */
+        if (crt_can() && crt_who < 0 && crt_has(slot) && !crt_lead_busy()) {   /* (the Lead back: let it be) */
 #ifdef EN_HOST
             if (crt_chain)
                 en_crt_answers++;
             else
                 en_crt_lead_answers++;
-            if (crt_chain && a >= 0 && crt_creature(slot) == en_crt_creature)
+            if (crt_chain && a >= 0 && crt_key(slot) == en_crt_creature)
                 en_crt_same++;
 #endif
-            crt_start(crt_creature(slot), slot, dist);
+            crt_start(crt_key(slot), slot, dist);
             if (!call_wait)
                 call_wait = 4u + (seq_rand(&wild_rng) % 5u);
         } else
@@ -4973,7 +5063,7 @@ static void crt_tick(int st)
             const int slot = crt_pick(-1);
             if (slot >= 0) {
                 crt_chain = 0;
-                crt_start(crt_creature(slot), slot, slot);
+                crt_start(crt_key(slot), slot, slot);
                 call_wait = 4u + (seq_rand(&wild_rng) % 5u);
 #ifdef EN_HOST
                 en_call_hits++;
@@ -5001,6 +5091,7 @@ static void crt_reset(void)
     crt_chain = crt_dist = 0;
     crt_g = CRT_G[0], crt_c = CRT_C[0], crt_s = CRT_S[0], crt_l = CRT_L[0], crt_r = CRT_R[0];
     crt_air_clear();
+    des_quiet();
 #ifdef EN_HOST
     en_crt_now = -1;
     en_crt_creature = -1;
@@ -5010,10 +5101,27 @@ void en_desktop_cast(int c2, int c3)              /* the scene's Creature 2 and 
 {
     crt_cast[1] = (int8_t)(c2 >= 0 && c2 < PT_NCALL ? c2 : -1);
     crt_cast[2] = (int8_t)(c3 >= 0 && c3 < PT_NCALL ? c3 : -1);
-    if (crt_who > 0 && crt_creature(crt_who) < 0)    /* (a slot emptied: its call goes on, nothing more from it) */
+    if (crt_who > 0 && crt_who < 3 && !crt_has(crt_who))   /* (a slot emptied: its call goes on, nothing more from it) */
         crt_who = 0;
-    if (crt_due && crt_creature(crt_due_slot < 0 ? -1 - crt_due_slot : crt_due_slot) < 0)
+    if (crt_due && !crt_has(crt_due_slot < 0 ? -1 - crt_due_slot : crt_due_slot))
         crt_due = 0;
+}
+void en_desktop_designed(int slot, en_designed_t *d)
+{
+    if ((unsigned)slot > 2u)
+        return;
+    crt_des[slot] = d;
+    if (crt_who > 0 && crt_who < 3 && !crt_has(crt_who))
+        crt_who = 0;
+    if (crt_due && !crt_has(crt_due_slot < 0 ? -1 - crt_due_slot : crt_due_slot))
+        crt_due = 0;
+}
+void en_desktop_designed_drop(const en_designed_t *d)
+{
+    if (des_who == d)
+        des_x = 0, des_who = 0;
+    if (des_old_who == d)
+        des_old_x = 0, des_old_who = 0;
 }
 void en_desktop_answers(int v) { crt_answers = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); }
 int en_desktop_cast_get(int slot) { return slot == 1 || slot == 2 ? crt_cast[slot] : -1; }
@@ -5032,6 +5140,9 @@ static void call_trigger(int voice)
 #endif
         return;
     }
+#endif
+#ifdef EN_DESKTOP
+    des_cut();                                    /* (a designed call playing: faded out, one call at a time) */
 #endif
     pt_sound(PT_CALLS, voice % PT_NCALL);
 #ifdef EN_DESKTOP
@@ -5122,6 +5233,20 @@ static void wild_tick(int st)
     if (en_load<=75u && en_call_auto && st==0 && !call_wait && par[P_CLLEVEL] && par[P_CLCHANCE] &&
         seq_rand(&wild_rng)%100u < (uint32_t)par[P_CLCHANCE]) {
         const int note=36+par[P_ROOT]+(int)(seq_rand(&wild_rng)%2u)*12;
+#ifdef EN_DESKTOP
+        if (crt_des[0]) {                         /* (the scene's creature a designed one: a take, whole, none over a
+                                                   * call still playing; missing: silent) */
+            if (!des_x) {
+                pt_notes_off(PT_CALLS);
+                des_start(crt_des[0]);
+            }
+            call_wait=4u+(seq_rand(&wild_rng)%5u);
+#ifdef EN_HOST
+            en_call_hits++;
+#endif
+            return;
+        }
+#endif
         pt_sound(PT_CALLS, par[P_CLVOICE]);
 #ifdef EN_DESKTOP
         crt_sau_use(0);                           /* (the scene's creature: its slot's) */
@@ -5930,6 +6055,9 @@ static void quiet(void)
     taiko_quiet();
 #endif
     call_lp = 0.0f;
+#ifdef EN_DESKTOP
+    des_quiet();                                 /* (a designed creature's call too) */
+#endif
     notes_off();
 }
 
@@ -8411,7 +8539,13 @@ static void render_wild(uint32_t n)
         }
     }
 #endif
-    if (par[P_CLLEVEL] && pt_render(PT_CALLS,pt_buf,n)) {
+    int calls_on = par[P_CLLEVEL] && pt_render(PT_CALLS,pt_buf,n);
+#ifdef EN_DESKTOP
+    const int des_on = par[P_CLLEVEL] && des_render(des_buf,n);   /* (a designed creature's take, beside the synth's) */
+    if (des_on && !calls_on) memset(pt_buf,0,sizeof(float)*n);
+    calls_on |= des_on;
+#endif
+    if (calls_on) {
         const float v=(float)par[P_CLLEVEL]*0.01f, g=0.8f*v*v*audible;
         const float send=(float)par[P_CLVERB]*0.01f;
 #ifdef EN_DESKTOP
@@ -8425,6 +8559,8 @@ static void render_wild(uint32_t n)
         if (crt_f!=CRT_F[d]) { crt_f+=(CRT_F[d]-crt_f)*fm_minf(1.0f,ea*(float)n); if (fm_fabsf(crt_f-CRT_F[d])<1e-4f) crt_f=CRT_F[d]; }
         if (crt_f>0.0f) crt_air(pt_buf,n);                   /* (the air: the middle and far, not near) */
         else crt_hp=0.0f, memset(crt_bq,0,sizeof crt_bq);
+        if (des_on && crt_f>0.0f) crt_air_with(des_buf,n,&des_hp,des_bq);
+        else des_hp=0.0f, memset(des_bq,0,sizeof des_bq);
         const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f)*cut_k;
 #else
         const float cutoff=180.0f*fm_exp2f((float)par[P_CLTONE]*0.055f);
@@ -8438,7 +8574,8 @@ static void render_wild(uint32_t n)
             }
             const float x=pt_buf[j]*g*crt_g;
             call_lp+=k*(x-call_lp);
-            mixl[j]+=call_lp*crt_l; mixr[j]+=call_lp*crt_r; rsend[j]+=call_lp*fm_minf(send+crt_s,1.0f);
+            const float y=des_on?call_lp+des_buf[j]*g*crt_g:call_lp;   /* (a designed call: past the Call tone) */
+            mixl[j]+=y*crt_l; mixr[j]+=y*crt_r; rsend[j]+=y*fm_minf(send+crt_s,1.0f);
 #else
             const float x=pt_buf[j]*g;
             call_lp+=k*(x-call_lp);

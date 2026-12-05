@@ -166,6 +166,72 @@ internal static class Engine {
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_close(int slot);
  [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void PlugResize(IntPtr parent,int w,int h);
  [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_plug_editor_resized(PlugResize fn);
+ // Designed creatures (5 December 2026, pc_designer.c): the registry by name (UTF-8), each with its rendered takes; each
+ // scene's slots (0 the scene's creature, 1 Creature 2, 2 Creature 3) holding one, -1 the slot's legacy creature; Audition.
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_count();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_des_register(byte[] name);
+ public static int DesRegister(string name){return pc_des_register(Utf8z(name));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_des_name(int id,byte[] o,int cap);
+ public static string DesName(int id){var b=new byte[256];int n=pc_des_name(id,b,b.Length);return n<0?"":Encoding.UTF8.GetString(b,0,n);}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_takes(int id);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_take_length(int id,int t);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_des_clear(int id);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_set_take(int id,int t,float[] x,int n);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_slot_get(int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_scene_slot(int scene,int slot);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_des_slot_set(int slot,int id);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_des_audition(int id,int t);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_auditioning();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_des_calls(int over);
+ // The designer's offline work (desktop/saurus/sd.h): designs and audio by handle; layer -1 the creature's own fields.
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_new();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_sd_free(int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_sd_parse(int h,byte[] text,int n);
+ public static int SdParse(int h,string text){var b=Encoding.UTF8.GetBytes(text);return pc_sd_parse(h,b,b.Length);}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_sd_write(int h,byte[] o,int cap);
+ public static string SdWrite(int h){int n=pc_sd_write(h,null,0);if(n<=0)return "";var b=new byte[n+1];n=pc_sd_write(h,b,b.Length);return n<=0?"":Encoding.UTF8.GetString(b,0,n);}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_get(int h,int layer,int f);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_set(int h,int layer,int f,int v);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_field_min(int layer,int f);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_field_max(int layer,int f);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_field_default(int layer,int f);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_sd_str_get(int h,int which,int layer,byte[] o,int cap);
+ public static string SdStr(int h,int which,int layer){var b=new byte[512];int n=pc_sd_str_get(h,which,layer,b,b.Length);return n<0?"":Encoding.UTF8.GetString(b,0,n);}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] static extern int pc_sd_str_set(int h,int which,int layer,byte[] s);
+ public static int SdStrSet(int h,int which,int layer,string s){return pc_sd_str_set(h,which,layer,Utf8z(s));}
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_count(int h,int c);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_point(int h,int c,int i,int field);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_set(int h,int c,int n,int[] t,int[] v,int[] glide);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern double pc_sd_curve_at(int h,int c,double ms);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_min(int c);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_max(int c);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_curve_neutral(int c);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_decode(byte[] data,int n,int channel,[Out]int[] info);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_from(float[] x,int n);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_noise(int color,int ms,int seed);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_throat(int creature,int note,int hold_ms,int len_ms);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_length(int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_copy(int h,int from,[Out]float[] o,int n);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_sd_peaks(int h,int from,int to,int cols,[Out]float[] minmax);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_onsets(int h,[Out]int[] o,int max);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_sd_audio_free(int h);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern long pc_sd_checksum(byte[] p,int n);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_render(int h,int[] src,[Out]int[] o);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_call_length(int h,int[] src);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_sd_progress();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_sd_cancel();
+ // The mic (pc_capture.c): capture devices by index (-1 Windows' default); open starts the meter, record keeps a take.
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_devices();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl,CharSet=CharSet.Unicode)] public static extern void pc_mic_name(int i,StringBuilder name,int cap);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_open(int index);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_close();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern void pc_mic_record(int on);
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_open_now();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern float pc_mic_level();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_length();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_full();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_error();
+ [DllImport(D,CallingConvention=CallingConvention.Cdecl)] public static extern int pc_mic_copy([Out]float[] o,int from,int n);
  static byte[] Utf8z(string s){return Encoding.UTF8.GetBytes((s??"")+"\0");}
  static string Utf8(IntPtr p){if(p==IntPtr.Zero)return "";int n=0;while(Marshal.ReadByte(p,n)!=0)n++;var b=new byte[n];Marshal.Copy(p,b,0,n);return Encoding.UTF8.GetString(b);}
 }

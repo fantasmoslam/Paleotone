@@ -122,6 +122,37 @@ from its next call, and putting another creature in a slot starts it at its own.
 Keys (its kit), a SAURUS 2 creature's up to Tuned. Every control is a MIDI Learn target (Parts → Drone, Lead or
 Creature calls → SAURUS), and Open SAURUS is a page target.
 
+The SAURUS page has two sub-tabs. **Classic** is the page above. **Creatures** designs your own creatures from
+recordings. NightClaw keeps them in **Documents\NightClaw\SAURUS** (made on first run; **Open folder** opens it):
+copy recordings (WAV, MP3 or FLAC) into **Library**; mic takes go into **Takes**; each creature is a `.saurus` file in
+**Creatures**, shared by every project, with its last render beside it in Creatures\Renders.
+
+- **+ New creature** names one; the list shows each creature's state (Not rendered, Changed since its last render,
+  Missing).
+- A creature has four layers, **Body**, **Character**, **Detail** and **Breath**, shown as lanes. Click a lane to open
+  it. **Source**: a Library recording (a stereo file's channels mixed, or the left or right), a mic take, the **SAURUS
+  throat** (a legacy creature's call, with its note, hold and length) or noise (white, pink or brown). On the open lane,
+  drag to choose the stretch (at most 30 s), drag the red lines to move the in and out points, turn the wheel to zoom;
+  ◀ and ▶ jump to the loud events marked in yellow. **Reverse** plays it backwards; **Follow shape** lets the call shape
+  move it as it moves the Character layer. **Sound**: Level, Offset, Gate, Limit, Pitch and Cents (keeping the size),
+  Size (over 1 a bigger animal, its resonances lower; the pitch kept), Varispeed (pitch and size together, tape-style;
+  Size is then not used), Low cut and High cut. **Call shape**: the call's pitch, loudness, size and brightness over its
+  length; click to add a point, right-click to make it glide or jump.
+- **Render** makes 1 to 8 **takes** in the background; **Variation** sets how much they differ (take 1 is the design
+  exactly; the same settings always make the same takes). What plays is always the last render. **Audition** plays a
+  take on its own, outside the scene, through the Master level.
+- **Mic**: choose an input to see its level while the page is open; **Record** and **Stop** save a take (at most ten
+  minutes) as a WAV in Takes. Nothing is played back while recording.
+
+A rendered creature is chosen under **Designed** in the creature lists (the Creature calls' own creature, Creature 2
+and Creature 3). Each call plays a whole take at its own pitch, never the same take twice in a row, through the calls'
+level, distance, reverb, mute, Stop, Freeze, Automatic calls and answers, one call at a time; the Call tone does not
+apply to it. A project keeps each slot's creature by name; a creature whose file is gone shows **Missing** and stays
+silent. The 43 synthesized creatures are **Legacy**: the **Show legacy creatures** switch at the top of the SAURUS tab
+shows or hides them in the lists (NightClaw remembers it); a scene using one still plays it while hidden, and the pads
+stay the first eight. MIDI Learn has each slot's designed creature (Parts → Creature calls → Designed) and **Audition
+designed creature**.
+
 They behave like the track's other voices:
 
 - **ADSR.** The track's envelope shapes them; *Voice* is the instrument's own. On a bowed or blown instrument the

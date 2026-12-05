@@ -405,6 +405,13 @@ void en_desktop_cast(int c2, int c3);            /* the scene's Creature 2 and 3
 void en_desktop_answers(int v);                  /* how often a creature's call is answered, 0..100 (0 with no cast:
                                                   * the calls as before) */
 int en_desktop_cast_get(int slot);
+/* (5 December 2026, NightClaw PC) a designed creature (the SAURUS tab's Creatures, desktop/pc_designer.c): its rendered
+ * takes (44.1 kHz mono), each call one of them played whole at its own pitch, never the one before; id its number (an
+ * answer's "the same creature"), last the take it played last (-1 none). A slot holding one plays it in place of its
+ * legacy creature (0: the scene's creature, 1 and 2 Creature 2 and 3); one with no takes (missing) stays silent */
+typedef struct { int id, n, last; const float *take[8]; uint32_t len[8]; } en_designed_t;
+void en_desktop_designed(int slot, en_designed_t *d);   /* (0: the slot's legacy creature again) */
+void en_desktop_designed_drop(const en_designed_t *d);  /* its takes about to go: nothing of them playing on */
 #endif
 void en_piece_theme(int i);                    /* the piece playing, for en_regrow: a piece with a written theme (Umeda)
                                                 * starts its Lead from it (the keys' kind of theme: its offspring follow) */
