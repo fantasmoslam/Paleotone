@@ -13,7 +13,7 @@ partial class NightClaw {
  readonly NumericUpDown[] plugBend=new NumericUpDown[4];readonly ComboBox[] plugOct=new ComboBox[4];readonly Form[] plugEditors=new Form[4];
  readonly List<string> plugFound=new List<string>();CheckBox plugLevels;
  static Engine.PlugResize plugResize;   // (kept: the engine holds it)
- static readonly string[] OctNames={"−2 oct","−1 oct","As written","+1 oct","+2 oct"};
+ static readonly string[] OctNames={"−2 oct","−1 oct","±0 oct","+1 oct","+2 oct"};
  const string PlugNone="(empty)",PlugBrowse="Browse for a .vst3…",PlugOwnSurge="Surge XT (NightClaw's)";
  void BuildPlugins(){
   plugTab=new TabPage("PLUGINS"){BackColor=Dark};tabs.TabPages.Add(plugTab);

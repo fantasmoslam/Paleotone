@@ -52,6 +52,6 @@ partial class NightClaw {
  // a slot's designed creature as MIDI sees it: its place among the choosable ones; -1 the slot's legacy creature
  int DesignedChoice(int slot){int id=Engine.pc_des_slot_get(slot);if(id<0)return -1;var list=Designs.Choosable();for(int i=0;i<list.Count;i++)if(list[i].Id==id)return i;return -1;}
  void SetDesignedChoice(int slot,int v){var list=Designs.Choosable();if(v>=0&&v<list.Count){Engine.pc_des_slot_set(slot,list[v].Id);return;}
-  if(slot==0)Engine.pc_set(Engine.pc_voice_param(6),Engine.pc_get(Engine.pc_voice_param(6)));else Engine.pc_cast_set(slot,Engine.pc_cast_get(slot));}   /* (the legacy creature it had: the slot's designed one let go) */
+  if(slot==0)Engine.pc_set(Engine.pc_voice_param(6),Engine.pc_get(Engine.pc_voice_param(6)));else Engine.pc_cast_set(slot,Engine.pc_cast_get(slot));}   /* (the scene's creature: its legacy one again; Creature 2 or 3: none, as a designed one replaced its legacy one) */
  void ValidateMidiMap(MidiBindings map){midiCatalog.Validate(map);foreach(var b in map.Items)if(b.Surface!=""&&(MidimixControl.Find(b.Surface)==null||!MidimixControl.Find(b.Surface).Mappable))throw new System.IO.InvalidDataException("Unknown MIDImix control.");}
 }
