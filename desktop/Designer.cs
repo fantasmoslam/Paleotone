@@ -159,7 +159,7 @@ partial class NightClaw {
   if(e!=null&&e.HasFile){string text;try{text=File.ReadAllText(Designs.DesignPath(e.Name),Encoding.UTF8);}catch(Exception x){text="";renderMessage=x.Message;}
    desH=Engine.pc_sd_new();if(desH>=0&&Engine.SdParse(desH,text)!=0){Engine.pc_sd_free(desH);desH=-1;renderMessage="This design file could not be read: "+e.Name+".saurus.";}
    if(desH>=0)Engine.SdStrSet(desH,Designs.NameStr,0,e.Name);}
-  else if(e!=null)renderMessage="Missing: no "+e.Name+".saurus in Creatures. It stays silent.";
+  else if(e!=null)renderMessage="Missing: its .saurus file is not in Creatures. It stays silent.";
   for(int l=0;l<4;l++)freshSource[l]=false;lanes.ResetViews();RequestSources();RefreshDesigner();}
  void SaveDesignNow(){saveTimer.Stop();if(!designDirty||desH<0||editing==null)return;designDirty=false;try{Designs.SaveDesign(editing,Engine.SdWrite(desH));}catch(Exception x){renderMessage="Not saved: "+x.Message;}creatureList.Invalidate();}
  // a change to the design: saved shortly; sources: the layers' audio may need making again
