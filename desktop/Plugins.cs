@@ -22,7 +22,7 @@ partial class NightClaw {
   ScanPlugins();
   for(int s=0;s<4;s++){int slot=s;string name=tracks[s];
    var row=Table(8);row.Padding=new Padding(0,2,0,2);row.RowCount=2;row.RowStyles.Add(new RowStyle(SizeType.Absolute,44));   /* (a button's text needs 36 px inside its margins) */row.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
-   foreach(int w in new[]{110,0,96,58,130,70,70,96})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
+   foreach(int w in new[]{110,0,96,58,130,70,70,104})row.ColumnStyles.Add(w==0?new ColumnStyle(SizeType.Percent,100):new ColumnStyle(SizeType.Absolute,w));
    row.Controls.Add(TextLabel(name,12,Bone),0,0);
    var pick=Combo();pick.AccessibleName=name+": plugin";plugPick[s]=pick;row.Controls.Add(pick,1,0);
    pick.SelectedIndexChanged+=(o,e)=>{if(!refreshing)PickPlugin(slot);};Tip(pick,"The instrument "+name+" plays: NightClaw's own Surge XT, one installed in Windows' VST3 folders, or Browse for any .vst3. Changing it starts the new plugin on its own first sound.");
