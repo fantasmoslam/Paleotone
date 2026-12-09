@@ -88,11 +88,19 @@ static int pt_own_n(int p)                     /* its own voices' count */
 const char *const EN_NOTE_NAME[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
 /* (Ionian and Aeolian shown as Major and Minor) */
 const char *const EN_MODE_NAME[EN_NMODES] = {"Major", "Dorian", "Phrygian", "Lydian", "Mixolyd.", "Minor",
-                                             "Pent maj", "Pent min"};
+                                             "Pent maj", "Pent min"
+#ifdef EN_DESKTOP
+                                             , "Harm min", "Phryg dom"
+#endif
+};
 #define B(a, b, c, d, e, f, g) (1u << (a) | 1u << (b) | 1u << (c) | 1u << (d) | 1u << (e) | 1u << (f) | 1u << (g))
 const uint16_t EN_MODE_POOL[EN_NMODES] = {
     B(0, 2, 4, 5, 7, 9, 11), B(0, 2, 3, 5, 7, 9, 10), B(0, 1, 3, 5, 7, 8, 10), B(0, 2, 4, 6, 7, 9, 11),
-    B(0, 2, 4, 5, 7, 9, 10), B(0, 2, 3, 5, 7, 8, 10), B(0, 2, 4, 7, 9, 9, 9),  B(0, 3, 5, 7, 10, 10, 10)};
+    B(0, 2, 4, 5, 7, 9, 10), B(0, 2, 3, 5, 7, 8, 10), B(0, 2, 4, 7, 9, 9, 9),  B(0, 3, 5, 7, 10, 10, 10)
+#ifdef EN_DESKTOP
+    , B(0, 2, 3, 5, 7, 8, 11), B(0, 1, 4, 5, 7, 8, 10)   /* harmonic minor; Phrygian dominant (its fifth mode) */
+#endif
+};
 #undef B
 const uint8_t EN_LOOP_LEN[EN_NLOOP] = {13, 17, 23, 29};
 const uint8_t EN_DRUM_N[EN_NDRUM] = {16, 16, 16, 16, 16};
@@ -208,6 +216,7 @@ static const dino_recipe_t DINO[EN_NPIECES] = {
     {"DEEP TIME",60,0,MODE_PENT_MIN,0,4,9,0,{42,14,0,0,0,22},10,0,13,3},
 #ifdef EN_DESKTOP
 #define BALANCE_NEW 179,146,141,130,160,130,169,169,179,151
+#define BALANCE_WEST 133,183,155,159,112,122,158,173,172,163,135,154
     /* NightClaw PC (item 3, 17 November 2026): ten scenes with palettes of their own, desktop only (the modelled
      * instruments are the desktop's). Voices are list places past the engine's own, as above: the Drone's Sky Str,
      * Soft Pad, Epic Str, Tremolo, Cellos, Swell, Aah Choir, Star Sky, Strings, Glacier; the Sequence's Harp, Nylon
@@ -226,6 +235,26 @@ static const dino_recipe_t DINO[EN_NPIECES] = {
     {"STARFALL",60,11,MODE_LYDIAN,18,17,0,0,{38,18,20,0,0,10},12,12,13,3},
     {"HOMEWARD",70,0,MODE_IONIAN,15,30,25,0,{36,22,22,0,0,0},14,12,15,0},
     {"LONG HORIZON",108,10,MODE_MIXOLYDIAN,24,33,29,46,{28,22,30,24,30,14},16,14,16,4},
+    /* (19 November 2026) twelve western scenes after Dylan's list of spaghetti western themes, from what the recordings
+     * measure (/mnt/project-files/nightclaw/western-scenes/analysis.md): each one's tempo, key and scale, its lead's
+     * instrument and register, how it builds; tunes of their own (the western phrase families, PB_M_WESTERN). Voices:
+     * the Drone's Strings, Cellos, Epic Str, Aah Choir, Cello Low, Tremolo, Sky Str, Soft Pad, Chant, Big Choir, Cello;
+     * the Sequence's Spiccato, Bass VI, Nylon Gtr, Harp, VI Mute, Tpt Stac, Vale Harp, Pizz, Ring Bell, VI Finger,
+     * Anvil; the Lead's Vox Lead, Tpt Mute, Tpt Vib, SoloCello, Harmon, Trumpet, Whistler, Super 64, Harmonica;
+     * Sequence 2's Timpani, Cello Low, VI Finger, Bass VI, VI Flat, Cello Plk, Cello Stc, Slapstick (the whip). Their
+     * beats: en_piece_beat; their builds and Transpose: WEST below; moods: SCENE_MOODS */
+    {"GOLD FEVER",100,9,MODE_HARM_MIN,15,27,7,48,{28,20,28,22,34,10},20,14,16,2},
+    {"THREE GRAVES",96,2,MODE_HARM_MIN,30,31,24,35,{30,20,26,24,26,12},16,12,16,3},
+    {"ARENA",136,9,MODE_PHRYG_DOM,16,30,23,46,{26,22,28,22,38,10},20,14,16,7},
+    {"WIDOW'S LAND",60,2,MODE_IONIAN,9,7,34,35,{34,14,22,16,0,10},12,12,13,10},
+    {"BLOOD GALLOP",104,4,MODE_HARM_MIN,27,33,7,43,{26,20,28,26,40,12},20,14,16,1},
+    {"DAY OF WRATH",136,5,MODE_AEOLIAN,31,35,25,44,{24,22,28,26,44,10},22,14,16,11},
+    {"VENGEANCE ROAD",70,4,MODE_PHRYGIAN,21,8,22,41,{32,18,26,20,22,10},14,12,15,13},
+    {"LAST NOD",104,9,MODE_AEOLIAN,15,26,40,40,{30,20,26,20,26,10},16,12,16,10},
+    {"POCKET WATCH",112,2,MODE_AEOLIAN,14,19,22,35,{30,22,26,22,26,10},16,12,16,9},
+    {"LONE GUN",117,9,MODE_PHRYG_DOM,6,34,40,55,{26,20,28,18,34,12},18,14,16,40},
+    {"BEGGARS' MARCH",110,9,MODE_HARM_MIN,10,41,30,48,{28,18,28,22,40,10},18,14,16,0},
+    {"CHEYENNE",96,9,MODE_DORIAN,26,30,27,41,{30,22,26,22,30,10},16,12,16,7},
 #endif
 };
 #endif
@@ -243,6 +272,8 @@ int en_piece_beat(int i)
 #ifdef EN_DESKTOP
         ,0,11,2,4,1,12,6,0,0,9                   /* (the ten: TRAIL, WAR, QUAKE, TRES, OUTRIDER, TALK, SPIRAL; none
                                                   * where the skin drums are at 0) */
+        ,13,6,2,0,0,5,1,11,9,12,2,11             /* (the twelve western: HUNT, TALK, WAR, none, GALOP, WAR2, TRES, TRAIL,
+                                                  * SPIRAL, OUTRIDER, WAR, TRAIL) */
 #endif
     };
     if ((unsigned)i >= EN_NPIECES)
@@ -267,6 +298,8 @@ static const int8_t EN_CAST[EN_NPIECES][2] = {
     {10, 9}, {0, 11}, {12, 19}, {13, 11}, {3, 9}, {13, 0}, {8, 3}, {10, 6}, {13, 1}, {2, 10},   /* EXTINCTION .. PRIMEVAL */
     {3, 10}, {11, 9}, {6, 13}, {14, 18}, {2, 9}, {13, 6}, {0, 10}, {12, 11}, {2, 4}, {10, 9},   /* FROZEN BONES .. DEEP TIME */
     {4, 10}, {6, 10}, {0, 10}, {11, 13}, {13, 10}, {13, 6}, {0, 14}, {2, 10}, {2, 3}, {6, 13},   /* FIRST LIGHT .. LONG HORIZON */
+    {13, 3}, {12, 2}, {0, 12}, {2, 3}, {0, 8}, {12, 9},                                          /* GOLD FEVER .. DAY OF WRATH */
+    {12, 3}, {7, 2}, {12, 2}, {7, 13}, {0, 12}, {0, 13},                                         /* VENGEANCE ROAD .. CHEYENNE */
 };
 int en_piece_cast(int i, int slot)                /* scene i's Creature 2 (slot 1) or 3 (slot 2); -1 none */
 {
@@ -288,6 +321,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         static const uint8_t balance[EN_NPIECES]={155,120,165,160,160,185,200,160,190,160,170,180,180,130,160,190,180,190,175,120
 #ifdef EN_DESKTOP
             ,BALANCE_NEW                         /* (the ten: measured as the twenty were, then a little under them) */
+            ,BALANCE_WEST                        /* (the twelve western: the same way) */
 #endif
         };
         par[P_TEMPO]=d->tempo; par[P_ROOT]=d->root; par[P_MODE]=d->mode;
@@ -317,6 +351,23 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
         par[P_CLVOICE]=d->call; par[P_CLCHANCE]=i==2 ? 45 : 25; par[P_CLTONE]=40;
         par[P_LOCT]=-1;   /* every scene's Lead an octave down (Dylan, 15 November 2026: they fit the music there) */
         if(i==2||i==27)par[P_LVOICE]=3;      /* (Raptor Night's and STARFALL's the Theremin) */
+#ifdef EN_DESKTOP
+        if (i >= 30) {
+            /* the western scenes: Transpose by the scale's steps (their scales' raised notes kept, never a note outside
+             * them); each one's build as its recording's, the bars its filters take to open and its Lead waits (the
+             * slow builds, Ecstasy of Gold's, L'Arena's, the watch's, 20 dB or more; Day of Anger's and Death Rides a
+             * Horse's at full level from the first bar); and how much darker than the rest its tone (the darkest
+             * recordings: Once Upon a Time in the West's, Addio a Cheyenne's) */
+            static const uint8_t WEST[12][3] = {      /* build (bars), Lead in (bars), darker (filters, points) */
+                {32, 16, 0}, {8, 8, 4}, {32, 16, 0}, {0, 4, 8}, {0, 4, 4}, {0, 2, 0},
+                {8, 8, 4}, {8, 8, 4}, {32, 16, 0}, {4, 4, 2}, {16, 8, 2}, {4, 4, 8}};
+            const uint8_t *w = WEST[i - 30];
+            par[P_TRANS] = 1;
+            par[P_MI0] = par[P_MI1] = par[P_MI2] = par[P_MI3] = w[0];
+            par[P_LDIN] = w[1];
+            par[P_CUTOFF] -= w[2]; par[P_S2CUT] -= w[2]; par[P_LTONE] -= w[2];
+        }
+#endif
         if(i==1) {
             par[P_TEMPO]=54;par[P_MODE]=MODE_PHRYGIAN;par[P_CVOICE]=EN_NCV+25;par[P_S2VOICE]=EN_NS2V+2;par[P_LVOICE]=EN_NBV+10;
             par[P_CHORD]=42;par[P_SEQ]=0;par[P_SEQ2]=84;par[P_SEQ2OCT]=-2;par[P_SEQ2LEN]=16;par[P_LEAD]=35;par[P_LDENS]=0;par[P_SCH1]=100;
@@ -1252,10 +1303,18 @@ static int prog_pos = -1;
  * home again more often than not. Never a diminished fifth (a half-diminished chord is no dub chord) */
 /* the walk: the next degree after d (and before it, d2), in Play's character (0 Home, 1 Wander, 2 Free; Loop: as
  * Home). Away from home, back (Home 65%, Wander 35%, Free 15%); else a weighted choice, never the same degree,
- * never a diminished one: Home leans on the IV, then the VII and the V; Wander spreads wider; Free is even. Wander
+ * never a diminished or augmented one: Home leans on the IV, then the VII and the V; Wander spreads wider; Free is even. Wander
  * and Free rarely step straight back to d2 (no ping-pong) */
 const char *const EN_WALK_NAME[EN_NWALK] = {"Home", "Wander", "Free"};
 #define PLAY_LOOP (par[P_PMODE] & EN_PLOOP)
+/* the scale's chord on degree d is one the walk never plays: a diminished fifth (a half-diminished chord is no dub
+ * chord), or an augmented one (harmonic minor's III+ and Phrygian dominant's bVI+, desktop; no other mode stacks one) */
+static int deg_odd(int d)
+{
+    int t[3], n = stack(pool, 0, d, t, 3), f;
+    f = (t[2] - t[0] + 12) % 12;
+    return n >= 3 && (f == 6 || f == 8);
+}
 static int walk_shape;                          /* the walk's voicing, now and then the other (Evolve) */
 static int walk_prev;                           /* the degree before the walk's last */
 static int walk_from(int d)
@@ -1272,12 +1331,9 @@ static int walk_from(int d)
         i = 0;
     } else {
         for (i = 0; i < nsteps; i++) {
-            int t[3], n = stack(pool, 0, i, t, 3);
-            w[i] = i == d || i == 0 ? 0.0f : nsteps == 7 ? W7[st][i] : 1.0f;
+            w[i] = i == d || i == 0 || deg_odd(i) ? 0.0f : nsteps == 7 ? W7[st][i] : 1.0f;
             if (i == d2)
                 w[i] *= BACK[st];
-            if (n >= 3 && (t[2] - t[0] + 12) % 12 == 6)
-                w[i] = 0.0f;
             sum += w[i];
         }
         r = frand() * sum;
@@ -2382,7 +2438,7 @@ typedef struct {
                                                   * theme, back at the arc's moments at any Memory) */
 #ifdef EN_DESKTOP
     uint8_t mk[LD_MOTN];                         /* (desktop: a bank motif's marks, PB_SHORT ..; 0 the generator's) */
-    int16_t fam;                                 /* (the bank family it was taken from; -1 none) */
+    int32_t fam;                                 /* (the bank family it was taken from; -1 none) */
     int8_t pbk;                                  /* (the octaves it was moved when taken: its answer's too) */
 #endif
 } ld_motif_t;
@@ -2446,6 +2502,64 @@ static uint8_t ld_draws;
 #include "phrase_bank.h"
 #include "phrase_pent.h"
 #include "phrase_profiles.h"
+/* (20 November 2026) the scenes' own families: written for each scene by desktop/phrases/corpus/compose.py from its
+ * own share of the melody corpus (no two scenes learn from the same tune), packed by phrasec.py and handed over by
+ * en_pb_bank (the app's, from the data built into its engine). Their numbers follow the hand-written bank's (PB_NFAM
+ * on); each scene's are together, from pb_xat[scene] to pb_xat[scene + 1]. A scene that has its own families for
+ * the job draws from them three times in four, from the hand-written bank (as ever) the fourth; none loaded, every
+ * draw is as it was */
+static const pb_family_t *pb_xfam;
+static const pb_note_t *pb_xnote;
+static int pb_xn, pb_xat[EN_NPIECES + 1];
+static const pb_family_t *pb_fam(int f) { return f < PB_NFAM ? &PB_FAM[f] : &pb_xfam[f - PB_NFAM]; }
+static const pb_note_t *pb_notes(int f, int form)
+{
+    return f < PB_NFAM ? &PB_NOTE[pb_fam(f)->first[form]] : &pb_xnote[pb_xfam[f - PB_NFAM].first[form]];
+}
+static int pb_total(void) { return PB_NFAM + pb_xn; }
+static uint32_t pb_u32(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+int en_pb_bank(const void *data, uint32_t size)   /* the scenes' own families (phrasec.py pack's): how many, -1 if
+                                                  * the data is not a bank this engine reads (then none are used) */
+{
+    const uint8_t *b = (const uint8_t *)data;
+    uint32_t nf, nn, i, k;
+    const pb_family_t *F;
+    const pb_note_t *N;
+    int sc;
+    pb_xfam = 0, pb_xnote = 0, pb_xn = 0;
+    for (sc = 0; sc <= EN_NPIECES; sc++)
+        pb_xat[sc] = 0;
+    if (!b || size < 16 || ((uintptr_t)b & 3u) || b[0] != 'N' || b[1] != 'C' || b[2] != 'P' || b[3] != 'B' ||
+        pb_u32(b + 4) != 1u)
+        return data ? -1 : 0;
+    nf = pb_u32(b + 8), nn = pb_u32(b + 12);
+    if (nf > 1000000u || nn > 100000000u || 16u + nf * (uint32_t)sizeof(pb_family_t) + nn * 3u != size)
+        return -1;
+    F = (const pb_family_t *)(b + 16);
+    N = (const pb_note_t *)(b + 16 + nf * sizeof(pb_family_t));
+    for (i = 0; i < nf; i++) {                   /* (every record checked: the engine reads no note past the end) */
+        if (F[i].scene >= EN_NPIECES || F[i].part > PB_DRUMS || F[i].job > PB_J_WITHDRAWAL ||
+            (i && F[i].scene < F[i - 1].scene) || !F[i].n[PB_F_IDEA])
+            return -1;
+        for (k = 0; k < PB_NFORMS; k++) {
+            uint32_t j;
+            if (F[i].n[k] > 32 || F[i].first[k] + F[i].n[k] > nn)
+                return -1;
+            for (j = F[i].first[k]; j < F[i].first[k] + F[i].n[k]; j++)
+                if (N[j].len < 1 || N[j].len > 32 || (N[j].deg != PB_REST && (N[j].deg < -14 || N[j].deg > 14)))
+                    return -1;
+        }
+    }
+    for (i = 0; i < nf; i++)
+        pb_xat[F[i].scene + 1] = (int)i + 1;
+    for (sc = 1; sc <= EN_NPIECES; sc++)
+        if (pb_xat[sc] < pb_xat[sc - 1])
+            pb_xat[sc] = pb_xat[sc - 1];
+    pb_xfam = F, pb_xnote = N, pb_xn = (int)nf;
+    return pb_xn;
+}
+static int pb_own_lo(void) { return theme_pc >= 0 && theme_pc < EN_NPIECES ? PB_NFAM + pb_xat[theme_pc] : 0; }
+static int pb_own_hi(void) { return theme_pc >= 0 && theme_pc < EN_NPIECES ? PB_NFAM + pb_xat[theme_pc + 1] : 0; }
 static void ld_pb_reset(void);
 /* (the answer and restraint rules, desktop/phrases/RULES.md: while the Lead bank is on, ld_pb_share above 0) the
  * level of the bank's last idea drawn (0 restrained, 1 the idea, 2 intense: the next at most a step up, never intense
@@ -2461,7 +2575,7 @@ static uint8_t ld_mk[LD_MOTN], ld_offat, ld_detach, ld_slur, ld_mvel = 90;   /* 
 volatile unsigned en_lead_marks[6], en_lead_bank_answers;
 int8_t en_lead_plan_dg[LD_MOTN];
 uint8_t en_lead_plan_dur[LD_MOTN], en_lead_plan_n, en_lead_plan_pb;
-int16_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
+int32_t en_lead_plan_fam = -1;   /* (test readouts: notes played short, accented,
                                                   * slurred, scooped; breaths; notes cut to the voice's longest) */
 uint8_t en_lead_plan_dir;                        /* (the Conductor's foreground when the phrase was planned) */
 uint32_t en_lead_plan_tick;                      /* (the sixteenth it was planned on) */
@@ -3004,7 +3118,7 @@ static uint8_t xp_share[4];                      /* (the other parts' Banks: des
 static void xp_call(int from, int job, int gap);
 static uint32_t xp_rng;
 static uint32_t ld_pb_rng = 0x51ED270Bu;
-static int16_t ld_pb_recent[8], ld_pb_last = -1;
+static int32_t ld_pb_recent[8], ld_pb_last = -1;
 static uint8_t ld_pb_ri;
 static unsigned ld_pb_count;                     /* (ideas taken from the bank since the piece began: a readout) */
 void en_desktop_bank(int part, int share)
@@ -3029,7 +3143,17 @@ int en_desktop_bank_stat(int field)              /* 0: the Lead's share; 1: idea
     return field == 0 ? ld_pb_share : field == 1 ? (int)ld_pb_count : field == 2 ? ld_pb_last : -1;
 }
 #ifdef EN_HOST
-const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : ""; }
+const char *en_desktop_bank_id(int f) { return f >= 0 && f < PB_NFAM ? PB_ID[f] : f >= 0 && f < pb_total() ? "scene's own" : ""; }
+/* (a test's: every family, the hand-written bank's and the scenes' own; family f, its form's notes, the scene's own
+ * families' numbers) */
+int en_desktop_bank_total(void) { return pb_total(); }
+const pb_family_t *en_desktop_bank_family(int f) { return f >= 0 && f < pb_total() ? pb_fam(f) : 0; }
+const pb_note_t *en_desktop_bank_notes(int f, int form) { return f >= 0 && f < pb_total() ? pb_notes(f, form) : 0; }
+void en_desktop_bank_own(int scene, int *lo, int *hi)
+{
+    *lo = scene >= 0 && scene < EN_NPIECES ? PB_NFAM + pb_xat[scene] : 0;
+    *hi = scene >= 0 && scene < EN_NPIECES ? PB_NFAM + pb_xat[scene + 1] : 0;
+}
 static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0);
 int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)   /* (a test's: family f's form as
                                                   * the Lead would take it now; its entries, 0 if none; the chord root's
@@ -3037,7 +3161,7 @@ int en_desktop_bank_motif(int f, int form, int8_t *off, uint8_t *dur, int *root)
 {
     ld_motif_t m;
     int i;
-    if (f < 0 || f >= PB_NFAM || form < 0 || form >= PB_NFORMS || !PB_FAM[f].n[form] || !ld_pb_fill(&m, f, form, -99))
+    if (f < 0 || f >= pb_total() || form < 0 || form >= PB_NFORMS || !pb_fam(f)->n[form] || !ld_pb_fill(&m, f, form, -99))
         return 0;
     for (i = 0; i < m.n; i++)
         off[i] = m.off[i], dur[i] = m.dur[i];
@@ -3075,7 +3199,11 @@ static int ld_pb_moods(void)
 {
     static const uint8_t M[EN_NMODES] = {
         PB_M_GRAND | PB_M_SEARCHING, PB_M_SEARCHING | PB_M_STILL, PB_M_DARK | PB_M_TENSE, PB_M_GRAND | PB_M_SEARCHING,
-        PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING};
+        PB_M_GRAND | PB_M_SEARCHING, PB_M_DARK | PB_M_SEARCHING, PB_M_STILL | PB_M_GRAND, PB_M_STILL | PB_M_SEARCHING
+#ifdef EN_DESKTOP
+        , PB_M_DARK | PB_M_GRAND, PB_M_TENSE | PB_M_GRAND   /* harmonic minor; Phrygian dominant */
+#endif
+    };
     /* the ten desktop scenes' palettes (DINO): their own moods in place of the mode's, whatever the mode is turned to */
     static const uint8_t SCENE_MOODS[EN_NPIECES > 20 ? EN_NPIECES - 20 : 1] = {
         PB_M_STILL | PB_M_SEARCHING,             /* FIRST LIGHT */
@@ -3087,7 +3215,19 @@ static int ld_pb_moods(void)
         PB_M_SEARCHING | PB_M_GRAND,             /* RIVER CROSSING */
         PB_M_STILL | PB_M_SEARCHING,             /* STARFALL */
         PB_M_STILL | PB_M_GRAND,                 /* HOMEWARD */
-        PB_M_SEARCHING | PB_M_GRAND};            /* LONG HORIZON */
+        PB_M_SEARCHING | PB_M_GRAND,             /* LONG HORIZON */
+        PB_M_WESTERN | PB_M_GRAND | PB_M_TENSE,  /* GOLD FEVER */
+        PB_M_WESTERN | PB_M_DARK | PB_M_TENSE,   /* THREE GRAVES */
+        PB_M_WESTERN | PB_M_TENSE | PB_M_GRAND,  /* ARENA */
+        PB_M_WESTERN | PB_M_STILL | PB_M_GRAND,  /* WIDOW'S LAND */
+        PB_M_WESTERN | PB_M_WILD | PB_M_DARK,    /* BLOOD GALLOP */
+        PB_M_WESTERN | PB_M_WILD | PB_M_TENSE,   /* DAY OF WRATH */
+        PB_M_WESTERN | PB_M_DARK | PB_M_STILL,   /* VENGEANCE ROAD */
+        PB_M_WESTERN | PB_M_SEARCHING | PB_M_STILL,   /* LAST NOD */
+        PB_M_WESTERN | PB_M_TENSE | PB_M_SEARCHING,   /* POCKET WATCH */
+        PB_M_WESTERN | PB_M_SEARCHING | PB_M_TENSE,   /* LONE GUN */
+        PB_M_WESTERN | PB_M_GRAND | PB_M_DARK,   /* BEGGARS' MARCH */
+        PB_M_WESTERN | PB_M_STILL | PB_M_SEARCHING};  /* CHEYENNE */
     const int md = par[P_MODE];
     int m = md >= 0 && md < EN_NMODES ? M[md] : PB_M_SEARCHING;
     if (theme_pc >= 20 && theme_pc < EN_NPIECES)
@@ -3098,31 +3238,64 @@ static int ld_pb_moods(void)
         m |= PB_M_STILL;
     return m;
 }
+/* (19 November 2026) the western families (mood western): drawn only in a scene whose moods are western (the twelve
+ * western scenes), so every other scene draws as before; there, three draws in four from the western families the
+ * job allows (the scene's own idiom: the fifths and octave calls, the leap that falls back by step, the singing
+ * sixths), the fourth from the rest of the bank, each side by its families' moods as ever */
+static int pb_western(const pb_family_t *F) { return (F->moods & PB_M_WESTERN) != 0; }
+static int pb_mood_weight(const pb_family_t *F, int moods)
+{
+    if (pb_western(F) && !(moods & PB_M_WESTERN))
+        return 0;
+    return F->moods & moods & ~PB_M_WESTERN ? 4 : 1;
+}
+/* a draw r over the two sides' weights tot[0] (the rest) and tot[1] (the western): the place within the side it
+ * falls on, the side in *side. Outside the western scenes tot[1] is 0 and the draw is r % tot[0], as it always was */
+static uint32_t pb_draw(uint32_t r, const uint32_t *tot, int moods, int *side)
+{
+    if (!(moods & PB_M_WESTERN) || !tot[1] || !tot[0]) {
+        *side = tot[1] && !tot[0];
+        return r % tot[*side];
+    }
+    *side = r % 4u < 3u;
+    return (r / 4u) % tot[*side];
+}
+static int ld_pb_w(int f, int job, int band, int moods, int seven)   /* (family f's weight in the Lead's draw) */
+{
+    const pb_family_t *F = pb_fam(f);
+    int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+            (seven || !(F->flags & PB_ONLY7)) ? pb_mood_weight(F, moods) : 0, k;
+    for (k = 0; k < 8 && w; k++)
+        if (ld_pb_recent[k] == f)
+            w = 0;
+    return w;
+}
+/* a draw r between the scene's own families (weight own) and the hand-written bank's (tot, pb_draw's two sides):
+ * the scene's own three times in four when it has any; the place within the side it falls on, the side in *side
+ * (2: the scene's own). With none of its own, pb_draw(r) as it always was */
+static uint32_t pb_draw_own(uint32_t r, const uint32_t *tot, uint32_t own, int moods, int *side)
+{
+    if (own && (!(tot[0] | tot[1]) || r % 4u < 3u)) {
+        *side = 2;
+        return (r / 4u) % own;
+    }
+    return pb_draw(own ? r / 4u : r, tot, moods, side);
+}
 static int ld_pb_pick(int job)                   /* a family for the job (-1: any job's but the answer's); -1 none */
 {
     const int t = par[P_TEMPO], band = t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST, moods = ld_pb_moods(),
-              seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot = 0, x;
-    int f, k;
-    for (f = 0; f < PB_NFAM; f++) {
-        const pb_family_t *F = &PB_FAM[f];
-        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
-        for (k = 0; k < 8 && w; k++)
-            if (ld_pb_recent[k] == f)
-                w = 0;
-        tot += (uint32_t)w;
-    }
-    if (!tot)
+              seven = (nsteps ? nsteps : 7) == 7, lo = pb_own_lo(), hi = pb_own_hi();
+    uint32_t tot[2] = {0, 0}, own = 0, x;
+    int f, side = 0;
+    for (f = 0; f < PB_NFAM; f++)
+        tot[pb_western(pb_fam(f))] += (uint32_t)ld_pb_w(f, job, band, moods, seven);
+    for (f = lo; f < hi; f++)
+        own += (uint32_t)ld_pb_w(f, job, band, moods, seven);
+    if (!tot[0] && !tot[1] && !own)
         return -1;
-    x = seq_rand(&ld_pb_rng) % tot;
-    for (f = 0; f < PB_NFAM; f++) {
-        const pb_family_t *F = &PB_FAM[f];
-        int w = F->part == PB_LEAD && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                (seven || !(F->flags & PB_ONLY7)) ? (F->moods & moods ? 4 : 1) : 0;
-        for (k = 0; k < 8 && w; k++)
-            if (ld_pb_recent[k] == f)
-                w = 0;
+    x = pb_draw_own(seq_rand(&ld_pb_rng), tot, own, moods, &side);
+    for (f = side == 2 ? lo : 0; f < (side == 2 ? hi : PB_NFAM); f++) {
+        const int w = side == 2 || pb_western(pb_fam(f)) == side ? ld_pb_w(f, job, band, moods, seven) : 0;
         if (x < (uint32_t)w)
             return f;
         x -= (uint32_t)w;
@@ -3135,8 +3308,8 @@ static int ld_pb_pick(int job)                   /* a family for the job (-1: an
  * notes */
 static int pb_render(int f, int form, int8_t *off, uint8_t *dur, uint8_t *mk, int cap)
 {
-    const pb_family_t *F = &PB_FAM[f];
-    const pb_note_t *q = &PB_NOTE[F->first[form]];
+    const pb_family_t *F = pb_fam(f);
+    const pb_note_t *q = pb_notes(f, form);
     const int nq = F->n[form], ns = nsteps ? nsteps : 7, r = ld_cdeg(0), drum = F->part == PB_DRUMS;
     int8_t dg[32];
     int16_t mp[32];
@@ -3210,7 +3383,7 @@ static int ld_pb_fill(ld_motif_t *m, int f, int form, int bk0)   /* family f's f
             m->off[i] = (int8_t)(m->off[i] + bk * ns);
     m->n = (uint8_t)e;
     m->heard = 0;
-    m->fam = (int16_t)f;
+    m->fam = (int32_t)f;
     m->pbk = (int8_t)bk;
     m->cm = (uint16_t)(ns == 7 ? 0x15u : ld_cmask());   /* (written on the triad: over another chord its held notes
                                                   * are fitted) */
@@ -3232,13 +3405,13 @@ static int ld_pb_take(ld_motif_t *m, float in, int th)   /* 1 if m is the bank's
                   lv = want < cap ? want : cap;
         form = lv == 0 ? PB_F_RESTRAINED : lv == 2 ? PB_F_INTENSE : PB_F_IDEA;
     }
-    if (!PB_FAM[f].n[form])
+    if (!pb_fam(f)->n[form])
         form = PB_F_IDEA;
     if (!ld_pb_fill(m, f, form, -99))
         return 0;
-    ld_pb_recent[ld_pb_ri] = (int16_t)f;
+    ld_pb_recent[ld_pb_ri] = (int32_t)f;
     ld_pb_ri = (uint8_t)((ld_pb_ri + 1) & 7);
-    ld_pb_last = (int16_t)f;
+    ld_pb_last = (int32_t)f;
     ld_pb_count++;
     ld_pb_lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
 #ifdef EN_HOST
@@ -3687,7 +3860,7 @@ static void lead_plan(void)                      /* the next phrase: the group's
     if (t.fam >= 0 && !keys) {
         ld_motif_t a;
         ld_pbphr = 1;
-        if (ld_role == LR_ANSWER && PB_FAM[t.fam].n[PB_F_ANSWER] && ld_pb_fill(&a, t.fam, PB_F_ANSWER, t.pbk)) {
+        if (ld_role == LR_ANSWER && pb_fam(t.fam)->n[PB_F_ANSWER] && ld_pb_fill(&a, t.fam, PB_F_ANSWER, t.pbk)) {
             t = a;
             ld_pbphr = 2;
 #ifdef EN_HOST
@@ -4169,7 +4342,7 @@ static int ld_pb_drop(void)
     const int f = ld_bank[ld_slot].fam;
     if (!ld_pb_share || !ld_slot || f < 0 || (ld_cap & CP_ANS) || ld_sent)
         return 0;
-    if (ld_pb_unans || seq_rand(&ld_pb_rng) % 100u >= CH[PB_FAM[f].job])
+    if (ld_pb_unans || seq_rand(&ld_pb_rng) % 100u >= CH[pb_fam(f)->job])
         return 0;                                /* (answered: lead_plan clears the mark when it plans the answer) */
     ld_pb_unans = 1;
     return 1;
@@ -4184,7 +4357,7 @@ static void ld_unanswered(int gap)               /* the answer not played: its t
     en_lead_unanswered++;
 #endif
     if (f >= 0 && (xp_share[PB_BASS] || xp_share[PB_ACCOMP] || xp_share[PB_DRUMS]) && (seq_rand(&xp_rng) & 1u))
-        xp_call(PB_LEAD, PB_FAM[f].job, gap);
+        xp_call(PB_LEAD, pb_fam(f)->job, gap);
     ld_pair_end((ld_pb_clen + 15) / 16);
 }
 /* (RULES.md) the answer window: a bank call's answer waits while another part has the Conductor's foreground (the
@@ -4237,10 +4410,11 @@ void en_lead_auto(int on){desktop_auto=!!on;if(!on)lead_off();}
 #define XP_MAX 32
 #define XP_NONE (-127)
 typedef struct {
-    int16_t fam, recent[8];
+    int32_t fam, recent[8];
     uint8_t form, ri, lvl, ans, e, n, left, on;
-    int8_t off[XP_MAX], now, oct;                /* (oct: the octaves a sequence's phrase is moved, to stay
-                                                  * in the notes the part can play, 24 .. 108) */
+    int8_t off[XP_MAX], now, oct, shift;         /* (oct: the octaves a sequence's phrase is moved, to stay
+                                                  * in the notes the part can play, 24 .. 108; shift: Sequence 2's
+                                                  * octave shift as the phrase began, kept to its end) */
     uint8_t dur[XP_MAX], mk[XP_MAX], nmk;
     unsigned count, answers;
 } xp_t;
@@ -4250,7 +4424,7 @@ static struct { int8_t from; uint8_t job; uint32_t at; } xc = {-1, 0, 0};   /* (
 #ifdef EN_HOST
 volatile unsigned en_xp_phr[4], en_xp_ans[4], en_xp_calls, en_xp_unans;   /* (phrases taken, answers played; calls
                                                   * offered to another part, and those left unanswered) */
-volatile int16_t en_xp_fam[4];                   /* (the family a part plays now, -1 none) */
+volatile int32_t en_xp_fam[4];                   /* (the family a part plays now, -1 none) */
 volatile uint8_t en_xp_form[4], en_xp_lvl[4], en_xp_isans[4];
 volatile int16_t en_xp_note[4];                  /* (the note or hit sounded this sixteenth, -1 none) */
 volatile uint8_t en_xp_dir[4];                   /* (the Conductor's role when the phrase began) */
@@ -4297,35 +4471,39 @@ static int xp_can(int p)                         /* the part may play its bank n
     }
 }
 static int xp_band(void) { const int t = par[P_TEMPO]; return t < 80 ? PB_T_SLOW : t <= 112 ? PB_T_MID : PB_T_FAST; }
-static int xp_len(int f) { const pb_family_t *F = &PB_FAM[f]; int i, t = 0; for (i = 0; i < F->n[PB_F_IDEA]; i++) t += PB_NOTE[F->first[PB_F_IDEA] + i].len; return t; }
+static int xp_len(int f) { const pb_family_t *F = pb_fam(f); const pb_note_t *q = pb_notes(f, PB_F_IDEA); int i, t = 0; for (i = 0; i < F->n[PB_F_IDEA]; i++) t += q[i].len; return t; }
 /* a family of part p for the job (-1: any but the answer's; an answer: weighted to one that answers job `cj`), its
  * idea len sixteenths long (0 any); -1 none */
+static int xp_w(int p, int f, int job, int cj, int len, int band, int moods, int seven)   /* (f's weight, xp_pick) */
+{
+    const pb_family_t *F = pb_fam(f);
+    int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
+            (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) ? pb_mood_weight(F, moods) : 0, k;
+    if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
+        w *= 4;
+    for (k = 0; k < 8 && w; k++)
+        if (xp[p].recent[k] == f)
+            w = 0;
+    return w;
+}
 static int xp_pick(int p, int job, int cj, int len)
 {
-    const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7;
-    uint32_t tot = 0, x = 0;
-    int f, k, pass;
-    for (pass = 0; pass < 2; pass++) {
-        if (pass)
-            x = seq_rand(&xp_rng) % tot;
-        for (f = 0; f < PB_NFAM; f++) {
-            const pb_family_t *F = &PB_FAM[f];
-            int w = F->part == p && (job < 0 ? F->job != PB_J_ANSWER : F->job == job) && (F->tempos & band) &&
-                    (seven || !(F->flags & PB_ONLY7)) && (!len || xp_len(f) == len) ? (F->moods & moods ? 4 : 1) : 0;
-            if (w && job == PB_J_ANSWER && cj >= 0 && (F->answers >> cj & 1u))
-                w *= 4;
-            for (k = 0; k < 8 && w; k++)
-                if (xp[p].recent[k] == f)
-                    w = 0;
-            if (!pass)
-                tot += (uint32_t)w;
-            else if (x < (uint32_t)w)
-                return f;
-            else
-                x -= (uint32_t)w;
-        }
-        if (!tot)
-            return -1;
+    const int band = xp_band(), moods = ld_pb_moods(), seven = (nsteps ? nsteps : 7) == 7, lo = pb_own_lo(),
+              hi = pb_own_hi();
+    uint32_t tot[2] = {0, 0}, own = 0, x;
+    int f, side = 0;
+    for (f = 0; f < PB_NFAM; f++)
+        tot[pb_western(pb_fam(f))] += (uint32_t)xp_w(p, f, job, cj, len, band, moods, seven);
+    for (f = lo; f < hi; f++)
+        own += (uint32_t)xp_w(p, f, job, cj, len, band, moods, seven);
+    if (!tot[0] && !tot[1] && !own)
+        return -1;
+    x = pb_draw_own(seq_rand(&xp_rng), tot, own, moods, &side);
+    for (f = side == 2 ? lo : 0; f < (side == 2 ? hi : PB_NFAM); f++) {
+        const int w = side == 2 || pb_western(pb_fam(f)) == side ? xp_w(p, f, job, cj, len, band, moods, seven) : 0;
+        if (x < (uint32_t)w)
+            return f;
+        x -= (uint32_t)w;
     }
     return -1;
 }
@@ -4355,15 +4533,18 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
 {
     xp_t *X = &xp[p];
     int form = xp_form(X->lvl, ld_level()), e;
-    if (!PB_FAM[f].n[form])
+    if (!pb_fam(f)->n[form])
         form = PB_F_IDEA;
     e = pb_render(f, form, X->off, X->dur, X->mk, XP_MAX);
     if (e <= 0)
         return 0;
-    X->fam = (int16_t)f;
+    X->fam = (int32_t)f;
     X->form = (uint8_t)form;
     X->n = (uint8_t)e;
     X->oct = 0;
+    X->shift = en_s2oct_shift;                   /* (a section change during the phrase moves Sequence 2's octave for
+                                                  * the loop and the next phrase, not this one: it plays where it was
+                                                  * fitted, never clipped) */
     if (p != PB_DRUMS) {                         /* (the whole phrase an octave up or down if the part's register
                                                   * would clip it, on any chord root: its shape kept) */
         int i, lo = 999, hi = -999;
@@ -4381,7 +4562,7 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
     X->e = X->left = 0;
     X->ans = (uint8_t)ans;
     X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
-    X->recent[X->ri] = (int16_t)f;
+    X->recent[X->ri] = (int32_t)f;
     X->ri = (uint8_t)((X->ri + 1) & 7);
     X->count++;
     if (ans)
@@ -4390,7 +4571,7 @@ static int xp_start(int p, int f, int ans)       /* part p plays family f now (a
     en_xp_phr[p]++;
     if (ans)
         en_xp_ans[p]++;
-    en_xp_fam[p] = (int16_t)f;
+    en_xp_fam[p] = (int32_t)f;
     en_xp_form[p] = (uint8_t)form;
     en_xp_lvl[p] = X->lvl;
     en_xp_isans[p] = (uint8_t)ans;
@@ -4412,7 +4593,7 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
     ld_motif_t m;
     xp_t *X = &xp[PB_LEAD];
     const int r = ld_cdeg(0), ns = nsteps ? nsteps : 7, want = xp_form(X->lvl, ld_level());
-    const int form = PB_FAM[f].n[want] ? want : PB_F_IDEA;
+    const int form = pb_fam(f)->n[want] ? want : PB_F_IDEA;
     int i, lo = 999, hi = -999, sh = 0, last = -1;
     if (!ld_pb_fill(&m, f, form, -99))
         return 0;
@@ -4443,7 +4624,7 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
     ld_pbphr = 2;
     ld_i = ld_left = 0;
     X->lvl = (uint8_t)(form == PB_F_RESTRAINED ? 0 : form == PB_F_INTENSE ? 2 : 1);
-    X->recent[X->ri] = (int16_t)f;
+    X->recent[X->ri] = (int32_t)f;
     X->ri = (uint8_t)((X->ri + 1) & 7);
     X->count++;
     X->answers++;
@@ -4451,14 +4632,14 @@ static int xp_lead_answer(int f)                 /* the Lead's answer to another
 #ifdef EN_HOST
     en_xp_phr[PB_LEAD]++;
     en_xp_ans[PB_LEAD]++;
-    en_xp_fam[PB_LEAD] = (int16_t)f;
+    en_xp_fam[PB_LEAD] = (int32_t)f;
     en_xp_form[PB_LEAD] = (uint8_t)form;
     en_xp_lvl[PB_LEAD] = X->lvl;
     en_xp_dir[PB_LEAD] = (uint8_t)desktop_role;
     en_xp_start[PB_LEAD] = sixteenth;
     en_lead_plan_n = ld_n;
     en_lead_plan_pb = 3;
-    en_lead_plan_fam = (int16_t)f;
+    en_lead_plan_fam = (int32_t)f;
     en_lead_plan_dir = (uint8_t)desktop_role;
     en_lead_plan_tick = sixteenth;
     for (i = 0; i < ld_n; i++)
@@ -4517,7 +4698,7 @@ static void xp_answer_due(void)                  /* the waiting call answered no
 static void xp_end(int p)                        /* part p's phrase done: a call offered to another part */
 {
     static const uint8_t CH[8] = {25, 15, 0, 40, 15, 50, 35, 50};   /* (the Lead's: left unanswered, by job) */
-    const int job = PB_FAM[xp[p].fam].job, ans = xp[p].ans;
+    const int job = pb_fam(xp[p].fam)->job, ans = xp[p].ans;
     xp_stop(p);
     if (ans || p == PB_DRUMS || job == PB_J_ANSWER || job == PB_J_ARRIVAL || job == PB_J_WITHDRAWAL)
         return;
@@ -4557,7 +4738,7 @@ static void xp_window(void)                      /* a bar line: the parts' phras
             f = xp_pick(PB_DRUMS, j, -1, 0);
             if (f < 0)
                 f = xp_pick(PB_DRUMS, -1, -1, 0);
-            if (f >= 0 && PB_FAM[f].job != PB_J_TRANSITION)
+            if (f >= 0 && pb_fam(f)->job != PB_J_TRANSITION)
                 xp_start(PB_DRUMS, f, 0);
         }
     } else if ((at == 32 || at == 48) && xp_can(PB_DRUMS) && xp[PB_DRUMS].fam < 0 &&
@@ -4608,7 +4789,7 @@ int en_desktop_part_motif(int f, int form, int8_t *off, uint8_t *dur)   /* (a te
                                                   * plays it now, up to 32 entries; 0 if none) */
 {
     uint8_t mk[XP_MAX];
-    const int e = f >= 0 && f < PB_NFAM && form >= 0 && form < PB_NFORMS && PB_FAM[f].n[form]
+    const int e = f >= 0 && f < pb_total() && form >= 0 && form < PB_NFORMS && pb_fam(f)->n[form]
                       ? pb_render(f, form, off, dur, mk, XP_MAX) : 0;
     return e < 0 ? 0 : e;
 }
@@ -4624,7 +4805,8 @@ static int xp_seq_note(int l, int *vel)          /* the note a sequence's phrase
         return -1;
     d = X->now + (tr == 2 ? 0 : ld_cdeg(0)) + (mvm & EN_MV_TRANSPOSE ? 3 : 0);   /* (over the chord root, as the
                                                   * loop is: Transpose's setting; BERLIN's Transpose held) */
-    n = xp_semis(l ? PB_BASS : PB_ACCOMP, d) + 12 * X->oct + (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);
+    n = xp_semis(l ? PB_BASS : PB_ACCOMP, d) + 12 * X->oct + (l ? 12 * (X->shift - en_s2oct_shift) : 0) +
+        (!l && fxm >> EN_FX_OCTAVE & 1u ? 12 : 0);
     n = n < 24 ? 24 : n > 108 ? 108 : n;
     *vel = (X->nmk & PB_ACCENT) || ((X->now % (nsteps ? nsteps : 7)) + (nsteps ? nsteps : 7)) % (nsteps ? nsteps : 7) == 0 ? 120 : 120 - 86 * par[P_SACCENT] / 100;
 #ifdef EN_HOST
@@ -5953,11 +6135,7 @@ static void apply(int p, int v)
     }
 }
 
-static int deg_dim(int d)                       /* the scale's chord on degree d has a diminished fifth */
-{
-    int t[3], n = stack(pool, 0, d, t, 3);
-    return n >= 3 && (t[2] - t[0] + 12) % 12 == 6;
-}
+
 static void pool_set(uint32_t p)
 {
     int k, prev = 0, moved = 0;
@@ -5965,11 +6143,12 @@ static void pool_set(uint32_t p)
     scale_set();
     ld_cut();                                    /* (the Lead's phrase in flight was in the old scale) */
     /* the walk's slots follow the scale, as degrees; one the new scale has no room for, or that lands on a
-     * diminished chord (which the walk never plays), or repeats the slot before, is walked again from that one */
+     * diminished or augmented chord (which the walk never plays), or repeats the slot before, is walked again from
+     * that one */
     for (k = 0; k < EN_NPROG && nsteps; k++)
         if (slot_walk(k)) {
             int raw = par[P_CR0 + k] - 1, d = raw % nsteps;
-            if (raw >= nsteps || deg_dim(d) || (k > 0 && slot_walk(k - 1) && d == prev)) {
+            if (raw >= nsteps || deg_odd(d) || (k > 0 && slot_walk(k - 1) && d == prev)) {
                 d = walk_from(prev);
                 slot_walk_set(k, d);
                 moved = 1;

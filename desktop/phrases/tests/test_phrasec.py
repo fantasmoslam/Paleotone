@@ -64,6 +64,12 @@ expect("id's part and job must match", text(fid="bass.statement.t-01"), "must ma
 expect("unknown part", text(fid="horn.statement.t-01", part="horn"), "is not <part>")
 expect("unknown job", text(fid="lead.ending.t-01", job="ending"), "job 'ending'")
 expect("unknown mood", text(mood="happy"), "mood must be")
+expect("the western mood (the western scenes' families)", text(mood="western grand"), None)
+expect("a bass length off the eighths", text(fid="bass.statement.t-01", part="bass", idea="0/3 0/1 0/4 4/8",
+       answer="0/4 2/4 0/8", restrained="0/8 4/8", intense="0/2 0/2 4/4 2/4 4/4"), "the sequences step in eighths")
+expect("an accompaniment length off the eighths", text(fid="accomp.statement.t-01", part="accomp",
+       idea="4/1 4/1 4/2 2/4 4/8", answer="4/4 2/4 0/8", restrained="4/8 2/8", intense="4/2 4/2 2/4 4/4 7/4"),
+       "the sequences step in eighths")
 expect("unknown tempo", text(tempo="presto"), "tempo must be")
 expect("answers must be jobs", text(answers="call"), "answers must be jobs")
 expect("unknown line", text(extra="colour red"), "unknown line")
@@ -119,6 +125,9 @@ expect("10 drums keep the rules", text(**D), None)
 expect("10 the first hit on beat 1", text(**dict(D, idea="r/4 B/4 g/4 B/4")), "not on beat 1")
 expect("10 a transition may start late", text(**dict(D, fid="drums.transition.t-01", job="transition",
                                                     idea="r/8 g/2 g/2 h/2 B/2")), None)
+expect("10 a fill's forms all as long as its idea", text(**dict(D, fid="drums.transition.t-01", job="transition",
+                                                    intense="B/2 g/2 g/2 g/2 h/2 g/2 B/2 B/2 B/16")),
+       "every form as long as its 'idea'")
 expect("10 a drum idea fills a bar", text(**dict(D, idea="B/4 g/4 B/4")), "fills one bar or two")
 expect("10 drums take B g h t", text(**dict(D, idea="B/4 0/4 g/4 B/4")), "drums take B g h t")
 expect("10 drum hits must grow", text(**dict(D, intense="B/4 g/4 B/8")), "drums:")

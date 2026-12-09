@@ -82,7 +82,7 @@ static class Tests {
   Engine.pc_des_slot_set(0,e.Id);Engine.pc_des_slot_set(1,e.Id);ok(Engine.pc_des_slot_get(0)==e.Id&&Engine.pc_des_slot_get(1)==e.Id,"the slots hold the designed creature");
   int c0=Engine.pc_des_calls(0),o0=Engine.pc_des_calls(1);Engine.pc_play(1);float sp=Render(44100*90);Engine.pc_play(0);
   ok(Engine.pc_des_calls(0)-c0>=2,"the designed creature called in 90 s ("+(Engine.pc_des_calls(0)-c0)+" calls)");ok(Engine.pc_des_calls(1)==o0,"calls one at a time ("+(Engine.pc_des_calls(1)-o0)+" over another)");ok(sp>1e-4f,"the scene audible");
-  var data=new byte[Engine.pc_save_size()];ok(Engine.pc_save(data,data.Length)==data.Length&&data[4]==15,"saved as v15");Engine.pc_init();ok(Engine.pc_load(data,data.Length)==0&&Engine.pc_des_slot_get(0)==e.Id&&Engine.pc_des_slot_get(1)==e.Id,"the designed slots kept by name");
+  var data=new byte[Engine.pc_save_size()];ok(Engine.pc_save(data,data.Length)==data.Length&&data[4]==16,"saved as v16");Engine.pc_init();ok(Engine.pc_load(data,data.Length)==0&&Engine.pc_des_slot_get(0)==e.Id&&Engine.pc_des_slot_get(1)==e.Id,"the designed slots kept by name");
   // Audition: take 1 on its own through the master level, the transport stopped, ending by itself
   Engine.pc_init();Engine.pc_master(2048);Render(4410);Engine.pc_des_audition(e.Id,0);ok(Engine.pc_des_auditioning()==e.Id,"Audition started");float ap=Render(44100/2);
   if(takes.Length==3){float want=PeakOf(takes[0])*2048f/4096f;ok(Math.Abs(ap-want)<=0.05f*want,"Audition plays take 1 at the master level (peak "+ap+", the take's x 0.5 "+want+")");
@@ -94,7 +94,7 @@ static class Tests {
   if(fails.Count>0)throw new Exception("designed creatures: "+fails.Count+" failed: "+string.Join("; ",fails.ToArray()));
   log.AppendLine("PASS: designed creatures: the folder, a generated 48 kHz WAV imported (resampled, channels, loud events), three takes rendered the same twice, cached and reused, Changed after an edit, calling in a scene one at a time, kept by name, Audition, the mic list.");}
  public static int Run(string dir){Directory.CreateDirectory(dir);var log=new StringBuilder();try{
-  Engine.pc_init();Check(Engine.pc_scene_count()==30,"30 scenes (the 20 factory scenes and the ten with palettes)");Check(Engine.pc_playing()==0,"silent transport on startup");
+  Engine.pc_init();Check(Engine.pc_scene_count()==42,"42 scenes (the 20 factory scenes, the ten with palettes and the twelve western)");Check(Engine.pc_playing()==0,"silent transport on startup");
   for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);float p=Render(44100*3);Check(p>.0001,"scene audible "+i);Engine.pc_play(0);log.AppendLine("scene "+i+" "+Engine.SceneName(i)+" peak "+p);}
   Engine.pc_scene(2);Engine.pc_planner_set(0,1);Engine.pc_planner_set(5,12345);string a=Plan();Engine.pc_planner_set(5,12345);Check(a==Plan(),"reproducible lookahead");
   Check(Engine.pc_plan_count()>30,"nonempty developed plan");int prior=-1;
@@ -119,16 +119,18 @@ static class Tests {
   Engine.pc_bank_set(0,75);Engine.pc_bank_set(1,40);Engine.pc_bank_set(2,60);Engine.pc_bank_set(3,25);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save bank");
   Engine.pc_init();for(int p=0;p<4;p++)Check(Engine.pc_bank_get(p)==0,"a new project's phrase bank "+p+" is off");Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_bank_get(0)==75&&Engine.pc_bank_get(1)==40&&Engine.pc_bank_get(2)==60&&Engine.pc_bank_get(3)==25,"every part's phrase bank persisted");
   for(int p=1;p<4;p++)Engine.pc_bank_set(p,0);
+  Check(Engine.pc_bank_own(-1)>0,"the scenes' own phrase families are built into the engine ("+Engine.pc_bank_own(-1)+")");
+  for(int i=0;i<Engine.pc_scene_count();i++)Check(Engine.pc_bank_own(i)>0,"scene "+i+" has phrase families of its own");
   Engine.pc_bank_set(0,100);int banked=0;
   for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*3)>.0001,"directed scene audible "+i);banked+=Engine.pc_bank_stat(1);Engine.pc_play(0);}
   Check(banked>0,"the Lead takes ideas from the phrase bank");Engine.pc_bank_set(0,0);
-  log.AppendLine("PASS: conductor and Lead bank persisted; all thirty directed scenes finite, bounded and audible with the bank on ("+banked+" bank ideas).");
+  log.AppendLine("PASS: conductor and Lead bank persisted; all "+Engine.pc_scene_count()+" directed scenes finite, bounded and audible with the bank on ("+banked+" bank ideas).");
   // Every part's bank on: each scene twenty seconds (a window the Conductor gives a sequence comes by then).
   int[] taken=new int[4];for(int p=0;p<4;p++)Engine.pc_bank_set(p,100);
   for(int i=0;i<Engine.pc_scene_count();i++){Engine.pc_scene(i);Engine.pc_play(1);Check(Render(44100*20)>.0001,"every bank on: scene audible "+i);for(int p=1;p<4;p++)taken[p]+=Engine.pc_bank_stat(20+p);taken[0]+=Engine.pc_bank_stat(20);Engine.pc_play(0);}
   Check(taken[1]+taken[2]>0,"the sequences play phrases from their banks");Check(taken[3]>0,"the Skin drums play phrases from their bank");
   for(int p=0;p<4;p++)Engine.pc_bank_set(p,0);
-  log.AppendLine("PASS: every part's phrase bank persisted; all thirty scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
+  log.AppendLine("PASS: every part's phrase bank persisted; all "+Engine.pc_scene_count()+" scenes finite, bounded and audible with every bank on (bass "+taken[1]+", accompaniment "+taken[2]+", drums "+taken[3]+" phrases; the Lead's answers "+taken[0]+").");
   // The creature cast: a new project has each scene's own and Answers 40; a project keeps a scene's choice and Answers;
   // Return to classic's clear empties every scene.
   Engine.pc_init();Check(Engine.pc_answers_get()==40&&Engine.pc_cast_get(1)>=0,"a new project's cast");Engine.pc_scene(4);Engine.pc_cast_set(1,Engine.pc_creature_count()-1);Engine.pc_cast_set(2,-1);Engine.pc_answers_set(65);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length,"save cast");
@@ -136,9 +138,13 @@ static class Tests {
   for(int k=0;k<Engine.pc_creature_count();k++)Check(!string.IsNullOrEmpty(Engine.CreatureName(k))&&Engine.CreatureName(k).Length<=9,"creature name "+k);Check(Engine.pc_creature_count()==43&&Engine.CreatureName(42)=="Big Rex","43 creatures: Classic's 20, Layered SAURUS 2's 22, then Big Rex");
   Engine.pc_cast_clear();Check(Engine.pc_cast_get(1)==-1&&Engine.pc_cast_get(2)==-1&&Engine.pc_answers_get()==0,"Return to classic clears the cast");Engine.pc_scene(0);Check(Engine.pc_cast_get(1)==-1,"Return to classic clears every scene's cast");
   log.AppendLine("PASS: the creature cast persisted per scene, Answers per project; Return to classic clears them.");
+  // Each scene's beat its own, any of the 38, kept with the project (v16, 9 December 2026: all 42, the western twelve too).
+  {Engine.pc_init();Engine.pc_scene(36);int own36=Engine.pc_beat();int[] sc={5,25,35,41};int[] bt={2,20,30,Engine.pc_beat_count()-1};for(int k=0;k<sc.Length;k++){Engine.pc_scene(sc[k]);Engine.pc_beat_set(bt[k]);}Engine.pc_scene(2);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==16,"save beats (version 16)");
+   Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0,"load beats");for(int k=0;k<sc.Length;k++){Engine.pc_scene(sc[k]);Check(Engine.pc_beat()==bt[k],"scene "+(sc[k]+1)+"'s beat persisted");}Engine.pc_scene(36);Check(Engine.pc_beat()==own36,"a western scene left alone keeps its own beat");
+   log.AppendLine("PASS: every scene's beat kept with the project (version 16), the western scenes' and the PC beats too.");}
   // SAURUS's controls: the voice's own in a new project; a project keeps each scene's (v9 and on), the scene's creature's with
   // the Drone's; Reset scene brings the voice's own back.
-  {Engine.pc_init();int dv=Engine.pc_voice_param(0);Engine.pc_scene(5);Engine.pc_set(dv,Engine.pc_max(dv)-1);   /* (the Sauropod, before the Drone's Surge) */Check(Engine.pc_saurus_active(0)!=0&&Engine.pc_saurus_custom(0,1)==0&&Engine.pc_saurus_get(0,0)==14,"Sauropod's own SAURUS controls");Engine.pc_saurus_set(0,1,20);Engine.pc_saurus_set(0,12,-30);Engine.pc_saurus_set(4,6,9);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==15,"save SAURUS");
+  {Engine.pc_init();int dv=Engine.pc_voice_param(0);Engine.pc_scene(5);Engine.pc_set(dv,Engine.pc_max(dv)-1);   /* (the Sauropod, before the Drone's Surge) */Check(Engine.pc_saurus_active(0)!=0&&Engine.pc_saurus_custom(0,1)==0&&Engine.pc_saurus_get(0,0)==14,"Sauropod's own SAURUS controls");Engine.pc_saurus_set(0,1,20);Engine.pc_saurus_set(0,12,-30);Engine.pc_saurus_set(4,6,9);data=new byte[Engine.pc_save_size()];Check(Engine.pc_save(data,data.Length)==data.Length&&data[4]==16,"save SAURUS");
    Engine.pc_init();Check(Engine.pc_load(data,data.Length)==0&&Engine.pc_scene_current()==5&&Engine.pc_saurus_get(0,1)==20&&Engine.pc_saurus_get(0,12)==-30&&Engine.pc_saurus_get(4,6)==9&&Engine.pc_saurus_custom(5,6)==0,"SAURUS persisted");Engine.pc_scene(6);Check(Engine.pc_saurus_custom(0,1)==0,"SAURUS kept per scene");Engine.pc_scene(5);Engine.pc_tool_action(4);Check(Engine.pc_saurus_custom(0,1)==0,"Reset scene did not bring the voice's own SAURUS controls back");Check(Engine.SaurusText(0,0,14)=="TUNED"&&Engine.SaurusText(0,10,5)=="1/4","SAURUS value text");
    log.AppendLine("PASS: SAURUS's controls: the voice's own, kept per scene in the project (the creatures' too), back to the voice's own on Reset scene.");}
   // The instruments modelled on recordings (the last voices of the Drone, Sequence, Lead and Sequence 2 lists; on the
@@ -160,7 +166,7 @@ static class Tests {
     Engine.pc_set(lp,Engine.pc_plug_voice(2));Check(Engine.ValueText(lp,Engine.pc_plug_voice(2)).IndexOf("NightClaw",StringComparison.OrdinalIgnoreCase)>=0,"the Lead names the plugin: "+Engine.ValueText(lp,Engine.pc_plug_voice(2)));
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100);Engine.pc_note(57,0);Engine.pc_play(0);Render(4410);Check(on>.001f,"the plugin plays on the Lead ("+on+")");   /* (letting go, tails and every control: test_plugins.c) */
     Engine.pc_plug_gain_set(2,-6);Engine.pc_plug_bend_set(2,12);
-    var pd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(pd,pd.Length)==pd.Length&&pd[4]==15,"save with a plugin");Engine.pc_plug_clear(2);Engine.pc_set(lp,0);
+    var pd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(pd,pd.Length)==pd.Length&&pd[4]==16,"save with a plugin");Engine.pc_plug_clear(2);Engine.pc_set(lp,0);
     Check(Engine.pc_load(pd,pd.Length)==0&&Engine.pc_plug_status(2)==1&&Engine.pc_get(lp)==Engine.pc_plug_voice(2)&&Engine.pc_plug_gain_get(2)==-6&&Engine.pc_plug_bend_get(2)==12,"the plugin and its settings persisted");
     Engine.pc_plug_clear(2);Engine.pc_set(lp,0);log.AppendLine("PASS: a VST3 instrument on the Lead's slot: loads, plays, saved with its settings; a missing one says why.");}
    else log.AppendLine("No qa\\NightClaw Test Synth.vst3 beside the exe: the plugin playback test skipped (the slots and a missing plugin checked).");}
@@ -180,10 +186,10 @@ static class Tests {
      Check(nd>0&&Engine.PlugPreset(0,Path.Combine(dy,"Ocean Floor Pad.fxp"))==0&&Engine.PlugPatch(0)=="Ocean Floor Pad","one of Dylan's presets on the Drone: "+Engine.PlugPatch(0));}
     {for(int t=0;t<4;t++)Check(Engine.pc_plug_trim(t)>-998,"track "+t+"'s patch level measured ("+Engine.pc_plug_trim(t)+")");   /* (22 November 2026: the patches' levels evened) */
      double tr=Engine.pc_plug_trim(0);Check(Engine.pc_plug_level_on()==1,"levels evened by default");
-     Engine.pc_plug_level_on_set(0);var lvd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(lvd,lvd.Length)==lvd.Length&&lvd[4]==15,"save with the levels switched off");
+     Engine.pc_plug_level_on_set(0);var lvd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(lvd,lvd.Length)==lvd.Length&&lvd[4]==16,"save with the levels switched off");
      Engine.pc_plug_level_on_set(1);Check(Engine.pc_load(lvd,lvd.Length)==0&&Engine.pc_plug_level_on()==0&&Math.Abs(Engine.pc_plug_trim(0)-tr)<0.05,"the levels' switch and the Drone's trim kept ("+Engine.pc_plug_trim(0)+", was "+tr+")");
      Check(Engine.pc_plug_octave_get(3)==1&&Engine.pc_plug_octave_get(0)==0&&Engine.pc_plug_octave_get(2)==0,"Sequence 2 an octave up, the others as written ("+Engine.pc_plug_octave_get(3)+")");   /* (25 November 2026: each track's octave) */
-     Engine.pc_plug_octave_set(3,-1);var ocd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(ocd,ocd.Length)==ocd.Length&&ocd[4]==15,"save with Sequence 2 at -1");
+     Engine.pc_plug_octave_set(3,-1);var ocd=new byte[Engine.pc_save_size()];Check(Engine.pc_save(ocd,ocd.Length)==ocd.Length&&ocd[4]==16,"save with Sequence 2 at -1");
      Engine.pc_plug_octave_set(3,2);Check(Engine.pc_load(ocd,ocd.Length)==0&&Engine.pc_plug_octave_get(3)==-1&&Engine.pc_plug_trim(3)>-998,"Sequence 2's octave kept ("+Engine.pc_plug_octave_get(3)+")");Engine.pc_plug_octave_set(3,1);
      Engine.pc_plug_level_on_set(1);Engine.SurgeStart(sp);}
     Engine.pc_play(1);Engine.pc_note(57,1);float on=Render(44100*2);Engine.pc_note(57,0);Engine.pc_play(0);Render(44100);Check(on>.001f,"Surge plays on the Lead ("+on+")");

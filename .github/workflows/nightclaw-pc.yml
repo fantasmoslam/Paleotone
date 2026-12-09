@@ -36,6 +36,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: The scenes' own phrase families, packed as the engine builds them in (every family checked against the bank's rules; about 90 s)
+        run: |
+          mkdir -p build/host
+          python3 desktop/phrases/phrasec.py pack --out build/phrases.bin
       - name: Host checks (expression at rest matches the approved Lead; firmware and desktop golden renders)
         run: |
           mkdir -p build/host
@@ -47,12 +51,14 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -DEN_HOST -Ifirmware/src/dsp -o build/host/golden tests/host/golden_test.c firmware/src/dsp/amb.c build/host/pt.o -lm
           build/host/golden tests/host/golden.txt
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Werror -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/golden_desktop tests/host/golden_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
-          build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's thirty scenes, the ten with palettes too)
+          build/host/golden_desktop tests/host/golden_desktop.txt   # (the desktop's forty-two scenes, the ten with palettes and the twelve western too)
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_midi_out desktop/test_midi_out.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_midi_out   # (every scene's notes out on MIDI, each let go; STAMPEDE's held Sequence 2 notes too)
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_scales desktop/test_scales.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_scales   # (harmonic minor and Phrygian dominant: pools, chords, the walk in every mode, notes in the scale)
       - name: Modelled instruments (every list, in tune, every control; the whole-instrument levels and let-go)
         run: |
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_models desktop/test_models.c desktop/pc_engine.c desktop/pb_data.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
           build/host/test_models
           gcc -DEN_LEGACY_TEST_BANK -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/twr_voice_desktop tests/host/twr_voice_test.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/twr_voice_desktop 3
@@ -62,7 +68,7 @@ jobs:
           build/host/wild_desktop
           gcc -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_calls desktop/test_calls.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_calls
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_saurus desktop/test_saurus.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_saurus desktop/test_saurus.c desktop/pc_engine.c desktop/pb_data.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
           build/host/test_saurus   # (SAURUS's controls on the dinosaur voices and the creature calls: every control, the LFO's timing, live, others untouched, the cast's slots, scenes, v9)
       - name: SAURUS creature designer (the importer, layers, call shape and render on generated signals; designed creatures in the scenes; no audio in git)
         run: |
@@ -70,28 +76,33 @@ jobs:
           gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -fPIC -fvisibility=hidden -o build/host/libthroat.so desktop/saurus/throat_module.c firmware/src/pt/pt.c -lm
           gcc -O2 -std=c99 -Wall -Wextra -DEN_DESKTOP -o build/host/test_designer desktop/test_designer.c desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o build/host/ptd.o -ldl -lm
           build/host/test_designer "$RUNNER_TEMP/designer" build/host/libthroat.so
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_designer_play desktop/test_designer_play.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_designer_play desktop/test_designer_play.c desktop/pc_engine.c desktop/pb_data.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
           build/host/test_designer_play   # (whole takes at their own pitch, never the same twice, the calls' controls, one at a time, saved by name, Audition)
       - name: VST3 plugins on the melodic tracks (the host with a test instrument; a slot through the whole Lead; every track on its own; projects keep them)
         run: |
           mkdir -p "build/host/plug/NightClaw Test Synth.vst3/Contents/x86_64-linux"
           gcc -std=gnu99 -O2 -Wall -Wextra -shared -fPIC -fvisibility=hidden -Idesktop/vst3 -o "build/host/plug/NightClaw Test Synth.vst3/Contents/x86_64-linux/NightClaw Test Synth.so" desktop/vst3/test_synth.c -lm
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_plugins desktop/test_plugins.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_plugins desktop/test_plugins.c desktop/pc_engine.c desktop/pb_data.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
           build/host/test_plugins "build/host/plug/NightClaw Test Synth.vst3"
       - name: The Skins' PC beats (all 24 play, the trip-hop six swung, the rest straight; scenes and projects keep them)
         run: |
-          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_beats desktop/test_beats.c desktop/pc_engine.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
+          gcc -O2 -ffp-contract=off -std=gnu99 -Wall -Wextra -Wno-unused-function -Wno-misleading-indentation -Wno-format-truncation -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -Idesktop -o build/host/test_beats desktop/test_beats.c desktop/pc_engine.c desktop/pb_data.c desktop/vst_host.c firmware/src/dsp/amb.c build/host/ptd.o desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c build/host/sd_decode.o -ldl -lm
           build/host/test_beats
       - name: Phrase bank (the format's checker and compiler; the bank keeps every rule; the instrument profiles current)
         run: |
           python3 desktop/phrases/tests/test_phrasec.py
+          python3 desktop/phrases/tests/test_pack.py   # (the packed bank reads back as written; a bad one refused)
           python3 desktop/phrases/tests/test_pent.py   # (the engine's five-note reading is the checker's, note for note)
+          python3 desktop/phrases/western/prints.py check desktop/phrases/bank desktop/phrases/western/prints.txt   # (the western families: no run of seven notes from the recordings' leads)
+          python3 desktop/phrases/western/prints.py check desktop/phrases/gen desktop/phrases/western/prints.txt   # (and the western scenes' own families)
           gcc -O2 -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_profiles desktop/phrases/tests/test_profiles.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_profiles
-          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_bank desktop/phrases/tests/test_bank.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_bank desktop/phrases/tests/test_bank.c desktop/pb_data.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_bank   # (the bank wired into the Lead: its share, its families, its forms as taken)
-          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_parts desktop/phrases/tests/test_parts.c firmware/src/dsp/amb.c build/host/ptd.o -lm
+          build/host/test_bank pools   # (and with the scenes' own families loaded, as the app has them)
+          gcc -O2 -ffp-contract=off -std=c99 -Wall -Wno-unused-function -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o build/host/test_parts desktop/phrases/tests/test_parts.c desktop/pb_data.c firmware/src/dsp/amb.c build/host/ptd.o -lm
           build/host/test_parts   # (the bass's, accompaniment's and drums' banks, and the answers between parts)
+          build/host/test_parts pools
           sh desktop/phrases/profiles.sh --out build/profiles
           cmp build/profiles/phrase_profiles.h firmware/src/dsp/phrase_profiles.h   # (measured again: a voice changed means profiles.sh again)
           cmp build/profiles/profiles.md desktop/phrases/profiles.md

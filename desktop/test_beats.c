@@ -3,7 +3,7 @@
  * STOMP; the trip-hop DRIFT .. ASH, swung; the sparse EMBER .. MOSS; the laid-back AMBLE .. LOPE), on the taiko:
  *   each by name, each plays, none as another; the swung ones' off sixteenths late by their swing, every other hit on
  *     its sixteenth (the straight beats straight); a stop dropping a swung hit not yet played;
- *   each scene keeps its own beat, a hardware beat in a PC one's place; the project keeps them (v12 on); a v11 project
+ *   each scene keeps its own beat, a hardware beat in a PC one's place; the project keeps them (v16; v12 to v15 in a part of their own); a v11 project
  *     opens on its own beats; a project saved with a Surge kit (step 4's) opens, its beats kept; damaged parts refused;
  *     Reset scene its own beat back.
  *   gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o ptd.o
@@ -17,6 +17,7 @@
 #include <math.h>
 #include "amb.h"
 #include "../firmware/src/dsp/taiko_rhythm.h"
+#include "test_files.h"
 
 void pc_init(void); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int); int pc_load(const uint8_t *, int);
 void pc_panic(void); void pc_scene(int); void pc_play(int); void pc_render(float *, int); void pc_tool_action(int);
@@ -155,21 +156,8 @@ static void swing(void)
            "straight; a stop drops a swung hit waiting\n");
 }
 
-static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
-static void seal(uint8_t *d, uint32_t ver, int len)
-{
-    uint32_t h;
-    memcpy(d + 4, &ver, 4);
-    memcpy(d + 8, &len, 4);
-    h = fnv(d + 16, len - 16);
-    memcpy(d + 12, &h, 4);
-}
-static void put32(uint8_t *d, uint32_t v) { d[0] = (uint8_t)v, d[1] = (uint8_t)(v >> 8), d[2] = (uint8_t)(v >> 16), d[3] = (uint8_t)(v >> 24); }
-static uint8_t file[1 << 22], file2[1 << 22];
-#define LVL (12 + 4 * (8 + 4 * EN_NPIECES))          /* (v13's patch levels' part: pc_plugins.c lv_size) */
-#define OCT (8 + 4 * (8 + 4 * EN_NPIECES))           /* (v14's octaves' part: pc_plugins.c oc_size) */
-#define DES (8 + 12 * EN_NPIECES)                    /* (v15's designed creatures' part, last, none set: pc_designer.c) */
-static int part_at(const uint8_t *d, int n)      /* (the beats' part's offset in a v12, v13 or v14 file) */
+static uint8_t file[1 << 22], file2[1 << 22], old[1 << 22];
+static int part_at(const uint8_t *d, int n)      /* (the beats' part's offset in a v12 to v15 file) */
 {
     int i;
     for (i = n - 8; i > 16 && memcmp(d + i, "NCKT", 4); i--)
@@ -178,7 +166,7 @@ static int part_at(const uint8_t *d, int n)      /* (the beats' part's offset in
 }
 static void project(void)
 {
-    int n, n2, off, cut, i;
+    int n, n2, no, off, cut, i, ver;
     pc_init();
     pc_scene(0);
     pc_beat_set(17);
@@ -198,38 +186,54 @@ static void project(void)
     CHECK(pc_beat() == 5, "the hardware beat not kept over the PC one (%d)", pc_beat());
     pc_beat_set(38), pc_beat_set(-1);
     CHECK(pc_beat() == 5, "a beat past the list taken (%d)", pc_beat());
+    pc_scene(40);                                 /* (a western scene: a PC beat of its own) */
+    pc_beat_set(30);
     pc_scene(0);
     n = pc_save(file, sizeof file);
-    CHECK(file[4] == 15, "saved as version %d", file[4]);
+    CHECK(file[4] == 16, "saved as version %d", file[4]);
     pc_init();
-    CHECK(pc_load(file, n) == 0 && pc_beat() == 17, "v15: scene 0's beat %d, not 17", pc_beat());
+    CHECK(pc_load(file, n) == 0 && pc_beat() == 17, "v16: scene 0's beat %d, not 17", pc_beat());
     pc_scene(1);
-    CHECK(pc_beat() == 37, "v15: scene 1's beat %d, not 37", pc_beat());
+    CHECK(pc_beat() == 37, "v16: scene 1's beat %d, not 37", pc_beat());
     pc_scene(2);
-    CHECK(pc_beat() == 3, "v15: scene 2's beat %d, not 3", pc_beat());
+    CHECK(pc_beat() == 3, "v16: scene 2's beat %d, not 3", pc_beat());
+    pc_scene(3);
+    CHECK(pc_beat() == 5, "v16: scene 3's beat %d, not 5", pc_beat());
+    pc_scene(40);
+    CHECK(pc_beat() == 30, "v16: scene 40's beat %d, not 30", pc_beat());
     pc_scene(1);
     pc_tool_action(4);                            /* (Reset scene) */
     CHECK(pc_beat() < 14, "Reset scene kept the PC beat (%d)", pc_beat());
+    for (ver = 12; ver <= 15; ver++) {            /* (v12 to v15: the PC beats in their own part, thirty scenes) */
+        no = as_old(file, n, ver, old);
+        pc_init();
+        CHECK(pc_load(old, no) == 0 && pc_beat() == 17, "v%d: scene 0's beat %d, not 17", ver, pc_beat());
+        pc_scene(1);
+        CHECK(pc_beat() == 37, "v%d: scene 1's beat %d, not 37", ver, pc_beat());
+        pc_scene(3);
+        CHECK(pc_beat() == 5, "v%d: scene 3's beat %d, not 5", ver, pc_beat());
+        pc_scene(40);
+        CHECK(pc_beat() == en_piece_beat(40), "v%d: scene 40 (not in the file) beat %d, not its own", ver, pc_beat());
+    }
     {   /* v11: no beats' part, every scene its own beat */
         pc_init();
         pc_beat_set(16);
         n2 = pc_save(file2, sizeof file2);
-        off = part_at(file2, n2);
-        seal(file2, 11u, off);
+        no = as_old(file2, n2, 11, old);
         pc_init();
         pc_beat_set(3);
-        CHECK(pc_load(file2, off) == 0 && pc_beat() < 14, "a v11 project: beat %d", pc_beat());
+        CHECK(pc_load(old, no) == 0 && pc_beat() < 14, "a v11 project: beat %d", pc_beat());
     }
-    {   /* a project saved with a Surge kit (step 4): scene 0 "Saloon", its Low drum's sound 10 bytes, beat 17 */
+    {   /* a project saved with a Surge kit (step 4, v12): scene 0 "Saloon", its Low drum's sound 10 bytes, beat 17 */
         static const char NAME[] = "Saloon";
         const int nl = (int)strlen(NAME);
-        off = part_at(file, n);
-        memcpy(file2, file, (size_t)off);
-        memcpy(file2 + off, file + off, 8);
+        no = as_old(file, n, 12, old);            /* (v12: the beats' part last) */
+        off = part_at(old, no);
+        memcpy(file2, old, (size_t)off);
+        memcpy(file2 + off, old + off, 8);
         i = off + 8;
         put32(file2 + i, (uint32_t)nl), memcpy(file2 + i + 4, NAME, (size_t)nl), i += 4 + nl;
-        memcpy(file2 + i, file + off + 8 + 4, (size_t)(n - DES - OCT - LVL - off - 12)), i += n - DES - OCT - LVL - off - 12;   /* (scene 0's beat on, as
-                                                  * saved; v12: no levels after) */
+        memcpy(file2 + i, old + off + 8 + 4, (size_t)(no - off - 12)), i += no - off - 12;   /* (scene 0's beat on) */
         {   /* scene 0's first drum: 10 bytes */
             const int at = off + 8 + 4 + nl + 4;
             memmove(file2 + at + 14, file2 + at + 4, (size_t)(i - at - 4));
@@ -240,35 +244,40 @@ static void project(void)
         CHECK(pc_load(file2, i) == 0 && pc_beat() == 17, "a project with a Surge kit: %d, beat %d", pc_load(file2, i), pc_beat());
         pc_scene(1);
         CHECK(pc_beat() == 37, "a project with a Surge kit: scene 1's beat %d", pc_beat());
-        n2 = i;
     }
     {   /* damaged parts refused */
         for (cut = 1; cut < 60; cut += 7) {
             memcpy(file2, file, (size_t)n);
-            seal(file2, 15u, n - cut);
-            CHECK(pc_load(file2, n - cut) != 0, "a v15 project %d bytes short opens", cut);
+            seal(file2, 16u, n - cut);
+            CHECK(pc_load(file2, n - cut) != 0, "a v16 project %d bytes short opens", cut);
         }
-        off = part_at(file, n);
-        memcpy(file2, file, (size_t)n);
+        no = as_old(file, n, 15, old);
+        for (cut = 1; cut < 60; cut += 7) {
+            memcpy(file2, old, (size_t)no);
+            seal(file2, 15u, no - cut);
+            CHECK(pc_load(file2, no - cut) != 0, "a v15 project %d bytes short opens", cut);
+        }
+        off = part_at(old, no);
+        memcpy(file2, old, (size_t)no);
         file2[off + 4] = 9;                       /* (9 scenes) */
-        seal(file2, 15u, n);
-        CHECK(pc_load(file2, n) != 0, "a beats' part of the wrong scene count opens");
-        memcpy(file2, file, (size_t)n);
+        seal(file2, 15u, no);
+        CHECK(pc_load(file2, no) != 0, "a beats' part of the wrong scene count opens");
+        memcpy(file2, old, (size_t)no);
         put32(file2 + off + 12, 3u);              /* (scene 0's PC beat: 3, a hardware one) */
-        seal(file2, 15u, n);
-        CHECK(pc_load(file2, n) != 0, "a PC beat of 3 opens");
-        memcpy(file2, file, (size_t)n);
+        seal(file2, 15u, no);
+        CHECK(pc_load(file2, no) != 0, "a PC beat of 3 opens");
+        memcpy(file2, old, (size_t)no);
         put32(file2 + off + 12, 38u);             /* (past the list) */
-        seal(file2, 15u, n);
-        CHECK(pc_load(file2, n) != 0, "a PC beat of 38 opens");
-        memcpy(file2, file, (size_t)n);
+        seal(file2, 15u, no);
+        CHECK(pc_load(file2, no) != 0, "a PC beat of 38 opens");
+        memcpy(file2, old, (size_t)no);
         put32(file2 + off + 16, 5u);              /* (a drum's sound with no kit) */
-        seal(file2, 15u, n);
-        CHECK(pc_load(file2, n) != 0, "a drum's sound with no kit opens");
+        seal(file2, 15u, no);
+        CHECK(pc_load(file2, no) != 0, "a drum's sound with no kit opens");
     }
-    (void)n2;
-    printf("ok: each scene its own beat, a hardware beat in a PC one's place; v15 keeps them; Reset scene; a v11 project "
-           "on its own beats; one saved with a Surge kit opens with its beats; damaged parts refused\n");
+    printf("ok: each scene its own beat, a hardware beat in a PC one's place; v16 keeps them in every scene, the western "
+           "ones too; v12 to v15 open with theirs; Reset scene; a v11 project on its own beats; one saved with a Surge kit "
+           "opens with its beats; damaged parts refused\n");
 }
 
 int main(void)

@@ -950,7 +950,9 @@ typedef struct {
     const uint8_t *sc[NPIECES];
     int sc_len[NPIECES];
 } plug_read;
-static int plug_parse(const uint8_t *d, int len, plug_read *out, int *used)   /* (used: its length, the kits' after) */
+static int plug_parse(const uint8_t *d, int len, int ns, plug_read *out, int *used)   /* (used: its length, the kits'
+                                                  * after; ns: the file's scenes, 30 before v16; the scenes it hasn't,
+                                                  * no sound kept) */
 {
     const uint8_t *const d0 = d, *e = d + len;
     int i, k;
@@ -980,10 +982,12 @@ static int plug_parse(const uint8_t *d, int len, plug_read *out, int *used)   /*
         if ((uint32_t)(e - d) < sl || (sl && !pl))
             return -1;
         out[i].state = sl ? d : 0, out[i].len = (int)sl, d += sl;
-        if (e - d < 4 || r32(d) != NPIECES)
+        if (ns > NPIECES || e - d < 4 || r32(d) != (uint32_t)ns)
             return -1;
         d += 4;
-        for (k = 0; k < NPIECES; k++) {
+        for (k = ns; k < NPIECES; k++)
+            out[i].sc[k] = 0, out[i].sc_len[k] = 0;
+        for (k = 0; k < ns; k++) {
             if (e - d < 4)
                 return -1;
             sl = r32(d), d += 4;
@@ -1019,7 +1023,7 @@ static void plug_apply(const plug_read *in)       /* (the app's thread, the lock
 /* ---- the project file's (v13), after the beats: "NCLV", the switch, the slot count, then each slot's trim and each
  * scene's (a tenth of a dB, -32768 not measured; the scene count first) */
 #define LV_UNSET -32768
-static int lv_size(void) { return 12 + NSLOT * (8 + 4 * NPIECES); }
+static int lv_size(int ns) { return 12 + NSLOT * (8 + 4 * ns); }   /* (ns: the scenes, NPIECES as written; 30 before v16) */
 static int32_t lv_word(float t) { return t > LV_NONE ? (int32_t)floorf(t * 10.0f + 0.5f) : LV_UNSET; }
 static void lv_write(uint8_t *d)
 {
@@ -1047,19 +1051,22 @@ static int lv_value(int32_t v, float *out)      /* (0: a trim in range, or not m
     *out = (float)v / 10.0f;
     return 0;
 }
-static int lv_parse(const uint8_t *d, int len, lv_read_t *out)   /* (checked whole: 0 good) */
+static int lv_parse(const uint8_t *d, int len, int ns, lv_read_t *out)   /* (checked whole: 0 good; the scenes the
+                                                  * file hasn't, not measured) */
 {
     int i, k;
-    if (len != lv_size() || memcmp(d, "NCLV", 4) || r32(d + 4) > 1u || r32(d + 8) != NSLOT)
+    if (ns > NPIECES || len != lv_size(ns) || memcmp(d, "NCLV", 4) || r32(d + 4) > 1u || r32(d + 8) != NSLOT)
         return -1;
     out->on = (int)r32(d + 4), d += 12;
     for (i = 0; i < NSLOT; i++) {
-        if (lv_value((int32_t)r32(d), &out->trim[i]) || r32(d + 4) != NPIECES)
+        if (lv_value((int32_t)r32(d), &out->trim[i]) || r32(d + 4) != (uint32_t)ns)
             return -1;
         d += 8;
-        for (k = 0; k < NPIECES; k++, d += 4)
+        for (k = 0; k < ns; k++, d += 4)
             if (lv_value((int32_t)r32(d), &out->sc[i][k]))
                 return -1;
+        for (k = ns; k < NPIECES; k++)
+            out->sc[i][k] = LV_NONE;
     }
     return 0;
 }
@@ -1084,7 +1091,7 @@ static void lv_apply(const lv_read_t *in)        /* (after plug_apply; 0: an old
 }
 /* ---- the project file's (v14), after the levels: "NCOC", the slot count, then each slot's octave and each scene's
  * (the scene count first) */
-static int oc_size(void) { return 8 + NSLOT * (8 + 4 * NPIECES); }
+static int oc_size(int ns) { return 8 + NSLOT * (8 + 4 * ns); }   /* (ns: the scenes, NPIECES as written; 30 before v16) */
 static void oc_write(uint8_t *d)
 {
     int i, k;
@@ -1108,19 +1115,22 @@ static int oc_value(uint32_t w, int8_t *out)      /* (0: an octave in range) */
     *out = (int8_t)v;
     return 0;
 }
-static int oc_parse(const uint8_t *d, int len, oc_read_t *out)   /* (checked whole: 0 good) */
+static int oc_parse(const uint8_t *d, int len, int ns, oc_read_t *out)   /* (checked whole: 0 good; the scenes the
+                                                  * file hasn't, the track's first octave) */
 {
     int i, k;
-    if (len != oc_size() || memcmp(d, "NCOC", 4) || r32(d + 4) != NSLOT)
+    if (ns > NPIECES || len != oc_size(ns) || memcmp(d, "NCOC", 4) || r32(d + 4) != NSLOT)
         return -1;
     d += 8;
     for (i = 0; i < NSLOT; i++) {
-        if (oc_value(r32(d), &out->oct[i]) || r32(d + 4) != NPIECES)
+        if (oc_value(r32(d), &out->oct[i]) || r32(d + 4) != (uint32_t)ns)
             return -1;
         d += 8;
-        for (k = 0; k < NPIECES; k++, d += 4)
+        for (k = 0; k < ns; k++, d += 4)
             if (oc_value(r32(d), &out->sc[i][k]))
                 return -1;
+        for (k = ns; k < NPIECES; k++)
+            out->sc[i][k] = (int8_t)OCT_FIRST[i];
     }
     return 0;
 }
