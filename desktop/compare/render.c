@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* One fixed-seed render of a scene through the engine, for A/B comparison against a reference
  * build (compare.sh builds this file against two engine trees):
- *   render <scene 0-19> <seed> <seconds> <conductor 0|1> [out.wav]
+ *   render <scene 0-41> <seed> <seconds> <conductor 0|1> [out.wav]
  * Prints: scene seed conductor hash peak rms lead_notes seq_notes seq2_notes active_10s_windows */
 #include <stdio.h>
 #include <stdlib.h>

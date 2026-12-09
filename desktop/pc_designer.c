@@ -178,13 +178,15 @@ static void des_write(uint8_t *d)
             memcpy(d, nm, n), d += n;
         }
 }
-static int des_parse(const uint8_t *d, int len, des_read_t *out)   /* (checked whole: 0 good) */
+static int des_parse(const uint8_t *d, int len, int ns, des_read_t *out)   /* (checked whole: 0 good; ns: the file's
+                                                  * scenes, 30 before v16; the scenes it hasn't, their legacy creatures) */
 {
     const uint8_t *e = d + len;
     int i, s;
-    if (len < 8 || memcmp(d, "NCSD", 4) || r32(d + 4) != NPIECES) return -1;
+    if (ns > NPIECES || len < 8 || memcmp(d, "NCSD", 4) || r32(d + 4) != (uint32_t)ns) return -1;
     d += 8;
-    for (i = 0; i < NPIECES; i++)
+    memset(out, 0, sizeof *out);
+    for (i = 0; i < ns; i++)
         for (s = 0; s < 3; s++) {
             uint32_t n;
             if (e - d < 4 || (n = r32(d)) >= SD_NAME || (uint32_t)(e - d - 4) < n) return -1;

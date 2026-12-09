@@ -51,7 +51,7 @@ sealed class MidiBindings {
  readonly List<Binding> items=new List<Binding>();
  public IList<Binding> Items{get{return items.AsReadOnly();}}
  public static bool AllowedCC(int cc){return cc>=0&&cc<120&&cc!=64;}
- public const int SceneTargets=30;   // (the scene targets: 4300 + the scene, the ten desktop scenes too)
+ public const int SceneTargets=42;   // (the scene targets: 4300 + the scene, the ten desktop scenes and the twelve western too)
  public static bool ValidTarget(int t){return t>=0&&t<TargetCount||t>=1000&&t<2000||t>=2000&&t<2028||t>=2200&&t<=2207||t>=2300&&t<2316||t>=2332&&t<2348||t>=2400&&t<2448||t>=3000&&t<=3019||t>=3100&&t<3116||t>=3120&&t<3128||t>=3140&&t<3146||t>=3150&&t<3156||t>=3160&&t<3163||t>=3180&&t<3188||t>=3200&&t<3208||t>=4000&&t<4007||t>=4100&&t<4107||t>=4200&&t<4240||t>=4300&&t<4300+SceneTargets||t>=4400&&t<4406||t>=6000&&t<22000||t>=30000&&t<30012;}
  public static Response DefaultResponse(int target){if(target>=3100&&target<3130||target>=3150&&target<3156||target>=3180&&target<3188)return Response.Hold;if(target>=3140&&target<3146||target>=3160&&target<3163||target>=6000)return Response.Toggle;return IsAction(target)?Response.Trigger:Response.Absolute;}
  public static Response Effective(Binding b){return b.Mode==Response.Default?DefaultResponse(b.Target):b.Mode;}

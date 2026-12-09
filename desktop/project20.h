@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* NightClaw PC: the project as saved before the ten desktop scenes (save versions 1 to 6): app.h's project_t with 20
- * pieces. pc_load reads it into today's project (the ten new scenes at their recipes); test_models writes it. */
+ * pieces. pc_load reads it into today's project (the scenes added since at their recipes); test_models writes it. */
 #pragma once
 #include <stddef.h>
 #include "../firmware/src/app/app.h"
@@ -15,5 +15,6 @@ typedef struct {
     uint8_t rsv[16];
 } project20_t;
 _Static_assert(offsetof(project20_t, slot) == offsetof(project_t, slot), "project20_t: the head as project_t's");
-_Static_assert(sizeof(project_t) - sizeof(project20_t) == (NPIECES - PROJECT20_N) * (sizeof(slot_t) + EN_ENV_LAYERS * 4),
-               "project20_t: project_t with 20 pieces");
+_Static_assert(offsetof(project_t, rsv) - offsetof(project20_t, rsv) ==
+               (NPIECES - PROJECT20_N) * (sizeof(slot_t) + EN_ENV_LAYERS * 4),
+               "project20_t: project_t with 20 pieces (and without beat[])");

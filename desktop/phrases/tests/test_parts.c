@@ -14,8 +14,11 @@
  *   an answer on a beat, three sixteenths or more after a call ended, never in closing space, never itself answered;
  *   the Lead answers a sequence's call with its own answer family, the others the Lead's unanswered calls and each
  *   other's; the same seed plays the same.
+ * With "pools" (test_parts pools): the same with the scenes' own families loaded (pb_data.c, as the app has them):
+ *   a part's family is the hand-written bank's or its scene's own, never another scene's, and its own about three
+ *   phrases in four (55 to 92% a part over every scene).
  *   gcc -std=c99 -Wall -DEN_HOST -DEN_DESKTOP -Ifirmware/src/dsp -o test_parts desktop/phrases/tests/test_parts.c \
- *       firmware/src/dsp/amb.c pt.o -lm */
+ *       desktop/pb_data.c firmware/src/dsp/amb.c pt.o -lm   (build/phrases.bin packed first: phrasec.py pack) */
 #define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <unistd.h>
@@ -25,6 +28,7 @@
 #include <stdlib.h>
 #include "amb.h"
 #include "phrase_bank.h"
+#include "../../pb_data.h"
 static int tick_on[3] = {-1, -1, -1};            /* (this sixteenth's note-ons: the Sequence's, the Lead's, Sequence 2's) */
 static uint32_t tick_h[3];
 static int tick_vel[3];
@@ -43,13 +47,17 @@ void en_desktop_bank(int, int);
 int en_desktop_bank_stat(int);
 int en_desktop_part_motif(int f, int form, int8_t *off, uint8_t *dur);
 const char *en_desktop_bank_id(int f);
+const pb_family_t *en_desktop_bank_family(int f);
+void en_desktop_bank_own(int scene, int *lo, int *hi);
+static int pools;
 extern volatile unsigned en_xp_phr[4], en_xp_ans[4], en_xp_calls, en_xp_unans;
-extern volatile int16_t en_xp_fam[4], en_xp_note[4];
+extern volatile int32_t en_xp_fam[4];
+extern volatile int16_t en_xp_note[4];
 extern volatile uint8_t en_xp_form[4], en_xp_lvl[4], en_xp_isans[4], en_xp_dir[4];
 extern volatile uint32_t en_xp_start[4];
 extern volatile unsigned en_lead_unanswered;
 extern uint8_t en_lead_plan_dur[16], en_lead_plan_n, en_lead_plan_pb;
-extern int16_t en_lead_plan_fam;
+extern int32_t en_lead_plan_fam;
 int en_desktop_direction_stat(int);
 static int *shared_counts;                       /* (fails and checks, shared with each run's process) */
 #define fails shared_counts[0]
@@ -139,14 +147,14 @@ static rec_t *A_, *B_;
 #define A (*A_)
 #define B (*B_)
 typedef struct {
-    int phr[4], ans[4], fit[4], own[4], notes[4], calls, unans, lead_unans, fills;
+    int phr[4], ans[4], fit[4], own[4], notes[4], calls, unans, lead_unans, fills, mine[4], hand[4];
 } tot_t;
 typedef struct {                                 /* (a phrase being followed) */
     int live, f, form, ans, e, n, left, lvl, played, want, k0, oct;
     int8_t off[32];
     uint8_t dur[32];
     long end;
-    int16_t recent[8];
+    int32_t recent[8];
     int ri;
 } trk_t;
 
@@ -208,22 +216,26 @@ static void run(int piece, uint32_t seed, const int *share, rec_t *R, tot_t *T)
                 trk_t *X = &tr[p];
                 if (en_xp_phr[p] != phr[p]) {
                     const int f = en_xp_fam[p], form = en_xp_form[p], ans = en_xp_isans[p];
-                    const pb_family_t *F = &PB_FAM[f];
-                    int len = 0;
+                    const pb_family_t *F0 = en_desktop_bank_family(f);
+                    const pb_family_t *F = F0 ? F0 : en_desktop_bank_family(0);
+                    int len = 0, lo, hi;
+                    en_desktop_bank_own(piece, &lo, &hi);
                     phr[p] = en_xp_phr[p];
                     CHECK(en_xp_start[p] == (uint32_t)at, "scene %d %s: began at %u, seen at %ld", piece, PART[p],
                           en_xp_start[p], at);
                     CHECK(!X->live, "scene %d %s: %s began before %s ended", piece, PART[p], en_desktop_bank_id(f),
                           en_desktop_bank_id(X->f));
-                    CHECK(f >= 0 && f < PB_NFAM && F->part == p, "scene %d %s: %s is not its own", piece, PART[p],
-                          en_desktop_bank_id(f));
+                    CHECK(F0 && (f < PB_NFAM || (f >= lo && f < hi)) && F->part == p, "scene %d %s: %s (%d) is not its "
+                          "own", piece, PART[p], en_desktop_bank_id(f), f);
+                    T->mine[p] += f >= PB_NFAM;
+                    T->hand[p] += f < PB_NFAM;
                     CHECK(F->tempos & band, "scene %d %s: %s not for %d BPM", piece, PART[p], en_desktop_bank_id(f),
                           tempo_of);
                     CHECK(seven || !(F->flags & PB_ONLY7), "scene %d %s: %s is seven notes only", piece, PART[p],
                           en_desktop_bank_id(f));
                     for (k = 0; k < 8; k++)
                         CHECK(X->recent[k] != f, "scene %d %s: %s again within 8", piece, PART[p], en_desktop_bank_id(f));
-                    X->recent[X->ri] = (int16_t)f;
+                    X->recent[X->ri] = f;
                     X->ri = (X->ri + 1) & 7;
                     CHECK(!(en_xp_lvl[p] > X->lvl + 1 || (X->lvl == 2 && en_xp_lvl[p] == 2)),
                           "scene %d %s: its form jumped (%d after %d)", piece, PART[p], en_xp_lvl[p], X->lvl);
@@ -324,7 +336,8 @@ static void run(int piece, uint32_t seed, const int *share, rec_t *R, tot_t *T)
             if (en_lead_phr != lphr && en_lead_plan_pb == 3) {   /* (the Lead's answer to a sequence) */
                 const int f = en_lead_plan_fam;
                 T->ans[0]++;
-                CHECK(PB_FAM[f].part == PB_LEAD && PB_FAM[f].job == PB_J_ANSWER, "scene %d: the Lead answered with %s",
+                const pb_family_t *F = en_desktop_bank_family(f);
+                CHECK(F && F->part == PB_LEAD && F->job == PB_J_ANSWER, "scene %d: the Lead answered with %s",
                       piece, en_desktop_bank_id(f));
                 CHECK(!(at & 3) && at - call_end >= 3 && at - call_end <= 48, "scene %d: the Lead's answer %ld after a "
                       "call, at %ld", piece, at - call_end, at & 3);
@@ -393,7 +406,7 @@ static void run1(int piece, uint32_t seed, const int *share, rec_t *R, tot_t *T)
     *T = *t;
     munmap(t, sizeof *t);
 }
-int main(void)
+int main(int argc, char **argv)
 {
     static const int ZERO[4] = {0, 0, 0, 0}, ALL[4] = {100, 100, 100, 100};
     tot_t T0, T1, T2, Tx, P1, P2;
@@ -404,6 +417,12 @@ int main(void)
     memset(&T0, 0, sizeof T0);
     memset(&T1, 0, sizeof T1);
     memset(&T2, 0, sizeof T2);
+    pools = argc > 1 && !strcmp(argv[1], "pools");
+    if (pools) {
+        const int n = pb_data_load();
+        CHECK(n > 0, "the scenes' own families: %d loaded", n);
+        printf("Pools: %d families of the scenes' own loaded\n", n);
+    }
     for (s = 0; s < EN_NPIECES; s++) {
         P1 = T1;
         P2 = T2;
@@ -440,6 +459,17 @@ int main(void)
     CHECK(T2.ans[3] > 0, "the drums never answered");
     CHECK(same, "the same seed played differently");
     CHECK(T1.fills > 0, "no drum fills");
+    for (p = PB_BASS; p <= PB_DRUMS; p++) {      /* (the scenes' own: about three phrases in four; none unloaded) */
+        const int d = T1.mine[p] + T1.hand[p];
+        if (pools)
+            CHECK(d && 100 * T1.mine[p] >= 55 * d && 100 * T1.mine[p] <= 92 * d, "the %s: %d of %d phrases the scenes' "
+                  "own", PART[p], T1.mine[p], d);
+        else
+            CHECK(!T1.mine[p], "the %s: %d phrases of the scenes' own with none loaded", PART[p], T1.mine[p]);
+    }
+    if (pools)
+        printf("The scenes' own: bass %d of %d, accompaniment %d of %d, drums %d of %d phrases\n", T1.mine[1],
+               T1.mine[1] + T1.hand[1], T1.mine[2], T1.mine[2] + T1.hand[2], T1.mine[3], T1.mine[3] + T1.hand[3]);
     printf("Each part alone (%d scenes, %d s each): own phrases bass %d, accompaniment %d, drums %d (%d, %d, %d for the "
            "arc's moment); notes %d, %d, %d as written; other notes the same as Bank 0: %d, %d, %d compared (%d sixteenths not compared, from where the "
            "Conductor's foreground first moved); drum fills %d\n", EN_NPIECES, SECS,

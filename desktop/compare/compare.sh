@@ -3,7 +3,8 @@
 # Fixed-seed A/B: renders the same scenes and seeds through a reference engine (default 0.4,
 # commit a684c62) and the working tree, then writes a report and, with --wav, paired WAV files
 # for listening: which scenes a change touched (matching 0.4 is no longer required: Dylan, 17 November 2026). The
-# scenes default to the first twenty; the ten desktop scenes (20-29) only against a reference that has them.
+# scenes default to the first twenty; the ten desktop scenes (20-29) and the twelve western (30-41) only against a
+# reference that has them.
 #   sh desktop/compare/compare.sh [--ref COMMIT] [--seconds N] [--seeds "1 2 3"] [--scenes "0 1 ..."] [--wav] [--out DIR]
 set -eu
 cd "$(dirname "$0")/../.."

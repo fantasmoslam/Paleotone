@@ -24,6 +24,7 @@
 #include <math.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
+#include "test_files.h"
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); void pc_play(int); void pc_render(float *, int); void pc_tool_action(int);
@@ -159,15 +160,6 @@ static double fit(int at, const float *x, int len, double *gain)   /* (the diffe
 
 static int rex;                                   /* (the creatures: registered once, the engine keeps them) */
 static uint8_t file[1 << 21], file2[1 << 21];
-static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
-static void seal(uint8_t *d, uint32_t ver, int len)
-{
-    uint32_t h;
-    memcpy(d + 4, &ver, 4);
-    memcpy(d + 8, &len, 4);
-    h = fnv(d + 16, len - 16);
-    memcpy(d + 12, &h, 4);
-}
 
 int main(void)
 {
@@ -412,7 +404,8 @@ int main(void)
     OK("ok: a missing creature: no calls, the scene bit-exact as with a silent take\n");
     NEXT;
 
-    /* the project (v15): slots by name, a name unknown comes back known and missing, a v14 project all legacy */
+    /* the project (v16, and v15 written from it): slots by name, a name unknown comes back known and missing, a v14
+     * project all legacy */
     {
         int len, j, id;
         char nm[64];
@@ -431,16 +424,23 @@ int main(void)
         memcpy(file2, file, (size_t)len);
         for (j = 0; j + 9 <= len; j++)
             if (!memcmp(file2 + j, "Rex Alpha", 9)) file2[j + 8] = 'Z';   /* ("Rex AlphZ": unknown) */
-        seal(file2, 15u, len);
+        seal(file2, 16u, len);
         CHECK(!pc_load(file2, len), "load of an unknown name refused");
         id = pc_des_scene_slot(SCENE, 0);
         CHECK(id >= 0 && pc_des_name(id, nm, sizeof nm) > 0 && !strcmp(nm, "Rex AlphZ") && pc_des_takes(id) == 0,
               "the unknown name: id %d, '%s', %d takes", id, id >= 0 ? nm : "", id >= 0 ? pc_des_takes(id) : -1);
+        j = as_old(file, len, 15, file2);         /* (v15: thirty scenes) */
+        pc_des_slot_set(0, -1);
+        CHECK(!pc_load(file2, j), "a v15 project refused");
+        CHECK(pc_des_scene_slot(SCENE, 0) == rex && pc_des_scene_slot(5, 2) == other && pc_des_scene_slot(5, 0) == -1,
+              "v15: the slots back: %d %d", pc_des_scene_slot(SCENE, 0), pc_des_scene_slot(5, 2));
         for (j = 0; j + 4 <= len; j++)
             if (!memcmp(file + j, "NCSD", 4)) break;
         CHECK(j + 4 <= len, "no NCSD part");
         memcpy(file2, file, (size_t)j);
-        seal(file2, 14u, j);
+        seal(file2, 16u, j);
+        CHECK(pc_load(file2, j) != 0, "a v16 project without its NCSD part opened");
+        j = as_old(file, len, 14, file2);
         CHECK(!pc_load(file2, j), "a v14 project refused");
         CHECK(pc_des_scene_slot(SCENE, 0) == -1 && pc_des_scene_slot(5, 2) == -1, "v14: designed slots left %d %d",
               pc_des_scene_slot(SCENE, 0), pc_des_scene_slot(5, 2));

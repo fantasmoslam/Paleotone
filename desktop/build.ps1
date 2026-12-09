@@ -7,13 +7,15 @@ try {
     $windowsDir = [Environment]::GetFolderPath("Windows")
     if ($Gcc) {
         New-Item -ItemType Directory -Force build/nightclaw-pc | Out-Null
+        & python desktop/phrases/phrasec.py pack --out build/phrases.bin
+        if ($LASTEXITCODE -ne 0) { throw 'Phrase families pack failed' }
         & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -c firmware/src/pt/pt.c -o build/nightclaw-pc/pt.o
         if ($LASTEXITCODE -ne 0) { throw 'Instrument engine build failed' }
         & $Gcc -O2 -std=gnu99 -w -Idesktop/vst3 -c desktop/vst_host.c -o build/nightclaw-pc/vst_host.o
         if ($LASTEXITCODE -ne 0) { throw 'VST3 host build failed' }
         & $Gcc -O2 -std=c99 -w -c desktop/saurus/sd_decode.c -o build/nightclaw-pc/sd_decode.o
         if ($LASTEXITCODE -ne 0) { throw 'SAURUS decoder build failed' }
-        & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -static-libgcc -o build/nightclaw-pc/nightclaw-engine.dll desktop/pc_engine.c desktop/pc_audio.c desktop/pc_capture.c desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c firmware/src/dsp/amb.c build/nightclaw-pc/pt.o build/nightclaw-pc/vst_host.o build/nightclaw-pc/sd_decode.o -lole32 -luuid -lm
+        & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -static-libgcc -o build/nightclaw-pc/nightclaw-engine.dll desktop/pc_engine.c desktop/pb_data.c desktop/pc_audio.c desktop/pc_capture.c desktop/saurus/sd_dsp.c desktop/saurus/sd_throat.c firmware/src/dsp/amb.c build/nightclaw-pc/pt.o build/nightclaw-pc/vst_host.o build/nightclaw-pc/sd_decode.o -lole32 -luuid -lm
         if ($LASTEXITCODE -ne 0) { throw 'Native engine build failed' }
         & $Gcc -O2 -ffp-contract=off -std=c99 -w -DEN_HOST -DEN_DESKTOP -shared -static-libgcc -o build/nightclaw-pc/nightclaw-throat.dll desktop/saurus/throat_module.c firmware/src/pt/pt.c -lm
         if ($LASTEXITCODE -ne 0) { throw 'SAURUS throat build failed' }

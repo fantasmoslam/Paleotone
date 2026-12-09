@@ -20,13 +20,14 @@
 #include <time.h>
 #include "amb.h"
 #include "../firmware/src/pt/pt.h"
-#include "project20.h"
+#include "test_files.h"
 
 void pc_init(void); void pc_scene(int); void pc_set(int, int); int pc_get(int); int pc_save(uint8_t *, int);
 int pc_load(const uint8_t *, int); int pc_save_size(void); int pc_voice_param(int); void pc_play(int);
 void pc_render(float *, int); int pc_bank_get(int); void pc_bank_set(int, int); int pc_scene_current(void);
 int pc_cast_get(int); void pc_cast_set(int, int); int pc_answers_get(void); void pc_answers_set(int); void pc_cast_clear(void);
 int pc_creature_count(void); const char *pc_creature_name(int); int en_piece_cast(int, int); void pc_tool_action(int);
+int pc_beat(void); void pc_beat_set(int); int pc_scene_count(void);
 void en_desktop_lead_note(int note, int velocity);
 extern volatile int ga_off;                      /* (gtr_amp.c: 1 plays the electric guitars straight, no amp) */
 
@@ -375,67 +376,101 @@ static void dino(void)
                l == PT_LEAD ? "mono" : "poly", worst, cen, med[nm / 2], l == PT_DRONE ? "; it holds" : "");
     }
 }
-/* ---- projects: a modelled voice is kept; v7 keeps every scene (the ten desktop scenes too) and each part's Bank; the
- * 20-scene versions open with the ten at their recipes: v6 with its Banks, v3 with the Bank at 0, the recorded-
- * instrument test builds' v4 and v5; a Bank out of range, a short file and a 20-scene file on a 21st scene are refused */
-static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
-static uint32_t fnv(const uint8_t *p, int n) { uint32_t h = 2166136261u; while (n--) h = (h ^ *p++) * 16777619u; return h; }
-static void seal(uint8_t *d, uint32_t ver, int len) { put32(d + 4, ver); put32(d + 8, (uint32_t)len); put32(d + 12, fnv(d + 16, len - 16)); }
-/* a v9 file as v8: SAURUS's controls (each scene's, four tracks and three cast slots of PT_NSAU, 2 bytes each) left out */
-/* a v14 file as v10: the octaves (pc_plugins.c oc_size: 8 bytes, then each slot's 8 and each scene's 4), the patches' levels (pc_plugins.c lv_size: 12 bytes, then each slot's 8 and each scene's 4), the PC
- * beats (pc_beats.c, none set here: 8 bytes, then each scene's 24) and the plugin slots (pc_plugins.c, every one empty
- * here: 8 bytes, then each 36 and a length for each scene's sound) left out */
-static int as_v10(const uint8_t *v15, int n15, uint8_t *out)   /* (v15's designed creatures' part, none set, left out too) */
-{
-    const uint8_t *v14 = v15;
-    const int n14 = n15 - (8 + 12 * EN_NPIECES), n13 = n14 - (8 + (8 + 4 * EN_NPIECES) * PT_NLAYER), n12 = n13 - (12 + (8 + 4 * EN_NPIECES) * PT_NLAYER), n11 = n12 - (8 + 24 * EN_NPIECES),
-              n10 = n11 - (8 + (36 + 4 * EN_NPIECES) * PT_NLAYER);
-    CHECK(v15[4] == 15 && !memcmp(v15 + n14, "NCSD", 4) && !memcmp(v14 + n13, "NCOC", 4) && !memcmp(v14 + n12, "NCLV", 4) && !memcmp(v14 + n11, "NCKT", 4) &&
-          !memcmp(v14 + n10, "NCPL", 4), "as_v10: not a v15 file with no kits, empty plugin slots and no designed creatures");
-    memmove(out, v14, (size_t)n10);
-    seal(out, 10u, n10);
-    return n10;
-}
-static int as_v8(const uint8_t *v9, int n9, uint8_t *out)
-{
-    const int n8 = n9 - EN_NPIECES * 7 * PT_NSAU * 2;
-    memmove(out, v9, (size_t)n8);
-    seal(out, 8u, n8);
-    return n8;
-}
-/* a v8 file as v7: the creatures (each scene's cast, 2 bytes, and Answers, 4) left out */
-static int as_v7(const uint8_t *v8, int n8, uint8_t *out)
-{
-    const int n7 = n8 - (EN_NPIECES * 2 + 4);
-    memcpy(out, v8, (size_t)n7);
-    seal(out, 7u, n7);
-    return n7;
-}
-/* a v7 file as the 20-scene v6 (project20.h): the ten scenes' slots and envelopes left out */
-static int as_v6(const uint8_t *v7, int n7, uint8_t *out)
-{
-    const int P = 16, S = (int)offsetof(project_t, slot), E = (int)offsetof(project_t, envelope),
-              R = (int)offsetof(project_t, rsv), SL = (int)sizeof(slot_t), EN = EN_ENV_LAYERS * 4;
-    int o = 0;
-    memcpy(out, v7, (size_t)(P + S)), o = P + S;
-    memcpy(out + o, v7 + P + S, (size_t)(20 * SL)), o += 20 * SL;
-    memcpy(out + o, v7 + P + E, (size_t)(20 * EN)), o += 20 * EN;
-    memcpy(out + o, v7 + P + R, (size_t)(n7 - (P + R))), o += n7 - (P + R);
-    seal(out, 6u, o);
-    return o;
-}
+/* ---- projects: a modelled voice is kept; v10 keeps every scene (the 42) and each one's beat, and each part's Bank;
+ * v9 opens with its thirty, the twelve at their recipes; the 20-scene versions open with the rest at their recipes: v6
+ * with its Banks, v3 with the Bank at 0, the recorded-instrument test builds' v4 and v5; a Bank out of range, a short
+ * file and a 20-scene file on a 21st scene are refused. The older files are written from today's (test_files.h) */
 static void files(void)
 {
-    static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20];
+    static uint8_t data[1 << 20], old[1 << 20], v6[1 << 20], v9[1 << 20];
     static int16_t rp[P_NPARAMS];
     const int p = pc_voice_param(2), v = EN_NBV + MEND[2] - 1;   /* (the last modelled Lead) */
     int n, n6, ver, i;
     uint16_t pool;
-    CHECK(sizeof(project_t) - sizeof(project20_t) == 10 * (sizeof(slot_t) + EN_ENV_LAYERS * 4), "the ten scenes' room");
+    CHECK(offsetof(project_t, rsv) - offsetof(project20_t, rsv) == 22 * (sizeof(slot_t) + EN_ENV_LAYERS * 4) &&
+          offsetof(project_t, rsv) - offsetof(project30_t, rsv) == 12 * (sizeof(slot_t) + EN_ENV_LAYERS * 4),
+          "the 22 and 12 scenes' room");
+    CHECK(EN_NPIECES == 42 && pc_scene_count() == 42, "%d scenes, not 42", pc_scene_count());
+    pc_init();
+    {                                            /* (each scene's beat its own, kept with the project: v16, 9 December
+                                                  * 2026; the 20, the 30 and the 42 each in their place; the PC's beats
+                                                  * past the fourteen: v12 to v15 kept them apart) */
+        static const int SC[3] = {5, 25, 35};
+        for (i = 0; i < 3; i++) {
+            pc_scene(SC[i]);
+            CHECK(pc_beat() == en_piece_beat(SC[i]), "%s's beat %d, not its recipe's %d", en_piece_name(SC[i]), pc_beat(),
+                  en_piece_beat(SC[i]));
+            pc_beat_set((en_piece_beat(SC[i]) + 3 + i) % EN_NBEAT_HW);
+        }
+        pc_scene(2);                             /* (a scene the older versions have) */
+        n = pc_save(v9, sizeof v9);
+        pc_init();
+        CHECK(pc_load(v9, n) == 0, "v16 with beats set does not open");
+        for (i = 0; i < 3; i++) {
+            pc_scene(SC[i]);
+            CHECK(pc_beat() == (en_piece_beat(SC[i]) + 3 + i) % EN_NBEAT_HW, "v16: %s's beat not kept (%d)", en_piece_name(SC[i]),
+                  pc_beat());
+        }
+        for (i = 0; i < EN_NPIECES; i++)
+            if (i != 5 && i != 25 && i != 35) {
+                pc_scene(i);
+                CHECK(pc_beat() == en_piece_beat(i), "v16: %s's beat moved (%d)", en_piece_name(i), pc_beat());
+            }
+        memcpy(old, v9, (size_t)n);              /* (a beat past the list: refused) */
+        old[16 + offsetof(project_t, beat) + 40] = EN_NBEAT;
+        seal(old, 16u, n);
+        CHECK(pc_load(old, n) != 0, "v16: a beat past the list opens");
+        n = as_old(v9, n, 9, old);               /* (v9: the thirty's beats from rsv, the twelve at their recipes) */
+        pc_init();
+        CHECK(pc_load(old, n) == 0, "a v9 project does not open");
+        for (i = 0; i < EN_NPIECES; i++) {
+            const int want = i == 5 || i == 25 ? (en_piece_beat(i) + 3 + (i == 25)) % EN_NBEAT_HW : en_piece_beat(i);
+            pc_scene(i);
+            CHECK(pc_beat() == want, "v9: %s's beat %d, not %d", en_piece_name(i), pc_beat(), want);
+        }
+        n = as_v6(old, as_v7(old, as_v8(old, n, old), old), v6);   /* (v6: the twenty's from rsv, the rest at recipes) */
+        pc_init();
+        CHECK(pc_load(v6, n) == 0, "a v6 project does not open");
+        for (i = 0; i < EN_NPIECES; i++) {
+            const int want = i == 5 ? (en_piece_beat(i) + 3) % EN_NBEAT_HW : en_piece_beat(i);
+            pc_scene(i);
+            CHECK(pc_beat() == want, "v6: %s's beat %d, not %d", en_piece_name(i), pc_beat(), want);
+        }
+        {                                        /* (a PC beat, past the fourteen: v16 keeps it in every scene; v12 to v15
+                                                  * kept it apart, in "NCKT"; v11 had none, its scene its nibble's) */
+            static const int PS[3] = {12, 29, 41}, PB[3] = {20, EN_NBEAT - 1, 30};
+            pc_init();
+            for (i = 0; i < 3; i++)
+                pc_scene(PS[i]), pc_beat_set(PB[i]);
+            pc_scene(2);
+            n = pc_save(v9, sizeof v9);
+            pc_init();
+            CHECK(pc_load(v9, n) == 0, "v16 with PC beats does not open");
+            for (i = 0; i < 3; i++) {
+                pc_scene(PS[i]);
+                CHECK(pc_beat() == PB[i], "v16: %s's PC beat %d, not %d", en_piece_name(PS[i]), pc_beat(), PB[i]);
+            }
+            for (ver = 12; ver <= 15; ver++) {
+                int m = as_old(v9, n, ver, old);
+                pc_init();
+                CHECK(pc_load(old, m) == 0, "a v%d project with PC beats does not open", ver);
+                for (i = 0; i < 3; i++) {
+                    const int want = PS[i] < 30 ? PB[i] : en_piece_beat(PS[i]);
+                    pc_scene(PS[i]);
+                    CHECK(pc_beat() == want, "v%d: %s's beat %d, not %d", ver, en_piece_name(PS[i]), pc_beat(), want);
+                }
+            }
+            printf("ok: the PC beats past the fourteen kept (v16) and read from v12 to v15's own part\n");
+        }
+        printf("ok: each scene's beat kept (v16, all 42); a v9 project opens with its thirty's, a v6 with its twenty's, "
+               "the rest at their recipes; a beat past the list refused\n");
+    }
     pc_init();
     pc_scene(25);                                /* (a desktop scene, as left: its tempo moved) */
     pc_set(P_TEMPO, 77);
+    pc_set(P_MODE, MODE_HARM_MIN);               /* (the desktop's two scales, 19 November 2026: kept like the eight) */
     pc_scene(2);
+    pc_set(P_MODE, MODE_PHRYG_DOM);
     pc_set(p, v);
     pc_bank_set(0, 60);
     pc_bank_set(3, 100);
@@ -443,10 +478,12 @@ static void files(void)
     CHECK(n == pc_save_size(), "save: %d bytes", n);
     pc_init();
     CHECK(pc_load(data, n) == 0 && pc_get(p) == v, "a modelled Lead voice not kept (%d)", pc_get(p));
+    CHECK(pc_get(P_MODE) == MODE_PHRYG_DOM, "Phrygian dominant not kept (mode %d)", pc_get(P_MODE));
     CHECK(pc_bank_get(0) == 60 && pc_bank_get(1) == 0 && pc_bank_get(3) == 100, "the Bank not kept (%d %d %d)",
           pc_bank_get(0), pc_bank_get(1), pc_bank_get(3));
     pc_scene(25);
     CHECK(pc_get(P_TEMPO) == 77, "v8: a desktop scene's change not kept (%d)", pc_get(P_TEMPO));
+    CHECK(pc_get(P_MODE) == MODE_HARM_MIN, "harmonic minor not kept (mode %d)", pc_get(P_MODE));
     {                                            /* (v8: the creatures) */
         static uint8_t d8[1 << 20];
         int n8;
@@ -463,10 +500,15 @@ static void files(void)
         pc_answers_set(73);
         pc_scene(3);
         pc_cast_set(2, 8);
-        n8 = as_v8(d8, as_v10(d8, pc_save(d8, sizeof d8), d8), d8);   /* (v9's SAURUS controls: test_saurus.c) */
+        n8 = as_old(v9, pc_save(v9, sizeof v9), 8, d8);   /* (v9's SAURUS controls: test_saurus.c) */
         pc_init();
         CHECK(pc_load(d8, n8) == 0 && pc_answers_get() == 73, "v8: Answers not kept (%d)", pc_answers_get());
         CHECK(pc_cast_get(2) == 8, "v8: scene 3's Creature 3 not kept (%d)", pc_cast_get(2));
+        for (i = 30; i < EN_NPIECES; i++) {      /* (the scenes added since: their own cast) */
+            pc_scene(i);
+            CHECK(pc_cast_get(1) == en_piece_cast(i, 1) && pc_cast_get(2) == en_piece_cast(i, 2),
+                  "v8: %s opens with cast %d %d, not its own", en_piece_name(i), pc_cast_get(1), pc_cast_get(2));
+        }
         pc_scene(7);
         CHECK(pc_cast_get(1) == PT_NCALL - 1 && pc_cast_get(2) == -1, "v8: scene 7's cast not kept (%d %d)", pc_cast_get(1),
               pc_cast_get(2));
@@ -482,11 +524,12 @@ static void files(void)
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: Answers of 101 opens");
         memcpy(old, d8, (size_t)n8);
-        old[n8 - 4 - EN_NPIECES * 2] = (uint8_t)PT_NCALL;
+        old[n8 - 4 - PROJECT30_N * 2] = (uint8_t)PT_NCALL;
         seal(old, 8u, n8);
         CHECK(pc_load(old, n8) != 0, "v8: a creature past the list opens");
         CHECK(pc_load(d8, n8 - 1) != 0, "a short v8 project opens");
-        n = as_v8(data, as_v10(data, n, data), data);
+        n = as_old(data, n, 8, old);
+        memcpy(data, old, (size_t)n);
         n = as_v7(data, n, old);                 /* (v7: no cast, no answers, as it sounded) */
         memcpy(data, old, (size_t)n);
         pc_init();
@@ -543,10 +586,11 @@ static void files(void)
         put32(old + 8, (uint32_t)(len - 1));
         CHECK(pc_load(old, len - 1) != 0, "a short v%d project opens", ver);
     }
-    printf("ok: projects keep a modelled voice, every scene and the Bank (v7); v6, v3, v4 and v5 projects open with the "
-           "ten desktop scenes at their recipes\n");
+    printf("ok: projects keep a modelled voice, every scene and the Bank (v16, and v7); v6, v3, v4 and v5 projects open "
+           "with the scenes added since at their recipes\n");
     {   /* v10 (the guitars after the Whistler): a guitar kept; a v9 project's Rex Roar, on the Lead and in a scene,
-         * opens as Rex Roar (five on); its other Lead voices where they were */
+         * opens as Rex Roar (five on); its other Lead voices where they were. The western scenes' test builds' "v10"
+         * (v16's base, from before the guitars) the same as v9 */
         const int g0 = EN_NBV + MEND[2] - 5, rex = EN_NBV + PT_NLEAD - 1 - PT_NPL, whis = EN_NBV + MEND[2] - 6;
         pc_init();
         pc_scene(4);
@@ -555,24 +599,33 @@ static void files(void)
         pc_set(p, g0);
         n = pc_save(data, sizeof data);
         pc_init();
-        CHECK(data[4] == 15 && pc_load(data, n) == 0 && pc_get(p) == g0, "v15: MetalGtr not kept (%d)", pc_get(p));
-        n = as_v10(data, n, data);
+        CHECK(data[4] == 16 && pc_load(data, n) == 0 && pc_get(p) == g0, "v16: MetalGtr not kept (%d)", pc_get(p));
+        n6 = as_old(data, n, AS_WEST10, v6);
+        n = as_old(data, n, 10, old);
         pc_init();
-        CHECK(pc_load(data, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));
-        seal(data, 9u, n);                       /* (the same as v9: g0 was Rex Roar's place) */
+        CHECK(pc_load(old, n) == 0 && pc_get(p) == g0, "v10: MetalGtr not kept (%d)", pc_get(p));
+        seal(old, 9u, n);                        /* (the same as v9: g0 was Rex Roar's place) */
         pc_init();
-        CHECK(pc_load(data, n) == 0 && pc_get(p) == rex, "v9: Rex Roar opens as %d, not Rex Roar (%d)", pc_get(p), rex);
+        CHECK(pc_load(old, n) == 0 && pc_get(p) == rex, "v9: Rex Roar opens as %d, not Rex Roar (%d)", pc_get(p), rex);
         pc_scene(4);
         CHECK(pc_get(p) == rex, "v9: scene 4's Rex Roar opens as %d", pc_get(p));
         pc_init();
+        CHECK(pc_load(v6, n6) == 0 && pc_get(p) == rex, "the western test builds' v10: Rex Roar opens as %d, not %d", pc_get(p),
+              rex);
+        pc_scene(4);
+        CHECK(pc_get(p) == rex, "the western test builds' v10: scene 4's Rex Roar opens as %d", pc_get(p));
+        pc_init();
         pc_scene(2);
         pc_set(p, whis);
-        n = as_v10(data, pc_save(data, sizeof data), data);
-        seal(data, 9u, n);
+        n = pc_save(data, sizeof data);
+        n6 = as_old(data, n, AS_WEST10, v6);
+        n = as_old(data, n, 9, old);
         pc_init();
-        CHECK(pc_load(data, n) == 0 && pc_get(p) == whis, "v9: the Whistler opens as %d", pc_get(p));
+        CHECK(pc_load(old, n) == 0 && pc_get(p) == whis, "v9: the Whistler opens as %d", pc_get(p));
+        pc_init();
+        CHECK(pc_load(v6, n6) == 0 && pc_get(p) == whis, "the western test builds' v10: the Whistler opens as %d", pc_get(p));
         printf("ok: v10 keeps a guitar; a v9 project's Rex Roar opens as Rex Roar, on the Lead and in its scenes, and its "
-               "Whistler as the Whistler\n");
+               "Whistler as the Whistler; the western test builds' v10 the same\n");
     }
 }
 

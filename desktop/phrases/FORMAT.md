@@ -5,6 +5,11 @@ family against the rules below and compiles the bank into `firmware/src/dsp/phra
 A family that breaks a rule does not compile. Every family is original: reference cues teach what phrases do,
 never their notes.
 
+Each scene also has its own families, written by `desktop/phrases/corpus/compose.py` from its own share of a melody
+corpus (`corpus/README.md`) into `desktop/phrases/gen/<scene>-<part>.txt.gz`, in this same format with a `scene`
+line. The checker holds them to every rule below, and `phrasec.py pack` writes them as the data built into the
+desktop engine.
+
 ## A family
 
 ```
@@ -24,10 +29,14 @@ family lead.statement.ridge-01
 - `part`: `lead`, `bass`, `accomp` or `drums`.
 - `job`: what the phrase does in the music. One of `opening`, `statement`, `answer`, `suspension`,
   `continuation`, `arrival`, `transition`, `withdrawal`.
-- `mood`: one or more of `still`, `dark`, `tense`, `searching`, `grand`, `wild`.
+- `mood`: one or more of `still`, `dark`, `tense`, `searching`, `grand`, `wild`, `western`. A `western` family is
+  drawn only in the western scenes (their moods include it), three in four of their draws from the hand-written
+  bank; every other scene never draws one.
 - `tempo`: `any`, or the tempos it suits, any of `slow` (under 80 BPM), `mid` (80 to 112) and `fast` (over 112).
 - `answers`: the jobs this family may answer when another part (or the Lead itself) has just played one. Optional.
 - `scales`: `all` (the default) or `7`, to keep a family out of five-note scenes when it can't keep its shape there.
+- `scene`: a scene's number (0 to 41). Only the generated families (`desktop/phrases/gen`, below) have it: such a
+  family is drawn only in that scene. Optional.
 - `note`: free text for the author. Optional.
 - Forms, each on one line: `idea`, `answer`, `restrained` and `intense` are required; `short` and `long` are
   optional.
@@ -66,6 +75,8 @@ more than a quarter of its notes, the family must say `scales 7`.
 
 The checker enforces these on every form, and on every family in every mode and every chord root.
 
+0. **The grid.** The sequences (bass and accompaniment) step in eighths, so every length in their forms is even
+   (2, 4, 6 ... sixteenths). The Lead and the drums play sixteenths.
 1. **Size.** Lead forms up to 16 entries (notes and rests; a ',' breath is a sixteenth's rest, so it counts as one)
    and 4 bars; bass and accompaniment up to 32 entries and 4 bars; drums up to 32 entries and 2 bars.
 2. **Held notes are chord tones.** A note of a dotted eighth or longer (6 sixteenths) is on the chord (degree 0, 2
@@ -84,7 +95,8 @@ The checker enforces these on every form, and on every family in every mode and 
    each step), so every family is its own idea, not a transposition or a renaming of another; and no form of one
    family is note for note a form of another.
 10. **Drums.** A drum form's first hit is on beat 1 unless its job is `transition`; a drum `idea` fills a whole
-    bar or two.
+    bar or two. A `transition` is a fill, played to end a four-bar window, so every one of its forms is as long as
+    its `idea`.
 
 What the rules don't cover: whether a family sounds good, fits a scene, or plays well on a given instrument. The
 instrument profiles (range, breath, longest note) fit each family to the voice it lands on when it plays, and
