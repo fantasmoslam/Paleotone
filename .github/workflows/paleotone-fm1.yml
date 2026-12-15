@@ -96,3 +96,15 @@ jobs:
           cd /tmp/o && git init -q -b paleotone-fm1-output && git add -A
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "build of ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" paleotone-fm1-output
+
+      # After the package and the logs are out (the release rule above: a package that built is published, and the
+      # output branch's RESULT says the build succeeded): the run itself goes red when the host tests failed, so a
+      # failure is seen on the commit and the release, not only inside tests.log. KNOWN FAIL sections do not count
+      # (tests/run_tests.sh known).
+      - name: Host tests passed
+        shell: bash
+        run: |
+          grep -q "^ALL HOST TESTS PASSED" out/tests.log && exit 0
+          echo "::error::host tests failed (out/tests.log):"
+          grep -E "FAIL|^exit" out/tests.log | grep -v "KNOWN FAIL" | tail -40
+          exit 1

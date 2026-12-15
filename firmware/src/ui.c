@@ -179,10 +179,11 @@ UI_SMALL static void page_entered(void)
  * turned, and says whose it was. Every frame (ui_input) */
 UI_SMALL static void midi_chan_fix(void)
 {
-    static const uint8_t ID[4] = {G_CH1, G_CH2, G_CH3, G_DRCH};
-    static int16_t was[4] = {-1, -1, -1, -1};
+    static const uint8_t ID[6] = {G_CH1, G_CH2, G_CH3, G_DRCH, G_CHSFX, G_CHCALL};   /* (PALEOTONE: SFX, CALLS too) */
+    static const char *const OWN[6] = {" = TRACK 1", " = TRACK 2", " = TRACK 3", " = DRUMS", " = SFX", " = CALLS"};
+    static int16_t was[6] = {-1, -1, -1, -1, -1, -1};
     uint32_t k, j;
-    for (k = 0; k < 4u; k++) {
+    for (k = 0; k < 6u; k++) {
         int32_t v = song.g[ID[k]], dir, owner = -1;
         if (was[k] < 0 || v == was[k] || !v) {
             was[k] = (int16_t)v;
@@ -191,7 +192,7 @@ UI_SMALL static void midi_chan_fix(void)
         dir = v > was[k] ? 1 : -1;
         for (;;) {
             int32_t o = -1;
-            for (j = 0; j < 4u; j++)
+            for (j = 0; j < 6u; j++)
                 if (j != k && song.g[ID[j]] == v)
                     o = (int32_t)j;
             if (o < 0)
@@ -212,7 +213,7 @@ UI_SMALL static void midi_chan_fix(void)
             char b[8];
             str_cpy(b, "CH ", sizeof b);
             fmt_int(b + 3, song.g[ID[k]]);
-            ui_say(b, owner == 3 ? " = DRUMS" : owner == 0 ? " = TRACK 1" : owner == 1 ? " = TRACK 2" : " = TRACK 3");
+            ui_say(b, OWN[owner]);
             song.g[ID[k]] = (int16_t)v;
         }
         was[k] = (int16_t)v;
