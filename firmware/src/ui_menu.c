@@ -247,7 +247,9 @@ UI_SMALL static void draw_menu(void)
     if (ui.force)                                   /* head + rule + two bands cover rows 0..229 */
         lcd_fill(0, H_HEAD + 1 + 124 + 95, 240, 240 - (H_HEAD + 1 + 124 + 95), C_BLACK);
     cv_begin(240, H_HEAD, C_BLACK);
-    cv_text(4, 1, &FONT_S, ui.menu == 2 ? "ABOUT" : "MENU", C_HI);
+    /* PALEOTONE STRATA: MENU / ABOUT on an ochre tab, the section and its number at the right */
+    st_tab(2, 1, text_w(&FONT_S, ui.menu == 2 ? "ABOUT" : "MENU") + 16, H_HEAD - 2, ui.menu == 2 ? "ABOUT" : "MENU",
+           &FONT_S, C_HI, C_BLACK);
     if (ui.menu != 2) {                             /* the section and its number, as a page's "ENV DEST 2/2" */
         char t[16];
         str_cpy(t, MS_NAME[sec], sizeof t);
@@ -258,7 +260,7 @@ UI_SMALL static void draw_menu(void)
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
     }
     cv_blit(0, Y_HEAD);
-    lcd_fill(0, H_HEAD, 240, 1, C_LINE);
+    lcd_fill(0, H_HEAD, 240, 1, C_BLACK);
     for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands */
         cv_begin(240, pass ? 95u : 124u, C_BLACK);
         cv_oy = pass ? -124 : 0;
@@ -329,9 +331,9 @@ UI_SMALL static void draw_menu(void)
             for (i = 0; i < MS_COUNT; i++) {        /* the sections as tabs: this one lit */
 #endif
                 int32_t w = text_w(&FONT_S, MS_NAME[i]);
-                if (i == sec)
-                    cv_rect(x - 2, 3, w + 4, 18, C_LINE);
-                cv_text(x, 4, &FONT_S, MS_NAME[i], i == sec ? C_WHITE : C_DIM);
+                if (i == sec)                       /* PALEOTONE STRATA: this section on a bone slab */
+                    cv_slab(x - 3, 3, w + 6, 18, 3, C_AMB);
+                cv_text(x, 4, &FONT_S, MS_NAME[i], i == sec ? C_BLACK : C_DIM);
                 x += w + MS_GAP;
             }
             for (i = MS_FIRST[sec]; i < MS_FIRST[sec + 1u]; i++) {
@@ -345,11 +347,15 @@ UI_SMALL static void draw_menu(void)
 #else
                 char k[4] = {'K', (char)('1' + r), 0, 0};
 #endif
-                cv_rect(4, y + 2, 4, MI_DY - 8, cur ? C_WHITE : KN_COL[r & 3u]);   /* the knob's colour */
-                xv = cv_text(14, y, &FONT_S, k, KN_COL[r & 3u]);
-                cv_text(xv + 6, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+                /* PALEOTONE STRATA: a band a row (alternate ones darker), the knob on a chip, its name, the value large */
+                if (r & 1u)
+                    cv_rect(0, y - 2, 240, MI_DY - 2, TE_G1);
+                if (cur)
+                    cv_rect(0, y, 2, MI_DY - 6, C_WHITE);
+                st_tab(6, y, 26, 16, k, &FONT_S, cur ? C_WHITE : KN_COL[r & 3u], C_BLACK);
+                cv_text(38, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
                 if (v[0] && text_w(&FONT_L, v) <= 222) {
-                    xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc);
+                    xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc == C_HI ? C_AMB : vc);
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else {
@@ -358,7 +364,7 @@ UI_SMALL static void draw_menu(void)
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;
                     for (q = 0; q < 5u; q++)
-                        cv_rect(xv + 10 + (int32_t)q * 14, y + 28, 10, 10, pal[q]);
+                        cv_slab(xv + 10 + (int32_t)q * 14, y + 26, 11, 12, 3, pal[q]);
                 }
                 if (i == MI_RATE && usb_rate != usb_rate_now())
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */

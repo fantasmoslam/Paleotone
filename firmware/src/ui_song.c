@@ -36,14 +36,16 @@ UI_SMALL static void song_screen_draw(void)
     /* PALEOTONE (big text): the title and the BPM large, the mode and the transport in M; four entries 30 rows
      * high, the section's letter large in its tile and the bars in M; the knobs and the keys in M below */
     cv_begin(240, 52, C_BLACK);                    /* (to the first entry: nothing of the page before left) */
-    cv_text(4, 0, &FONT_L, "SONG", C_WHITE);
+    /* PALEOTONE STRATA: SONG on a bone tab, the BPM large; the entries as bands, the section's letter on a slab of its
+     * colour, its length a slab as long; the knobs' four colours as slabs over their names */
+    st_tab(2, 2, text_w(&FONT_L, "SONG") + 18, 22, "SONG", &FONT_L, C_AMB, C_BLACK);
     fmt_int(b, song.g[G_BPM]);
-    cv_text(236 - text_w(&FONT_S, "bpm") - 4 - text_w(&FONT_L, b), 0, &FONT_L, b, C_WHITE);
+    cv_text(236 - text_w(&FONT_S, "bpm") - 4 - text_w(&FONT_L, b), 0, &FONT_L, b, C_AMB);
     cv_text(236 - text_w(&FONT_S, "bpm"), 12, &FONT_S, "bpm", TE_G3);
-    cv_text(4, 24, &FONT_M, arrangement_enabled ? "song mode" : "loop mode", arrangement_enabled ? SC[3] : TE_G4);
-    cv_text(236 - text_w(&FONT_M, song.playing ? "playing" : "stopped"), 24, &FONT_M,
+    cv_text(4, 25, &FONT_M, arrangement_enabled ? "song mode" : "loop mode", arrangement_enabled ? SC[3] : TE_G4);
+    cv_text(236 - text_w(&FONT_M, song.playing ? "playing" : "stopped"), 25, &FONT_M,
             song.playing ? "playing" : "stopped", song.playing ? SC[1] : TE_G3);
-    cv_rect(0, 49, 240, 1, TE_G1);
+    cv_dots(0, 49, 240, C_DIM);
     cv_blit(0, 0);
     for (i = 0; i < 4u; i++) {
         uint32_t pos = start + i;
@@ -53,13 +55,14 @@ UI_SMALL static void song_screen_draw(void)
             int selected = pos == song_cursor, used = project_used(e->scene);
             uint16_t sc = SC[e->scene & 3u];
             int32_t w;
+            if (selected)
+                cv_rect(0, 0, 240, 30, TE_G1), cv_rect(0, 2, 2, 26, C_WHITE);
             fmt_int(b, (int32_t)pos + 1);
-            cv_text(4, 1, &FONT_M, b, selected ? C_WHITE : TE_G3);
-            cv_rect(32, 2, 28, 26, used ? sc : TE_G1);   /* the section tile */
+            cv_text(8, 1, &FONT_M, b, selected ? C_WHITE : TE_G3);
             b[0] = (char)('A' + e->scene); b[1] = 0;
-            cv_text(46 - text_w(&FONT_L, b) / 2, -1, &FONT_L, b, used ? C_BLACK : sc);
-            w = e->bars * 60 / 64 + 4;                  /* its length as a bar */
-            cv_rect(68, 10, w, 10, used ? (selected ? sc : TE_G2) : TE_G1);
+            st_tab(32, 2, 28, 26, b, &FONT_L, used ? sc : TE_G2, used ? C_BLACK : sc);   /* the section tile */
+            w = e->bars * 60 / 64 + 6;                  /* its length as a slab */
+            cv_slab(68, 9, w, 12, 3, used ? (selected ? sc : TE_G2) : TE_G1);
             fmt_int(b, e->bars);
             str_cpy(b + str_len(b), e->bars == 1 ? " bar" : " bars", 8);
             cv_text(68 + w + 6, 1, &FONT_M, used ? b : "empty", selected ? C_WHITE : TE_G3);
@@ -67,18 +70,18 @@ UI_SMALL static void song_screen_draw(void)
                 cv_rect(68, 22, (int32_t)(arrangement_clock.bar + 1u) * w / (e->bars ? e->bars : 1), 3, C_WHITE);
                 cv_rect(224, 9, 12, 12, SC[1]);
             }
-            if (selected) cv_rect(0, 0, 240, 1, TE_G2), cv_rect(0, 29, 240, 1, TE_G2);
         }
         cv_blit(0, 52 + 30u * i);
     }
     cv_begin(240, 68, C_BLACK);
     if (ui.msg_t) {
-        cv_rect(0, 4, 240, 30, C_WHITE);
-        text_big_c(120, 19, ui.msg, C_BLACK, 234);
+        cv_slab(0, 4, 240, 30, 6, C_HI);
+        text_big_c(120, 19, ui.msg, C_BLACK, 228);
     } else {
         static const char *const L[4] = {"row", "part", "bars", "len"};
+        cv_dots(0, 1, 240, C_LINE);
         for (i = 0; i < 4u; i++) {
-            cv_rect((int32_t)i * 60 + 4, 6, 52, 3, SC[i]);
+            cv_slab((int32_t)i * 60 + 4, 5, 52, 5, 2, SC[i]);
             cv_text((int32_t)i * 60 + 30 - text_w(&FONT_M, L[i]) / 2, 9, &FONT_M, L[i], TE_G4);
         }
     }

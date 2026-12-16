@@ -22,9 +22,10 @@ Six tracks, SAURUS creature calls, ROAR drones and war drums, on a groovebox you
 ## What it is
 
 PALEOTONE is the prehistoric sound of the earlier PALEOTONE (its presets, samples, SAURUS and ROAR engines, drum kits
-and effects) on **RAPTOR's base**: SLOOP 2.8.4 by isod89, the live groovebox firmware built on Felucca. The look is a
-1993 park-operations terminal: phosphor green on black, amber for what needs attention, and one typeface, Clayborn,
-drawn large on every screen.
+and effects) on **RAPTOR's base**: SLOOP 2.8.4 by isod89, the live groovebox firmware built on Felucca. The look is
+STRATA, its own: cut-stone slabs, gauges in layers of rock, knobs as rows of teeth, bone and ochre on basalt black,
+a mineral teal for what your hands touch, and one typeface, Clayborn, drawn large on every screen. (The green
+TERMINAL look is still in MENU > COLOR.)
 
 | | |
 |---|---|
@@ -36,7 +37,7 @@ drawn large on every screen.
 | **Demo song** | VALLEY OF GIANTS on all six tracks: the first power-on plays it, TOOLS > DEMO brings it back |
 | **Everything SLOOP does** | the sequencer, song mode, punch-in effects, the piano roll, parameter locks, the editor |
 
-<p align="center"><img src="web/site/art/preset-category-message.png" width="600" alt="Turning PRESETS: the bar names the sound and its kind, SAUR TYRANT ROAR and SAUR MONSTER ROAR"></p>
+<p align="center"><img src="web/site/art/preset-category-message.png" width="600" alt="Turning PRESETS: the bar names the sound and its kind (SAUR COMPY PACK); the six tracks playing"></p>
 
 ## Play it in your browser
 

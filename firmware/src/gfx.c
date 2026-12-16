@@ -71,16 +71,21 @@ typedef struct {
 } palette_t;
 /* PALEOTONE: the FM-1 Paleotone's own colour schemes (tools/gen_ui_palettes.py on main: BG, TEXT, THEME, ACCENT and the
  * track colours of each). The five steps are LINE (18 % of the way from BG to TEXT), DIM (42 %), MID (70 %), TEXT and
- * THEME; the accent is ACCENT. TERMINAL (a 1993 park-operations console: phosphor green on black, amber for what
- * needs attention) is a fresh device's; JUNGLE and VOLCANO beside it; GHOULBOX's CRYPT; HI-CON for bright light. */
+ * THEME; the accent is ACCENT. STRATA (the redesign: basalt black, bone text, ochre values, a mineral teal for what
+ * your hands touch) is a fresh device's; TERMINAL (the 1993 park-operations console, phosphor green) the look before
+ * it; JUNGLE and VOLCANO beside them; GHOULBOX's CRYPT; HI-CON for bright light. */
 static const palette_t PALETTES[] = {
+    {"STRATA", {RGB(60, 50, 40), RGB(112, 96, 78), RGB(172, 154, 128), RGB(242, 232, 212), RGB(246, 172, 62)},
+     RGB(14, 12, 10), RGB(64, 226, 200),
+     {RGB(246, 172, 62), RGB(112, 176, 244), RGB(236, 114, 98), RGB(168, 210, 96), RGB(184, 146, 240), RGB(244, 132, 186)}},
     {"TERMINAL", {0x21A4, 0x536A, 0x8D92, 0xC7D9, 0x474E}, 0x0040, 0xFD84, {0xFD84, 0x569E, 0xFBD9, 0xACBF, 0xFCA7, 0x6D5F}},
     {"JUNGLE", {0x31C5, 0x6B6B, 0xAD32, 0xEF39, 0xAEAA}, 0x08A1, 0xFBC6, {0xFBC6, 0xFBD9, 0x6D5F, 0x6736, 0x569E, 0xACBF}},
     {"VOLCANO", {0x39A5, 0x734B, 0xB533, 0xF75A, 0xFB27}, 0x1061, 0xFEAA, {0xFEAA, 0xFBD9, 0x6D5F, 0x6736, 0x569E, 0xACBF}},
     {"CRYPT", {0x3165, 0x6B0A, 0xACF1, 0xEEF8, 0xECC5}, 0x0841, 0xEA68, {0xEA68, 0x569E, 0xACBF, 0xBF4A, 0xFBD9, 0x6D5F}},
     {"HI-CON", {0x2965, 0x6B4D, 0xB576, 0xFFDF, 0xFF40}, 0x0000, 0x073F, {0x073F, 0xFBD9, 0xACBF, 0x6D5F, 0xBF4A, 0xFCA7}},
 };
-#define PAL_TERMINAL 0u          /* PALEOTONE: a fresh device's palette */
+#define PAL_STRATA 0u            /* PALEOTONE: a fresh device's palette */
+#define PAL_TERMINAL PAL_STRATA   /* (the name panel.c, the browser version and the guide's shots use for it) */
 #define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
 static uint16_t pal[5];
 #define C_LINE pal[0]                /* 1 rules, separators */
@@ -113,7 +118,8 @@ static uint8_t theme_valid, theme_on;
  * RAPTOR's SFX (4) and CALLS (5). TSLOT(k): track k's slot (core.h). PALEOTONE: each palette has its own (palette_set);
  * full, two thirds, one third. The defaults: TERMINAL's. */
 #define TE_COL_DEF (PALETTES[PAL_TERMINAL].trk)
-static uint16_t TE_COL[6] = {0xFD84, 0x569E, 0xFBD9, 0xACBF, 0xFCA7, 0x6D5F};
+static uint16_t TE_COL[6] = {RGB(246, 172, 62), RGB(112, 176, 244), RGB(236, 114, 98), RGB(168, 210, 96), RGB(184, 146, 240),
+                             RGB(244, 132, 186)};
 static uint16_t TE_MID[6], TE_DIM[6];
 /* PALEOTONE: the four knobs' colours (labels, gauges, pies) and their one third: the palette's THEME, one colour for the
  * four, as Paleotone's phosphor screens (the track colours stay the tracks'). The SMK-37 (RAPTOR): SLOOP's, a track
@@ -359,6 +365,77 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
     }
 }
 
+/* PALEOTONE STRATA (the redesign): the shapes every screen is built from.
+ * A slab: a filled rectangle whose top-left and bottom-right corners are cut at 45 degrees, k px (a knapped flint's
+ * edge; tiles, tabs, chips, bands). Its outline. A survey rule: a dotted line. A gauge: a row of segments (layers of
+ * rock), lit up to the value, the last one in part. Teeth: a knob as a row of teeth rising left to right, lit up to
+ * the value (the dials under the screens). */
+static void cv_slab(int32_t x, int32_t y, int32_t w, int32_t h, int32_t k, uint16_t c)
+{
+    int32_t r;
+    if (k > h / 2)
+        k = h / 2;
+    for (r = 0; r < h; r++) {
+        int32_t a = r < k ? k - r : 0, b = h - 1 - r < k ? k - (h - 1 - r) : 0;
+        cv_rect(x + a, y + r, w - a - b, 1, c);
+    }
+}
+static void cv_slab_edge(int32_t x, int32_t y, int32_t w, int32_t h, int32_t k, uint16_t c)
+{
+    int32_t r;
+    if (k > h / 2)
+        k = h / 2;
+    for (r = 0; r < h; r++) {
+        int32_t a = r < k ? k - r : 0, b = h - 1 - r < k ? k - (h - 1 - r) : 0;
+        if (r == 0 || r == h - 1) {
+            cv_rect(x + a, y + r, w - a - b, 1, c);
+        } else {
+            cv_pset(x + a, y + r, c);
+            cv_pset(x + w - 1 - b, y + r, c);
+        }
+    }
+}
+static void cv_dots(int32_t x, int32_t y, int32_t w, uint16_t c)       /* a survey rule: every other pixel */
+{
+    int32_t i;
+    for (i = 0; i < w; i += 2)
+        cv_pset(x + i, y, c);
+}
+static void cv_vdots(int32_t x, int32_t y, int32_t h, uint16_t c)
+{
+    int32_t i;
+    for (i = 0; i < h; i += 2)
+        cv_pset(x, y + i, c);
+}
+/* a gauge w x h: segments 6 px wide, 2 px apart; ratio 0..1000 (< 0: none drawn) */
+static void st_gauge(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, uint16_t c, uint16_t off)
+{
+    int32_t n = (w + 2) / 8, i, lit, part;
+    if (ratio < 0 || n < 1)
+        return;
+    if (ratio > 1000)
+        ratio = 1000;
+    lit = ratio * n / 1000;
+    part = (ratio * n % 1000) * 6 / 1000;
+    for (i = 0; i < n; i++) {
+        int32_t sx = x + i * 8;
+        cv_rect(sx, y, 6, h, i < lit ? c : off);
+        if (i == lit && part)
+            cv_rect(sx, y, part, h, c);
+    }
+}
+/* teeth: n of them in w, rising from h / 3 to h, their bottoms on y + h; ratio 0..1000, < 0: all lit (no range) */
+static void st_teeth(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, uint16_t c, uint16_t off)
+{
+    const int32_t n = 9;
+    int32_t tw = (w + 1) / n - 1, i, lit = ratio < 0 ? n : (ratio * n + 999) / 1000;
+    if (ratio == 0)
+        lit = 0;
+    for (i = 0; i < n; i++) {
+        int32_t th = h / 3 + (h - h / 3) * i / (n - 1);
+        cv_rect(x + i * (tw + 1), y + h - th, tw, th, i < lit ? c : off);
+    }
+}
 /* glyph index of a character: the screen shows capitals only (SLOOP 2.6: bold capitals read better on the
  * small screen), so lower case folds to upper case, Latin-1 too (\xfc -> \xdc; not the division sign, nor sharp
  * s and y diaeresis, which have none); anything missing (and C1 controls) draws as '?' */
@@ -436,6 +513,24 @@ static void text_big_c(int32_t cx, int32_t cy, const char *s, uint16_t c, int32_
 #endif
     (void)w;
     cv_text(cx - text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, c);
+}
+
+/* PALEOTONE STRATA: text whose capitals' middle is on row cy (Clayborn's capitals: their middle 15/32 down the cell) */
+static int32_t st_text_m(int32_t x, int32_t cy, const felucca_font_t *f, const char *s, uint16_t c)
+{
+    return cv_text(x, cy - (int32_t)f->h * 15 / 32, f, s, c);
+}
+/* a tab: a slab, its text centred in it (the biggest of f, then FONT_S, that fits) */
+static void st_tab(int32_t x, int32_t y, int32_t w, int32_t h, const char *s, const felucca_font_t *f, uint16_t bg,
+                   uint16_t fg)
+{
+    int32_t tw = text_w(f, s);
+    if (tw > w - 4) {
+        f = &FONT_S;
+        tw = text_w(f, s);
+    }
+    cv_slab(x, y, w, h, h >= 20 ? 5 : 3, bg);
+    st_text_m(x + (w - tw) / 2, y + h / 2, f, s, fg);
 }
 
 /* one-shot: text in a box, cleared to black, blitted */
