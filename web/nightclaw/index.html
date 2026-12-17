@@ -5,25 +5,25 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050508">
-<title>NightClaw · FM-1 emulator</title>
-<meta name="description" content="Play NightClaw on a clickable M-VAVE FM-1 panel: the actual knobs, buttons, keys and firmware screen.">
+<title>Play NightClaw</title>
+<meta name="description" content="Play NightClaw, the dinosaur synth for the M-VAVE FM-1, right in your browser.">
 <link rel="stylesheet" href="panel.css?v=@VERSION@">
 </head><body>
 <a class="skip" href="#device">Skip to the FM-1</a>
 <main>
 <header class="crest"><img src="assets/jungle.png" alt="" width="160" height="100"><h1>NIGHTCLAW</h1></header>
-<p class="tagline">Prehistoric western synth for the FM-1 · play it in your browser</p>
+<p class="tagline">A dinosaur synth for the FM-1 · play it right here</p>
 <nav class="calls" aria-label="NightClaw"><a class="slab bone" id="tablet-mode" href="?view=tablet">Tablet view</a><a class="slab" href="../guide/">Guide</a><a class="slab bone" href="../install/">Install on your FM-1</a><a href="../">Home</a></nav>
 <div class="tablet-bar" aria-label="Tablet view controls"><strong>NIGHTCLAW</strong><button type="button" id="fullscreen">Fullscreen</button><button type="button" id="panel-mode">FM-1 view</button><a href="../guide/" target="_blank" rel="noopener">Guide</a><span id="tablet-message" role="status"></span></div>
 <div class="stage">
 <div class="device" id="device" role="group" aria-label="NightClaw FM-1 instrument" tabindex="-1">
 <svg id="panel" viewBox="0 0 1000 624" aria-hidden="true"></svg>
 <canvas id="screen" width="240" height="240" role="button" tabindex="0" aria-label="Live FM-1 screen; activate to enlarge"></canvas>
-<div class="start" id="start"><button id="go" type="button">Switch on</button><p id="status" role="status">Sound starts when you switch on.</p></div>
+<div class="start" id="start"><button id="go" type="button">Switch on</button><p id="status" role="status">Turn up your speakers and switch it on.</p></div>
 </div></div>
 <p class="screen-status" id="screen-status" role="status"></p>
-<div class="keys help"><p>Play with the mouse, touch, or the computer keys printed on the panel.</p><p>Drag or scroll a knob to turn it. Arrow keys turn a focused knob one detent.</p><p><kbd>Shift</kbd>-click or right-click a button to keep it held; click again to release. Hold <b>GLO</b> for about ½ second, then release to save.</p><p>Click the screen to enlarge it. <kbd>Esc</kbd> returns to the panel.</p></div>
-<details class="utility" id="utility"><summary>MIDI, recording, saves &amp; display</summary><div class="utility-grid">
+<div class="keys help"><p>Click, tap, or use the computer keys printed on the panel.</p><p>Drag or scroll a knob to turn it.</p><p><kbd>Shift</kbd>-click or right-click a button to hold it down; click again to let go. To save, hold <b>GLO</b> for half a second and let go.</p><p>Click the screen to enlarge it. <kbd>Esc</kbd> returns to the panel.</p></div>
+<details class="utility" id="utility"><summary>MIDI keyboard, recording and saves</summary><div class="utility-grid">
 <label><input type="checkbox" id="shortcuts" checked> Computer keyboard</label>
 <label><input type="checkbox" id="midi"> MIDI in</label>
 <label><input type="checkbox" id="panel-midi"> Panel CC mapping</label>
@@ -35,17 +35,17 @@
 <button type="button" id="audio-record" class="record" aria-pressed="false" disabled><span class="rec-dot" aria-hidden="true"></span><span id="record-label">Record MP3</span></button>
 <button type="button" id="audio-stop" disabled>Stop &amp; download</button>
 <span class="rec-clock" id="rec-clock" aria-label="Recording time">00:00</span><span class="rec-meter" id="rec-meter" aria-hidden="true"></span><span class="rec-peak" id="rec-peak">−∞ dBFS</span>
-<p class="note">Records what you hear, after MASTER, up to 10 minutes. Encoded in this browser; nothing is uploaded.</p>
+<p class="note">Records what you hear, up to 10 minutes. The file stays on your computer.</p>
 </div>
 <div class="utility-grid">
 <button type="button" id="state-export">Export saved scenes</button><button type="button" id="state-import">Import saved scenes</button>
 <input id="state-file" type="file" accept=".json,application/json" hidden>
 </div>
 <p id="tool-status" role="status" aria-live="polite"></p>
-<p class="note"><b>MIDI in</b> (Chrome or Edge): notes on any channel play the Lead in the scene's scale, as USB MIDI does on the FM-1. Clock and other messages are not passed on. While REC is held, notes F3–G5 press the panel's own keys for the effects. <b>Panel CC mapping</b> turns the panel's knobs and presses its buttons from CCs (list below). Switch MIDI in off before connecting an FM-1 to this computer, or its keys will play the Lead here too.</p>
-<p class="note"><b>Saving</b>: hold GLO for about ½ second, then release. Saves stay in this browser, separate from your FM-1; Export and Import move them between browsers. Holding GLO to about 1.5 seconds resets the current scene. The button printed SAVE opens sound pages.</p>
+<p class="note"><b>MIDI in</b> (Chrome or Edge): plug in a MIDI keyboard and play the lead on it, in the scene's key. Hold REC and its keys from F3 to G5 work like the panel's keys, for the effects. <b>Panel CC mapping</b> lets your controller's knobs and buttons work the panel (list below). Turn MIDI in off if your FM-1 is plugged in, or its keys will play here too.</p>
+<p class="note"><b>Saving</b>: hold GLO for half a second and let go. Your saves stay in this browser, not on your FM-1. Export saves them to a file you can import in another browser. Hold GLO longer, about a second and a half, to put the scene back the way it started. The button labelled SAVE opens sound pages; it doesn't save.</p>
 <details class="midi-map"><summary>Panel CC list</summary><table><thead><tr><th>CC</th><th>Control</th><th>Message</th></tr></thead><tbody id="midi-map"></tbody></table>
-<p class="note">Buttons send 127 when pressed and 0 when released. The numbers are the same as PALEOTONE's browser version. Akai's MPK mini factory program sends its knobs on CC 70–77, so its program needs changing to 112–119 to use them here.</p></details>
+<p class="note">Buttons send 127 when pressed and 0 when let go. These are the same numbers PALEOTONE's browser version uses. An Akai MPK mini sends its knobs on CC 70–77 out of the box, so set them to 112–119 to use them here.</p></details>
 </details>
-<footer><nav><a href="../">Home</a> · <a href="../guide/">Guide</a> · <a href="../install/">Install</a> · <a href="../source/nightclaw-@VERSION@-source.tar.gz">Source</a> · <a href="LICENSE.txt">GPL-3.0</a> · <a href="TAIKO-ATTRIBUTION.txt">Taiko credits</a> · <a href="licenses/README.txt">Codec licences</a></nav><p class="version">NightClaw <span id="nc-version">@VERSION@</span>, the firmware the installer puts on the FM-1.</p><p>NightClaw’s firmware UI and sound engine, running locally. FM-1 panel adapted from Paleotone, after X0X and Felucca. <a href="assets/Clayborn-LICENSE.txt">Clayborn by Frank Baranowski</a>.</p></footer>
+<footer><nav><a href="../">Home</a> · <a href="../guide/">Guide</a> · <a href="../install/">Install</a> · <a href="../source/nightclaw-@VERSION@-source.tar.gz">Source</a> · <a href="LICENSE.txt">GPL-3.0</a> · <a href="TAIKO-ATTRIBUTION.txt">Taiko credits</a> · <a href="licenses/README.txt">Codec licences</a></nav><p class="version">NightClaw <span id="nc-version">@VERSION@</span>, the same version the installer puts on your FM-1.</p><p>FM-1 panel adapted from PALEOTONE, after X0X and Felucca. <a href="assets/Clayborn-LICENSE.txt">Clayborn by Frank Baranowski</a>.</p></footer>
 </main><script type="module" src="player.js?v=@VERSION@"></script></body></html>
