@@ -878,6 +878,7 @@ UI_SMALL static void te_digit(int32_t x, int32_t y, int32_t w, int32_t h, int32_
 
 static uint8_t rec_shown;
 /* the tracks, compact, from y0: the one that records is framed in red */
+#define REC_ROWS_ALL 0xFEu                               /* (2.8.5) rt: every track framed (the DELETE screen's ALL) */
 UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t *cache)
 {
     uint32_t sig = rt * 3u + rec_wait + take * 5u + drum_kit() * 977u + y0, i, j;
@@ -894,7 +895,7 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
     cv_begin(240, 76, C_BLACK);
     for (i = 0; i < NTRK; i++) {                         /* (RAPTOR: six, in two columns of three rows) */
         const track_t *t = &trk[i];
-        uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, 64), armed = i == rt;
+        uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, 64), armed = i == rt || rt == REC_ROWS_ALL;
         int32_t y = (int32_t)(i % 3u) * 19, x = (int32_t)(i / 3u) * 120;
         uint16_t col = TE_COL[TSLOT(i)], dim = TE_DIM[TSLOT(i)];
         char b[16];

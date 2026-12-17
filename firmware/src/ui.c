@@ -79,7 +79,9 @@ static struct {
     uint32_t step_sess;          /* SEQ layer: the undo session of this hold */
     uint8_t lock_par;            /* SEQ layer, a step held + KNOB 4: the parameter it locks (the last sound
                                   * parameter a knob changed on a page of the selected track; P_ED_FLT at boot) */
-    uint8_t hold_kind;           /* a hold to confirm: 1 = clear the track (REC), 2 = save (SAVE) */
+    uint8_t hold_kind;           /* a hold to confirm: HK_DEL / HK_DEL_ASK the DELETE screen (REC held, 2.8.5), 2 = save */
+#define HK_DEL 1u                /* (2.8.5) the DELETE screen: a track (ui.hold_trk) or ALL picked */
+#define HK_DEL_ASK 4u            /* (2.8.5) .. its question: REC deletes */
     uint32_t hold_t0;            /* (ms) */
     uint8_t hold_trk;
     uint32_t tap_ms[4];          /* tap tempo: the last taps */

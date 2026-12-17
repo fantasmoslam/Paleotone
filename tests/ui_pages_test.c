@@ -605,41 +605,57 @@ int main(int argc, char **argv)
     ui.lock_par = P_ED_FLT;
     song.sel = 0; go_home(); frame();
 
-    /* ---- REC: press arms; held: the ring; to the end: cleared */
+    /* ---- REC: press arms; held (2.8.5): the DELETE screen, nothing timed: pick, REC asks, REC again deletes */
     go_home(); frame();
     song.playing = 0; song.rec = 0; rec_wait = 0;
     tap(B_REC); check(rec_wait == 1, "REC tapped (stopped): armed");
     ui.force = 1; frame(); ppm("live-rec-ready");
     tap(B_REC); check(rec_wait == 0, "REC again: cancelled");
     trk[0].step[3].n = 1, trk[0].step[3].note[0] = 60, trk[0].step[3].time = ST_NOTE;
-    press(B_REC); frames(50);                         /* 0.8 s: the ring */
-    check(ui.hold_kind == 1u && rec_wait == 0, "REC held: the press undone, the clear ring");
-    ppm("hold-clear");
-    frames(90);                                       /* to the end */
-    check(!trk[0].step[3].n && ui.hold_kind == 3u, "REC held to the end: track 1 cleared (2.8.5: held on, every track)");
-    release(B_REC);
-    ppm("hold-clear-track-done");
-    release(B_REC);
-    check(ui.hold_kind == 0, "let go then: only the track cleared");
+    trk[1].step[2].n = 1, trk[1].step[2].note[0] = 64, trk[1].step[2].time = ST_NOTE;
+    press(B_REC); frames(50);                         /* 0.8 s */
+    check(ui.hold_kind == HK_DEL && ui.hold_trk == 0 && rec_wait == 0, "REC held: the press undone, DELETE (track 1 picked)");
+    frames(200); release(B_REC); frames(10);
+    check(ui.hold_kind == HK_DEL && trk[0].step[3].n == 1, "DELETE: no timing, stays open when REC is let go, nothing deleted");
+    encs[panel.enc[EN_ALGO]] = 1; frames(2);
+    check(ui.hold_trk == 1, "DELETE: ALGO picks track 2");
+    ui.force = 1; frame(); ppm("delete-pick");
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == HK_DEL_ASK && trk[1].step[2].n == 1, "DELETE: REC asks (DELETE TRACK 2?), nothing deleted yet");
+    ui.force = 1; frame(); ppm("delete-ask");
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == 0 && !trk[1].step[2].n && trk[0].step[3].n == 1, "DELETE: REC again: track 2's pattern, track 1 kept");
     press(B_EDIT); frames(10);
     edges_btn |= BT(B_OCTDN); fm1_in.buttons |= BT(B_OCTDN); frame(); fm1_in.buttons &= ~BT(B_OCTDN); frame();
     release(B_EDIT);
-    check(trk[0].step[3].n == 1, "EDIT + OCT-: the cleared track back");
-    {   /* 2.8.5 (a new player: a clear-all for a new song): REC held on past the track, every track's pattern */
+    song.sel = 1; frame();
+    press(B_EDIT); frames(10);
+    edges_btn |= BT(B_OCTDN); fm1_in.buttons |= BT(B_OCTDN); frame(); fm1_in.buttons &= ~BT(B_OCTDN); frame();
+    release(B_EDIT);
+    song.sel = 0; go_home(); frame();
+    check(trk[1].step[2].n == 1, "EDIT + OCT- on track 2: its pattern back");
+    press(B_REC); frames(50); release(B_REC); frames(2);
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == HK_DEL_ASK, "DELETE again: REC asks");
+    tap(B_HOME); frames(4);
+    check(ui.hold_kind == 0 && trk[0].step[3].n == 1 && !ui.home, "the question: HOME is no, nothing deleted, no page change");
+    {   /* ALL: REC held on the DELETE screen asks for every track; the sounds stay */
         int16_t e0 = trk[1].p[P_E0];
-        trk[1].step[2].n = 1, trk[1].step[2].note[0] = 64, trk[1].step[2].time = ST_NOTE;
         dstep_set(&TDRUM->dstep[4], 2, LV_NORM, 0);
-        press(B_REC); frames(50 + 90 + 40);
-        ppm("hold-clear-all");
-        check(ui.hold_kind == 3u && !trk[0].step[3].n && trk[1].step[2].n == 1, "REC held on: track 1 cleared, the rest wait");
-        frames(70);
-        check(ui.hold_kind == 0 && !trk[1].step[2].n && !dstep_mask(&TDRUM->dstep[4]) && trk[1].p[P_E0] == e0,
-              "REC held to the second end: every track's pattern cleared, the sounds kept");
+        press(B_REC); frames(50); release(B_REC); frames(2);
+        press(B_REC); frames(50);
+        check(ui.hold_kind == HK_DEL_ASK && ui.hold_trk == DEL_ALL, "DELETE: REC held: ALL, asked");
         release(B_REC); frames(2);
+        check(ui.hold_kind == HK_DEL_ASK && trk[1].step[2].n == 1, "DELETE ALL: still asking when REC is let go");
+        ui.force = 1; frame(); ppm("delete-all-ask");
+        tap(B_REC); frames(2);
+        check(ui.hold_kind == 0 && !trk[0].step[3].n && !trk[1].step[2].n && !dstep_mask(&TDRUM->dstep[4]) &&
+              trk[1].p[P_E0] == e0, "DELETE ALL: REC: every track's pattern, the sounds kept");
         trk[0].step[3].n = 1, trk[0].step[3].note[0] = 60, trk[0].step[3].time = ST_NOTE;
     }
-    press(B_REC); frames(60); release(B_REC);         /* let go before the end: nothing */
-    check(trk[0].step[3].n == 1 && !rec_wait, "REC let go before the end: nothing cleared");
+    press(B_REC); frames(50); release(B_REC); frames(2);
+    tap(B_OCTUP); frames(2);
+    check(ui.hold_kind == 0 && trk[0].step[3].n == 1 && !rec_wait, "DELETE: another button goes back, nothing deleted");
 
     /* ---- SAVE: tap = the song page; held = the SONG layer (live sections, SONG REC) */
     go_home(); frame();
