@@ -133,6 +133,8 @@ enum {                          /* global parameters */
     G_TAPE, G_CRSH,             /* RAPTOR: Paleotone's TAPE / CRSH on the mix (tape.c); in a project G_MIDI's slot */
     G_AMB, G_CRKL,              /* .. and its ambience, level and crackle (ambience.c); in a project G_ROUTE's slot */
     G_DEMO,                     /* PALEOTONE: TOOLS > DEMO, the demo song (GO; ui_input.c demo_fill; not in a project) */
+    G_CHSFX, G_CHCALL,          /* PALEOTONE: GLO > MIDI SFX, the MIDI channel of SFX (track 4) and CALLS (track 5): 0 OFF, 1..16,
+                                 * in and out, as CH1..3 (seq.c part_ch; settings of the FM-1: project.c midi_part) */
     G_COUNT
 };
 

@@ -375,6 +375,8 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
 static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the static ones: an engine's */
 {                                                                     /* desc hook is the device display only */
     if(is_drum(t) && id==P_E0) return &DRUM_KIT_DESC;
+    if (id == P_FTYPE && t->eng_req % NENGINES == ENGI_ROAR)
+        return &RING_DESC;                                            /* PALEOTONE: ROAR's RING (params.c track_desc) */
     if (id >= P_E0 && id <= P_E7)
         return &ENGINES[t->eng_req % NENGINES]->edit[id - P_E0];
     return &TP[id];
@@ -529,7 +531,7 @@ UI_SMALL static uint32_t ed_bk_commit(void)
         persist_t p;
         if (ed_flash_busy())
             return 3;
-        if (n != MIDI_PART && n != 2u * ML_N && n != 2u * ML_N + 4u)
+        if (n != MIDI_PART && n != MIDI_PART_27 && n != 2u * ML_N && n != 2u * ML_N + 4u)
             return 2;
         midi_part_read(raw, n);                           /* (every entry and channel checked) */
         persist_fill(&p);
@@ -727,7 +729,11 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         if (cmd == ED_SET && na >= 4u) {
             if (a[0] == 1 && a[1] == G_ENGSEL) {          /* engine change: the safe path */
-                set_engine((uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
+                uint32_t e = (uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1);
+                if (FELUCCA_DIGITAL || e != 1u)           /* PALEOTONE: engine 1 (DIGITAL) is not built: its slot is
+                                                           * ANALOG again, and a project load would replace its sound
+                                                           * (project.c proj_foreign_parts): not taken */
+                    set_engine(e);
             } else if (d->max > d->min) {
                 *vp = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
             }
