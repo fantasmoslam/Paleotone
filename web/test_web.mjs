@@ -593,15 +593,15 @@ async function editorV9() {
   const info = E.parse[C.INFO](await rq(E.req.info()));
   ok(info.proto === 12 && info.nengines === 12 && info.engines[9] === "FM6", "v9: INFO ends with 12 (v12 includes v9), FM6 is engine 9");
   const L = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
-  if (!(L.factory === 8 && L.bank === 27 && L.slots.length === 35)) console.log("  FM6_LIST", L.factory, L.bank, L.slots.length, js(L.slots.slice(0, 10)));
-  ok(L.factory === 8 && L.bank === 27 && L.slots.length === 35 && L.slots[0].used, "v9: FM6_LIST: 8 factory patches, 27 bank slots");
+  if (!(L.factory === F.FACTORY_PK.length && L.bank === 27 && L.slots.length === F.FACTORY_PK.length + 27)) console.log("  FM6_LIST", L.factory, L.bank, L.slots.length, js(L.slots.slice(0, 10)));
+  ok(L.factory === F.FACTORY_PK.length && L.bank === 27 && L.slots.length === F.FACTORY_PK.length + 27 && L.slots[0].used, "v9: FM6_LIST: the factory patches (15), 27 bank slots");
   const mine = F.factory(3); F.setName(mine, "MY BELL");
   let r = E.parse[C.FM6_PUT](await rq(E.req.fm6Put(F.TARGET.TRACK, 1, F.pack(mine))));
   const g = E.parse[C.FM6_GET](await rq(E.req.fm6Get(F.TARGET.TRACK, 1)));
   ok(r.rc === 0 && g.rc === 0 && F.name(F.unpack(g.packed)).trim() === "MY BELL", "v9: FM6_PUT to track 2, FM6_GET reads it back");
   r = E.parse[C.FM6_PUT](await rq(E.req.fm6Put(F.TARGET.BANK, 4, F.pack(mine)), { timeout: 3000 }));
   const L2 = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
-  ok(r.rc === 0 && L2.slots[8 + 4].used && L2.slots[8 + 4].name.trim() === "MY BELL", "v9: stored in bank slot B5, listed by name");
+  ok(r.rc === 0 && L2.slots[L2.factory + 4].used && L2.slots[L2.factory + 4].name.trim() === "MY BELL", "v9: stored in bank slot B5, listed by name");
   m.sim.play(true);
   r = E.parse[C.FM6_PUT](await rq(E.req.fm6Put(F.TARGET.BANK, 5, F.pack(mine)), { timeout: 3000 }));
   const re = E.parse[C.FM6_ERASE](await rq(E.req.fm6Erase(4), { timeout: 3000 }));
@@ -1207,20 +1207,20 @@ async function editorCart() {
   m.sim.play(true);
   const r3 = await E.fm6CartWrite(rq, packs);
   let L = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
-  ok(r3 === 3 && L.slots[8 + 1].name.trim() === "MY BELL" && L.slots[8].name.trim() === "MY TINES", "cart: while the song plays: rc 3, the bank unchanged");
+  ok(r3 === 3 && L.slots[L.factory + 1].name.trim() === "MY BELL" && L.slots[L.factory].name.trim() === "MY TINES", "cart: while the song plays: rc 3, the bank unchanged");
   m.sim.play(false);
   const p0 = sent[C.BK_PUT] || 0, r0 = await E.fm6CartWrite(rq, packs), puts = sent[C.BK_PUT] - p0;
   L = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
   const g = E.parse[C.FM6_GET](await rq(E.req.fm6Get(F.TARGET.BANK, 2)));
-  ok(r0 === 0 && L.slots.slice(8, 11).map((x) => x.name.trim()).join() === "CART 1,CART 2,CART 3" && L.slots[8 + 4].name.trim() === "MY BELL"
-    && !L.slots[8 + 3].used && js(Array.from(F.unpack(g.packed))) === js(Array.from(pb.voices[2].v)) && puts === 2 + Math.ceil(3472 / 256),
+  ok(r0 === 0 && L.slots.slice(L.factory, L.factory + 3).map((x) => x.name.trim()).join() === "CART 1,CART 2,CART 3" && L.slots[L.factory + 4].name.trim() === "MY BELL"
+    && !L.slots[L.factory + 3].used && js(Array.from(F.unpack(g.packed))) === js(Array.from(pb.voices[2].v)) && puts === 2 + Math.ceil(3472 / 256),
   "cart: 3 voices -> B1-B3 in one write (B2 replaced, B5 kept, B4 still empty)");
   const all = pb.voices.slice(0, 27).map((x) => F.pack(x.v));
   const rAll = await E.fm6CartWrite(rq, all);
   L = E.parse[C.FM6_LIST](await rq(E.req.fm6List()));
   let tooMany = "";
   try { await E.fm6CartWrite(rq, pb.voices.map((x) => F.pack(x.v))); } catch (e) { tooMany = e.message; }
-  ok(rAll === 0 && L.slots.slice(8).every((x, k) => x.used && x.name.trim() === `CART ${k + 1}`) && /32 voices/.test(tooMany),
+  ok(rAll === 0 && L.slots.slice(L.factory).every((x, k) => x.used && x.name.trim() === `CART ${k + 1}`) && /32 voices/.test(tooMany),
     "cart: the first 27 of a 32-voice cartridge fill B1-B27; 32 at once refused");
   const info = E.parse[C.INFO](await rq(E.req.info()));
   const A = await E.backupCapture(rq, info);
@@ -1393,13 +1393,22 @@ async function editorSongFile() {
 }
 
 /* ------------------------------------- SLOOP 2.7: your theme (v11, backup object 11) --- */
+/* gfx.c PALETTES -> [name, the five steps, background, accent, the six tracks' colours], RGB 0..255 (RGB() as written,
+   RGB565 numbers as THEME.from565 reads them) */
+function gfxPalettes(gfx) {
+  const body = (/static const palette_t PALETTES\[\] = \{([\s\S]*?)\n\};/.exec(gfx) || [])[1] || "";
+  const tok = (x) => [...x.matchAll(/RGB\((\d+), (\d+), (\d+)\)|0x([0-9A-Fa-f]{4})/g)]
+    .map((m) => (m[4] ? E.THEME.from565(parseInt(m[4], 16)) : [+m[1], +m[2], +m[3]]));
+  return [...body.matchAll(/\{"([^"]+)",([\s\S]*?)\}\},?\s*(?=\{"|$)/g)].map((m) => { const t = tok(m[2]); return [m[1], t.slice(0, 5), t[5], t[6], t.slice(7, 13)]; });
+}
+
 async function editorTheme() {
   const C = E.CMD, T = E.THEME;
   const gfx = readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8");
-  const rgb = (s) => [...s.matchAll(/RGB\((\d+), (\d+), (\d+)\)/g)].map((m) => [+m[1], +m[2], +m[3]]);
-  const pals = [...gfx.matchAll(/\{"(\w+)", \{(RGB[^}]*)\}\}/g)].map((m) => [m[1], rgb(m[2])]);
-  const tdef = rgb((/TE_COL_DEF\[4\] = \{([^}]*)\}/.exec(gfx) || [])[1] || "");
-  ok(js(pals) === js(T.BUILTIN) && js(tdef) === js(T.TRACKS), "theme: the built-in palettes and track colours == gfx.c (PALETTES, TE_COL_DEF)");
+  const pals = gfxPalettes(gfx);
+  const tdef = /#define TE_COL_DEF \(PALETTES\[PAL_TERMINAL\]\.trk\)/.test(gfx) && /#define PAL_TERMINAL PAL_STRATA/.test(gfx) ? pals[0][4].slice(0, 4) : null;
+  ok(js(pals.map((p) => [...p.slice(0, 4), p[4].slice(0, 4)])) === js(T.BUILTIN) && js(tdef) === js(T.TRACKS),
+    "theme: the built-in palettes (steps, background, accent, the first four tracks) and a fresh device's track colours == gfx.c (PALETTES, TE_COL_DEF)");
   ok(/#define THEME_MAGIC 0x324D4854u/.test(gfx) && /#define THEME_MAGIC1 0x314D4854u/.test(gfx)
     && /char name\[8\];[^]*uint16_t c\[5\];[^]*uint16_t trk\[4\];[^]*uint16_t bg;[^]*uint16_t hi;[^]*uint16_t rsv;[^]*uint32_t crc;/.test(gfx)
     && /sizeof\(theme_t\) == 40u/.test(gfx) && T.SIZE === 40 && T.MAGIC === 0x324D4854 && T.MAGIC1 === 0x314D4854,
@@ -1428,7 +1437,7 @@ async function editorTheme() {
   ok(o1 && js(o1.c) === js(back.c) && js(o1.hi) === js([255, 255, 255]) && o2 && js(o2.hi) === js([0, 0, 0]) && T.readable(o2) && T.encode(o1).length === 40,
     "theme: a first-beta THM1 (36 bytes) decodes: accent white, black on a light background; sent again as THM2");
   /* the light-background helpers: Make it readable, Light <-> dark (the five the other way, white, a black accent), the ramp */
-  const wh = { ...T.builtin(0), bg: [255, 255, 255] }, fx = T.fix(wh), inv = T.invert(T.builtin(0)), inv2 = T.invert(inv);
+  const wh = { ...T.builtin(0), bg: [255, 255, 255], hi: [255, 255, 255] }, fx = T.fix(wh), inv = T.invert(T.builtin(0)), inv2 = T.invert(inv);
   const rl = T.ramp([56, 200, 92], [255, 255, 255]);
   ok(!T.readable(wh) && T.readable(fx) && js(fx.c.slice(0, 4)) === js(wh.c.slice(0, 4)) && js(T.fix(mine).c) === js(mine.c)
     && T.readable(inv) && js(inv.bg) === js([255, 255, 255]) && js(inv.hi) === js([0, 0, 0]) && js(inv.c[4]) === js(T.BUILTIN[0][1][0])
@@ -1502,11 +1511,13 @@ function editorTabs() {
   {   /* 2.4: the device's palette as tokens (:root), used through var(--...); outside them only #000 (text on a colour) */
     const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/:root\s*\{[^}]*\}/g, "");
     const hex = [...css.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0].toLowerCase()).filter((c) => c !== "#000");
-    ok(!hex.length && /--t1: #287cff; --t2: #1ecc70; --t3: #ffc618; --t4: #ff621a;/.test(html),
+    const hx = (c) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
+    const t4 = gfxPalettes(readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8"))[0][4];
+    ok(!hex.length && html.includes(`--t1: ${hx(t4[0])}; --t2: ${hx(t4[1])}; --t3: ${hx(t4[2])}; --t4: ${hx(t4[3])};`),
       "editor: the track colours of the device (gfx.c TE_COL_DEF), colours only as tokens" + (hex.length ? ` (${hex.join(" ")})` : ""));
     const te = readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8");   /* (2.7: TE_COL_DEF, a theme may change them) */
-    ok(/TE_COL_DEF\[4\] = \{RGB\(40, 124, 255\), RGB\(30, 204, 112\), RGB\(255, 198, 24\), RGB\(255, 98, 26\)\}/.test(te),
-      "editor: ... the same four as the firmware's TE_COL");
+    ok(/#define TE_COL_DEF \(PALETTES\[PAL_TERMINAL\]\.trk\)/.test(te) && /#define PAL_STRATA 0u/.test(te),
+      "editor: ... the same four as the firmware's TE_COL (a fresh device's palette, STRATA)");
     ok(/SLOOP-FONT\*\/url\(data:font\/ttf;base64,[A-Za-z0-9+\/=]{20000,}\)/.test(html), "editor: the device's Terminus font inlined (tools/gen_webfont.py)");
   }
 }
