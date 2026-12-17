@@ -57,8 +57,9 @@ static uint32_t changed(char *what, size_t n)
             }
     }
     for (i = 0; i < 12u; i++)
-        if (s0.x[i] != s1.x[i] && !(i >= 4u && i <= 9u && s0.x[3] != s1.x[3]))
-            NOTE(" %s", XN[i]);                   /* (ALGORITHM: the new track's page, ui.c page_fix, is the same move) */
+        if (s0.x[i] != s1.x[i] && !(i >= 4u && i <= 9u && s0.x[3] != s1.x[3]) && !(i == 8u && s0.x[4] != s1.x[4]))
+            NOTE(" %s", XN[i]);                   /* (ALGORITHM: the new track's page, ui.c page_fix, is the same move;
+                                                   * 2.8.5, SELECT between the drums' SOUND and PATTERN: their page too) */
 #undef NOTE
     return c;
 }

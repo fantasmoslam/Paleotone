@@ -605,25 +605,57 @@ int main(int argc, char **argv)
     ui.lock_par = P_ED_FLT;
     song.sel = 0; go_home(); frame();
 
-    /* ---- REC: press arms; held: the ring; to the end: cleared */
+    /* ---- REC: press arms; held (2.8.5): the DELETE screen, nothing timed: pick, REC asks, REC again deletes */
     go_home(); frame();
     song.playing = 0; song.rec = 0; rec_wait = 0;
     tap(B_REC); check(rec_wait == 1, "REC tapped (stopped): armed");
     ui.force = 1; frame(); ppm("live-rec-ready");
     tap(B_REC); check(rec_wait == 0, "REC again: cancelled");
     trk[0].step[3].n = 1, trk[0].step[3].note[0] = 60, trk[0].step[3].time = ST_NOTE;
-    press(B_REC); frames(50);                         /* 0.8 s: the ring */
-    check(ui.hold_kind == 1u && rec_wait == 0, "REC held: the press undone, the clear ring");
-    ppm("hold-clear");
-    frames(90);                                       /* to the end */
-    check(!trk[0].step[3].n && ui.hold_kind == 0, "REC held to the end: track 1 cleared");
-    release(B_REC);
+    trk[1].step[2].n = 1, trk[1].step[2].note[0] = 64, trk[1].step[2].time = ST_NOTE;
+    press(B_REC); frames(50);                         /* 0.8 s */
+    check(ui.hold_kind == HK_DEL && ui.hold_trk == 0 && rec_wait == 0, "REC held: the press undone, DELETE (track 1 picked)");
+    frames(200); release(B_REC); frames(10);
+    check(ui.hold_kind == HK_DEL && trk[0].step[3].n == 1, "DELETE: no timing, stays open when REC is let go, nothing deleted");
+    encs[panel.enc[EN_ALGO]] = 1; frames(2);
+    check(ui.hold_trk == 1, "DELETE: ALGO picks track 2");
+    ui.force = 1; frame(); ppm("delete-pick");
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == HK_DEL_ASK && trk[1].step[2].n == 1, "DELETE: REC asks (DELETE TRACK 2?), nothing deleted yet");
+    ui.force = 1; frame(); ppm("delete-ask");
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == 0 && !trk[1].step[2].n && trk[0].step[3].n == 1, "DELETE: REC again: track 2's pattern, track 1 kept");
     press(B_EDIT); frames(10);
     edges_btn |= BT(B_OCTDN); fm1_in.buttons |= BT(B_OCTDN); frame(); fm1_in.buttons &= ~BT(B_OCTDN); frame();
     release(B_EDIT);
-    check(trk[0].step[3].n == 1, "EDIT + OCT-: the cleared track back");
-    press(B_REC); frames(60); release(B_REC);         /* let go before the end: nothing */
-    check(trk[0].step[3].n == 1 && !rec_wait, "REC let go before the end: nothing cleared");
+    song.sel = 1; frame();
+    press(B_EDIT); frames(10);
+    edges_btn |= BT(B_OCTDN); fm1_in.buttons |= BT(B_OCTDN); frame(); fm1_in.buttons &= ~BT(B_OCTDN); frame();
+    release(B_EDIT);
+    song.sel = 0; go_home(); frame();
+    check(trk[1].step[2].n == 1, "EDIT + OCT- on track 2: its pattern back");
+    press(B_REC); frames(50); release(B_REC); frames(2);
+    tap(B_REC); frames(2);
+    check(ui.hold_kind == HK_DEL_ASK, "DELETE again: REC asks");
+    tap(B_HOME); frames(4);
+    check(ui.hold_kind == 0 && trk[0].step[3].n == 1 && !ui.home, "the question: HOME is no, nothing deleted, no page change");
+    {   /* ALL: REC held on the DELETE screen asks for every track; the sounds stay */
+        int16_t e0 = trk[1].p[P_E0];
+        dstep_set(&TDRUM->dstep[4], 2, LV_NORM, 0);
+        press(B_REC); frames(50); release(B_REC); frames(2);
+        press(B_REC); frames(50);
+        check(ui.hold_kind == HK_DEL_ASK && ui.hold_trk == DEL_ALL, "DELETE: REC held: ALL, asked");
+        release(B_REC); frames(2);
+        check(ui.hold_kind == HK_DEL_ASK && trk[1].step[2].n == 1, "DELETE ALL: still asking when REC is let go");
+        ui.force = 1; frame(); ppm("delete-all-ask");
+        tap(B_REC); frames(2);
+        check(ui.hold_kind == 0 && !trk[0].step[3].n && !trk[1].step[2].n && !dstep_mask(&TDRUM->dstep[4]) &&
+              trk[1].p[P_E0] == e0, "DELETE ALL: REC: every track's pattern, the sounds kept");
+        trk[0].step[3].n = 1, trk[0].step[3].note[0] = 60, trk[0].step[3].time = ST_NOTE;
+    }
+    press(B_REC); frames(50); release(B_REC); frames(2);
+    tap(B_OCTUP); frames(2);
+    check(ui.hold_kind == 0 && trk[0].step[3].n == 1 && !rec_wait, "DELETE: another button goes back, nothing deleted");
 
     /* ---- SAVE: tap = the song page; held = the SONG layer (live sections, SONG REC) */
     go_home(); frame();
@@ -1337,7 +1369,7 @@ int main(int argc, char **argv)
         check((keys_lit() >> key_of_white(2)) & 1u, "grid: its key lit");
         key(key_of_white(2));
         check(!dstep_mask(&TDRUM->dstep[2]), "grid: the key again clears it");
-        {   /* 2.7.1: the black keys pick the sound, unheard, the same key again its pair; OCT- / OCT+ the page */
+        {   /* 2.7.1: the black keys pick the sound, the same key again its pair; OCT- / OCT+ the page. 2.8.5: heard */
             int ok = 1;
             memset(pad_lit, 0, sizeof pad_lit);
             key(1); ok &= drum_lane == 1;                             /* F#3: KICK -> KICK 2 (KICK was picked) */
@@ -1345,11 +1377,14 @@ int main(int argc, char **argv)
             key(3); ok &= drum_lane == 2;                             /* G#3: SNARE */
             key(3); ok &= drum_lane == 8;                             /* .. SNARE 2 */
             key(13); ok &= drum_lane == 5;                            /* F#4: OPEN HAT */
+            frame();
+            memset(pad_lit, 0, sizeof pad_lit);
             key(25); ok &= drum_lane == 15;                           /* F#5: COWBELL */
             frame();
-            for (i = 0; i < 16u; i++) ok &= !pad_lit[i];
+            ok &= pad_lit[15] != 0;                                   /* (2.8.5: heard as it is picked) */
+            for (i = 0; i < 15u; i++) ok &= !pad_lit[i];
             ok &= drum_cursor / 16u == 0u && ((keys_lit() >> 25) & 1u);   /* (no page change; its black key lit) */
-            check(ok, "grid (2.7.1): the black keys pick the sound (F#3 kick / kick 2 ... F#5 cowbell), unheard, lit");
+            check(ok, "grid (2.8.5): the black keys pick the sound (F#3 kick / kick 2 ... F#5 cowbell), heard, lit");
             key(1);                                                   /* (back to the kick) */
             check(drum_lane == 0, "grid: F#3 again: the kick");
         }
@@ -1402,6 +1437,28 @@ int main(int argc, char **argv)
         }
         encs[panel.enc[EN_SELECT]] = -1; frame();
         check(drum_page == 0, "DRUMS: SELECT left: grid");
+        {   /* 2.8.5 (a new player): the drums' PATTERN page, their loop's LENGTH, from SEQ: GRID -> KIT -> SOUND ->
+             * PATTERN -> GRID; SELECT right past SOUND to it, left from it back to SOUND */
+            int ok = 1;
+            int16_t len0 = TDRUM->p[P_SLEN];
+            tap(B_SEQ); frames(2); ok &= on_drum_page() && drum_page == 1;
+            tap(B_SEQ); frames(2); ok &= on_drum_page() && drum_page == 2;
+            tap(B_SEQ); frames(2); ok &= on_drum_pattern() && !on_drum_page();
+            check(ok, "drums (2.8.5): SEQ tapped: GRID -> KIT -> SOUND -> PATTERN");
+            ui.force = 1; frame(); ppm("drum-pattern");
+            encs[panel.enc[EN_K1]] = 16; frames(3);
+            check(TDRUM->p[P_SLEN] == len0 + 16, "drums' PATTERN (2.8.5): KNOB 1 their LENGTH");
+            TDRUM->p[P_SLEN] = len0;
+            tap(B_SEQ); frames(2);
+            check(on_drum_page() && drum_page == 0, "drums' PATTERN: SEQ again: the GRID");
+            encs[panel.enc[EN_SELECT]] = 2; frames(2);
+            check(on_drum_page() && drum_page == 2, "drums: SELECT right twice: SOUND");
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+            check(on_drum_pattern(), "drums (2.8.5): SELECT right past SOUND: PATTERN");
+            encs[panel.enc[EN_SELECT]] = -1; frames(2);
+            check(on_drum_page() && drum_page == 2, "drums' PATTERN: SELECT left: SOUND again (not the synths' NOTES)");
+            drum_page = 0;
+        }
         go_home(); frame();
         memset(pad_lit, 0, sizeof pad_lit);
         pen_lane = 0;
@@ -1416,16 +1473,17 @@ int main(int argc, char **argv)
             ok &= pen_lane == 3 && ui.step_page == 0u && ((keys_lit() >> 8) & 1u);
             key(10);                                    /* D#4: HI HAT */
             ok &= pen_lane == 4 && ui.step_page == 0u;
+            memset(pad_lit, 0, sizeof pad_lit);
             key(10);                                    /* .. PEDAL */
             ok &= pen_lane == 6 && ((keys_lit() >> 10) & 1u);
+            ok &= pad_lit[6] != 0;                      /* (2.8.5: heard as it is picked) */
             key(key_of_white(4));                       /* step 5: the pedal hat */
             ok &= dstep_has(&TDRUM->dstep[4], 6);
             edges_btn |= BT(B_OCTUP); fm1_in.buttons |= BT(B_OCTUP); frame(); fm1_in.buttons &= ~BT(B_OCTUP); frame();
             ok &= ui.step_page == 1u;
             key(key_of_white(0));                       /* step 17 */
             ok &= dstep_has(&TDRUM->dstep[16], 6);
-            for (i = 0; i < 16u; i++) ok &= !pad_lit[i];
-            check(ok, "SEQ layer, drum track (2.7.1): black keys the sound (unheard, lit), OCT+ the page, white keys its steps");
+            check(ok, "SEQ layer, drum track (2.8.5): black keys the sound (heard, lit), OCT+ the page, white keys its steps");
             ui.step_page = 0;
         }
         release(B_SEQ); frames(2);

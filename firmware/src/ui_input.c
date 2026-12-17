@@ -279,7 +279,8 @@ UI_SMALL static void ui_leds(void)
     led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !song.rec && ft_on) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
     led_put(nl, panel.btn[B_REC], song.rec != 0u || ft_on || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
-                                     (ui.hold_kind == 1u && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
+                                     ((ui.hold_kind == HK_DEL || ui.hold_kind == HK_DEL_ASK) && ((fm1_ms / 60u) & 1u)));   /* blinks: armed;
+                                                                          * fast: the DELETE screen (2.8.5) */
     if (ui.layer == LY_FX) {                       /* FX: OCT- / OCT+ lit while REV / ECHO THROW (2.6) */
         led_put(nl, panel.btn[B_OCTDN], ((thr_req | thr_ed) & 1u) != 0u);
         led_put(nl, panel.btn[B_OCTUP], ((thr_req | thr_ed) & 2u) != 0u);
@@ -1239,6 +1240,11 @@ UI_SMALL static void layer_tap(uint32_t layer)
         break;
     case LY_ERASE:
     case LY_STEP:
+        if (on_drum_page() && layer == LY_STEP && drum_page == 2u) {
+            drum_pattern_open();                          /* (2.8.5) SEQ: GRID -> KIT -> SOUND -> PATTERN (the loop's
+                                                           * length) -> GRID */
+            break;
+        }
         if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (2.7) */
             drum_page = (uint8_t)((drum_page + 1u) % 3u);
             ui.force = 1;
@@ -1479,17 +1485,81 @@ UI_SMALL static void rec_knobs(void)
     }
 }
 
-/* REC: acts on the press (no lag). Held 0.7 s the press is undone and a ring fills: held on to the
- * end, the selected track is cleared (EDIT + OCT- brings it back); let go before, nothing happens.
+/* REC: acts on the press (no lag). Held 0.7 s the press is undone and (2.8.5, a new player: a quick clear, nothing timed)
+ * the DELETE screen opens and stays: ALGO or KNOB 1 picks a track or ALL (held there before: the selected track), REC
+ * held picks ALL; REC tapped asks ("DELETE TRACK 3?"), REC again deletes: the patterns, the sounds stay (EDIT + OCT-
+ * brings each track back). HOME or any other button (not PLAY) goes back, nothing deleted. Up to 2.8.4 REC held to the
+ * end of a 1.3 s ring cleared the selected track.
  * (SAVE is the SONG layer: ui_layers.c; tapped, layer_tap) */
-UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
+UI_SMALL static void del_tracks(uint32_t sel)              /* (2.8.5) the DELETE screen's REC: a track's pattern, or all */
 {
-    static uint8_t prev_rec, prev_wait, eaten, rec_on, save_on;   /* *_on: pressed, *_t0 its time */
+    uint32_t i;
+    char b[20] = "TRACK 1 DELETED";
+    for (i = 0; i < NTRK; i++) {
+        track_t *t = &trk[i];
+        if (sel != DEL_ALL && i != sel)
+            continue;
+        undo_mark(t, (undo_sess += 4u) | 3u);
+        fm1_irq_off();
+        track_defaults_steps(t);
+        t->nheld = 0;                                     /* and the latched arp chord */
+        t->arp_phys = 0;
+        fm1_irq_on();
+    }
+    b[6] = (char)('1' + (sel < NTRK ? sel : 0u));
+    ui_message(sel == DEL_ALL ? "ALL TRACKS DELETED" : b);
+}
+UI_SMALL static void holds_input(uint32_t *pp, uint32_t now_ms)
+{
+    uint32_t pressed = *pp;
+    static uint8_t prev_rec, prev_wait, eaten, rec_on, save_on, del_held;   /* *_on: pressed, *_t0 its time */
     static uint32_t rec_t0, save_t0;
-    uint32_t rb = 1u << panel.btn[B_REC], sb = 1u << panel.btn[B_SAVE];
+    uint32_t rb = 1u << panel.btn[B_REC], sb = 1u << panel.btn[B_SAVE], hb = 1u << panel.btn[B_HOME];
     uint32_t rec_down = (fm1_in.buttons & rb) != 0u, save_down = (fm1_in.buttons & sb) != 0u;
     if (on_song_page())
         rec_down = 0, pressed &= ~rb;                     /* (the song page: REC stores a section) */
+    if (ui.hold_kind == HK_DEL || ui.hold_kind == HK_DEL_ASK) {   /* (2.8.5) the DELETE screen */
+        int32_t s;
+        uint32_t lb = ly_bit[LY_FX] | ly_bit[LY_ERASE] | ly_bit[LY_ROLL] | ly_bit[LY_STEP] | ly_bit[LY_SCALE] |
+                      ly_bit[LY_MIX] | ly_bit[LY_SONG];
+        if ((pressed & ~rb & ~(1u << panel.btn[B_PLAY])) || (fm1_in.buttons & (hb | lb)) || ui.layer != LY_PLAY) {
+            if (fm1_in.buttons & hb)
+                home_eat = 1;                             /* (its tap only closes the screen) */
+            ui.hold_kind = 0;                             /* back: nothing deleted, the press does nothing else */
+            rec_on = 0;
+            *pp = pressed & (1u << panel.btn[B_PLAY]);
+            ui.force = 1;
+            return;
+        }
+        if (ui.hold_kind == HK_DEL && ((s = panel_enc(EN_ALGO)) != 0 || (s = panel_enc(EN_K1)) != 0)) {
+            ui.hold_trk = (uint8_t)clamp((int32_t)ui.hold_trk + (s > 0 ? 1 : -1), 0, DEL_ALL);   /* 1..6, ALL */
+            ui.force = 1;
+        }
+        if (pressed & rb) {
+            rec_t0 = now_ms;
+            rec_on = 1;
+            del_held = 0;
+        }
+        if (rec_on && rec_down && !del_held && ui.hold_kind == HK_DEL && now_ms - rec_t0 >= 700u) {
+            del_held = 1;                                 /* REC held: ALL, asked */
+            ui.hold_trk = DEL_ALL;
+            ui.hold_kind = HK_DEL_ASK;
+            ui.force = 1;
+        }
+        if (rec_on && !rec_down) {                        /* REC let go: a tap asks, a tap on the question deletes */
+            rec_on = 0;
+            if (!del_held) {
+                if (ui.hold_kind == HK_DEL_ASK) {
+                    del_tracks(ui.hold_trk);
+                    ui.hold_kind = 0;
+                } else {
+                    ui.hold_kind = HK_DEL_ASK;
+                }
+            }
+            ui.force = 1;
+        }
+        return;
+    }
     /* REC */
     if (pressed & rb) {
         eaten = (uint8_t)ft_owns_press();                 /* (the press closed a free take: seq.c) */
@@ -1500,36 +1570,17 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
         rec_toggle();
     }
     if (rec_down && rec_on && !eaten && !ui.hold_kind && now_ms - rec_t0 >= 700u) {
-        song.rec = prev_rec;                              /* a hold: the press is undone */
+        song.rec = prev_rec;                              /* a hold: the press is undone, the DELETE screen */
         rec_wait = prev_wait;
         ui.msg_t = 0;
-        ui.hold_kind = 1;
+        ui.hold_kind = HK_DEL;
         ui.hold_t0 = now_ms;
         ui.hold_trk = song.sel;
+        rec_on = 0;                                       /* (its release does nothing) */
         ui.force = 1;
     }
-    if (ui.hold_kind == 1u && rec_down && now_ms - ui.hold_t0 >= HOLD_CLEAR_MS) {
-        track_t *t = &trk[ui.hold_trk % NTRK];
-        char b[12] = "1 CLEARED";
-        undo_mark(t, (undo_sess += 4u) | 3u);
-        fm1_irq_off();
-        track_defaults_steps(t);
-        t->nheld = 0;                                     /* and the latched arp chord */
-        t->arp_phys = 0;
-        fm1_irq_on();
-        b[0] = (char)('1' + ui.hold_trk);
-        ui_say("TRACK ", b);
-        ui.hold_kind = 0;
-        rec_on = 0;                                       /* (until REC is up: nothing more) */
-        ui.force = 1;
-    }
-    if (!rec_down) {
-        if (ui.hold_kind == 1u) {
-            ui.hold_kind = 0;                             /* let go before the end: nothing */
-            ui.force = 1;
-        }
+    if (!rec_down)
         rec_on = 0;
-    }
     (void)sb, (void)save_down, (void)save_on, (void)save_t0;   /* (SAVE is a layer now: ui_layers.c) */
 }
 
@@ -1720,7 +1771,7 @@ UI_SMALL static void ui_input(void)
     }
     pressed &= ~(ly_bit[LY_FX] | ly_bit[LY_ERASE] | ly_bit[LY_ROLL] | ly_bit[LY_STEP] | ly_bit[LY_SCALE] | ly_bit[LY_MIX] |
                  ly_bit[LY_SONG]);
-    holds_input(pressed, fm1_ms);
+    holds_input(&pressed, fm1_ms);
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
         if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0) {   /* (the tempo always; not on the PUNCH page, FX held
@@ -1872,7 +1923,13 @@ UI_SMALL static void ui_input(void)
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
-    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
+    if ((s = panel_enc(EN_SELECT)) < 0 && !rec_wait && !ft_on && on_drum_pattern()) {   /* (2.8.5) the drums' PATTERN:
+                                                     * SELECT back is their SOUND page (NOTES is the synths') */
+        studio_open(SC_DRUM);
+        drum_page = 2;
+        s = 0;
+    }
+    if (s != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */

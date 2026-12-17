@@ -344,7 +344,7 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
     }
     switch (layer) {
     case LY_STEP:
-        if (w < 0 && is_drum(TSEL)) {                   /* (2.7.1) the drum track: a black key picks the sound, unheard */
+        if (w < 0 && is_drum(TSEL)) {                   /* (2.7.1) the drum track: a black key picks the sound, heard */
             int32_t b = drum_black_of(k);
             if (b >= 0)
                 drum_black_pick((uint32_t)b);
@@ -1084,16 +1084,66 @@ UI_SMALL static void layer_screen_draw(void)
     }
 }
 
-/* HOLD to confirm: a ring fills while REC (clear the track) or SAVE (save the project) is held */
-#define HOLD_CLEAR_MS 1300u                             /* after the 0.7 s that make REC a hold */
+/* HOLD to confirm: a ring fills while SAVE (save the project) is held. (2.8.5) REC held: the DELETE screen instead,
+ * no timing: ALGO / KNOB 1 pick a track (or ALL), REC asks, REC again deletes (ui_input.c holds_input) */
 #define HOLD_SAVE_MS 1000u
+#define DEL_ALL NTRK                                    /* (2.8.5) ui.hold_trk on the DELETE screen: every track */
+UI_SMALL static void delete_screen_draw(void)
+{
+    static uint32_t head, rows, all, foot;
+    uint32_t sel = ui.hold_trk, ask = ui.hold_kind == HK_DEL_ASK;
+    if (!layer_shown) {
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        layer_shown = 1;
+        ui.force = 1;
+    }
+    if (ui.force || head != 1u) {                        /* PALEOTONE STRATA: the screen's name on a red tab */
+        int32_t hw = text_w(&FONT_L, "delete") + 24;
+        head = 1u;
+        cv_begin(240, 44, C_BLACK);
+        st_tab(120 - hw / 2, 6, hw, 30, "delete", &FONT_L, TE_RED, C_BLACK);
+        cv_dots(0, 42, 240, C_LINE);
+        cv_blit(0, 0);
+    }
+    rec_rows(sel == DEL_ALL ? REC_ROWS_ALL : sel, 0u, 52u, &rows);   /* the tracks, the one picked framed in red */
+    if (ui.force || all != sel * 2u + 1u) {              /* ALL: a slab under them, framed when picked */
+        all = sel * 2u + 1u;
+        cv_begin(240, 30, C_BLACK);
+        cv_slab(50, 3, 140, 24, 5, sel == DEL_ALL ? TE_RED : TE_G1);
+        te_text_cw(120, 7, "all tracks", sel == DEL_ALL ? C_BLACK : TE_G3, 136);
+        cv_blit(0, 132);
+    }
+    if (ui.force || foot != sel * 2u + ask + 1000u) {
+        char b[24];
+        foot = sel * 2u + ask + 1000u;
+        cv_begin(240, 72, C_BLACK);
+        if (ask) {                                      /* the question: REC deletes, anything else goes back */
+            if (sel == DEL_ALL)
+                str_cpy(b, "delete all tracks?", sizeof b);
+            else {
+                str_cpy(b, "delete track 1?", sizeof b);
+                b[13] = (char)('1' + sel);
+            }
+            te_text_cw(120, 8, b, C_WHITE, 236);
+            te_text_cw(120, 38, "rec: yes   home: no", TE_RED, 236);
+        } else {
+            te_text_cw(120, 8, "algo: pick   rec: delete", TE_G4, 236);
+            te_text_cw(120, 38, "hold rec: all   home: back", TE_G3, 236);
+        }
+        cv_blit(0, 168);
+    }
+}
 UI_SMALL static void hold_screen_draw(void)
 {
     static uint32_t cache;
-    uint32_t span = ui.hold_kind == 1u ? HOLD_CLEAR_MS : HOLD_SAVE_MS, el = fm1_ms - ui.hold_t0;
+    uint32_t span = HOLD_SAVE_MS, el = fm1_ms - ui.hold_t0;
     int32_t ratio = el >= span ? 1000 : (int32_t)(el * 1000u / span);
     uint32_t sig = ui.hold_kind * 7u + (uint32_t)ratio / 20u + ui.hold_trk * 131u;
     char b[24];
+    if (ui.hold_kind == HK_DEL || ui.hold_kind == HK_DEL_ASK) {
+        delete_screen_draw();
+        return;
+    }
     if (!layer_shown) {
         lcd_fill(0, 0, 240, 240, C_BLACK);
         layer_shown = 1;
@@ -1104,31 +1154,24 @@ UI_SMALL static void hold_screen_draw(void)
     cache = sig;
     cv_begin(240, 124, C_BLACK);
     {
-        const char *hk = ui.hold_kind == 1u ? "clear" : "save";
-        int32_t hw = text_w(&FONT_L, hk) + 24;
-        st_tab(120 - hw / 2, 2, hw, 30, hk, &FONT_L, ui.hold_kind == 1u ? TE_RED : C_WHITE, C_BLACK);
+        int32_t hw = text_w(&FONT_L, "save") + 24;
+        st_tab(120 - hw / 2, 2, hw, 30, "save", &FONT_L, C_WHITE, C_BLACK);
     }
     {   /* PALEOTONE STRATA: ten layers of rock laid down from the bottom up as the hold goes on (each a little
          * wider or narrower than the one under it) */
         static const uint8_t LW[10] = {150, 134, 144, 126, 138, 118, 130, 112, 122, 104};
         int32_t q, lit = ratio * 10 / 1000;
-        uint16_t c = ui.hold_kind == 1u ? TE_RED : C_WHITE;
         for (q = 0; q < 10; q++) {
             int32_t w = LW[q], y = 112 - q * 8;
-            cv_slab(120 - w / 2, y, w, 6, 2, q < lit ? c : TE_G2);
+            cv_slab(120 - w / 2, y, w, 6, 2, q < lit ? C_WHITE : TE_G2);
             if (q == lit && ratio < 1000)
-                cv_slab(120 - w / 2, y, w * (ratio * 10 % 1000) / 1000, 6, 2, c);
+                cv_slab(120 - w / 2, y, w * (ratio * 10 % 1000) / 1000, 6, 2, C_WHITE);
         }
     }
     cv_blit(0, 20);
     cv_begin(240, 60, C_BLACK);
-    if (ui.hold_kind == 1u) {
-        str_cpy(b, "track 1", sizeof b);
-        b[6] = (char)('1' + ui.hold_trk);
-    } else {
-        str_cpy(b, "section A", sizeof b);
-        b[8] = (char)('A' - 1 + clamp(song.g[G_SLOT], 1, 4));
-    }
+    str_cpy(b, "section A", sizeof b);
+    b[8] = (char)('A' - 1 + clamp(song.g[G_SLOT], 1, 4));
     te_text_cw(120, 6, b, TE_G4, 236);
     te_text_cw(120, 34, "keep holding", TE_G3, 236);
     cv_blit(0, 160);
