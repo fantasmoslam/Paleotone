@@ -5,7 +5,7 @@ name: paleotone-fm1
 
 on:
   push:
-    branches: [main, claude/project-thread-n5rqg8, paleotone-fm1]
+    branches: [main, paleotone-fm1]
     tags: ['v*']           # a release: the package on the GitHub release (the FM-1 Firmware Hub lists it from there)
   workflow_dispatch:
 

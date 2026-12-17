@@ -2,7 +2,8 @@
 # sound, sequencer and UI in WebAssembly), the installer with the package the FM-1 build made (the
 # paleotone-fm1-output branch), the editor, the art.
 #   main:          after every green FM-1 build of main, published at the site's root
-#   other pushes:  a preview at preview/<branch>/ (the same package, the pages of the branch)
+#   other branches: a manual run (workflow_dispatch) makes a preview at preview/<branch>/ (the same package, the
+#                   pages of the branch)
 # Only the site's own paths are written (web/make_paleotone_site.py): other pages on gh-pages stay.
 name: paleotone-site
 
@@ -11,9 +12,6 @@ on:
     workflows: [paleotone-fm1]
     types: [completed]
     branches: [main]
-  push:
-    branches: [claude/project-thread-mqbr6v]
-    paths: [web/**, .github/workflows/paleotone-site.yml]
   workflow_dispatch:
 
 permissions:

@@ -65,5 +65,5 @@ part, run an update.
 
 ## Licence and credits
 
-GPL-3.0-only, as SLOOP. Copyright (C) 2026 Andre Rezemini, written with Claude (the commits say so); SLOOP is
+GPL-3.0-only, as SLOOP. Copyright (C) 2026 Andre Rezemini; SLOOP is
 isod89's, Felucca Leo Kuroshita's. See `LICENSING.md`.

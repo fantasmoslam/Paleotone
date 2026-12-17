@@ -6,7 +6,7 @@ la référence complète : [SLOOP-PRO.md](SLOOP-PRO.md).
 ## 0. Ce qu'il faut
 
 - Le même environnement que pour SLOOP (INSTALL-SLOOP.bat) : WSL **MinUI-Build** avec la chaîne JieLi dans
-  `/root/fm1-codex-deps/jieli/toolchain`, Python sur Windows avec Pillow.
+  `/root/.jieli/toolchain`, Python sur Windows avec Pillow.
 - Les fichiers du SDK : déjà dans `build\deps\ac79` de ce dossier. (Sinon le script les prend dans le dossier
   `..\SLOOP` voisin.)
 - Chrome ou Edge, un câble USB **de données** branché directement sur le PC (pas de hub).
