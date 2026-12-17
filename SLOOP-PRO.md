@@ -41,15 +41,13 @@ hanging TRS notes, a save that never claims to be one when the flash failed).
 They are one keyboard under several names. The `MODEL` builds differ only in the name the keyboard reports
 (its identity, its update loader's, the update record's), so M-Vave's updater still recognises the unit for the way
 back to the stock firmware. A release build: `--release X.Y` (identity `SMK-37 Pro_9XY`). All three at once:
-`tools/build_pro.sh` (Linux / WSL) or `INSTALL-SLOOP-PRO.bat` (Windows). See [BUILDING.md](BUILDING.md) for the
+`tools/build_pro.sh` (Linux / WSL). See [BUILDING.md](BUILDING.md) for the
 toolchain.
 
 ## Install
 
 Connect the keyboard straight to the computer over USB (a data cable), close other apps that use MIDI, then:
 
-- **Windows:** `INSTALL-SLOOP-PRO.bat` builds the three packages in WSL and opens the installer page
-  (<http://localhost:8767/webapp/installer/>, Chrome or Edge). `OPEN-EDITOR-PRO.bat` opens the editor later.
 - **The installer page** (`web/index_pro.html`, built by `web/make_site.py --pro`): it reads the keyboard's model
   and writes that model's package (or the one you tick), checks each package's SHA-256 first, and checks the
   identity after the restart.
