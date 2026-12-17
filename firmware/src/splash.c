@@ -62,17 +62,10 @@ UI_SMALL static void sloop_splash(void)
 #endif
 #if !FELUCCA_LOGO_TEXT && defined(PALEOTONE_SPLASH_FULL)
     sloop_logo_draw(0);                                 /* PALEOTONE: the boot art is the whole screen (skull, title,
-                                                         * PREHISTORIC SYNTH: tools/gen_paleotone_splash.py); the version
-                                                         * under it */
-    {
-        const char *pv = FELUCCA_VERSION;
-        if (pv[0] == 'P' && pv[1] == 'A' && pv[9] == ' ')
-            pv += 10;                                   /* "PALEOTONE 2.8.4" -> "2.8.4" */
-        cv_begin(140, 32, C_BLACK);                     /* (STRATA: on the slab cut into the layers, x 42..198) */
-        cv_text(70 - text_w(&FONT_L, pv) / 2, 0, &FONT_L, pv, C_AMB);   /* the version alone, large (the owner: what
-                                                         * it is built on is credited in MENU > SYSTEM > ABOUT) */
-        cv_blit(50, 204);
-    }
+                                                         * PREHISTORIC SYNTH, the layers of rock, and the version small in
+                                                         * the bottom right corner: tools/gen_paleotone_splash.py, from
+                                                         * FELUCCA_VERSION in ui.c). What it is built on: MENU > SYSTEM >
+                                                         * ABOUT */
     return;
 #endif
     sloop_logo_draw(10);
