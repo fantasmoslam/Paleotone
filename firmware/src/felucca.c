@@ -70,6 +70,9 @@
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #endif
+#ifndef FELUCCA_DIAG
+#define FELUCCA_DIAG 0           /* fm1-diag console commands (console.c, diag.c, DIAG.md); needs FELUCCA_CDC=1 */
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 0            /* USB CDC-ACM serial console, a developer's tool (menu USB SERIAL). 2.7: out of the FM-1
                                   * build (its 6-8 KB: the flash is full); FELUCCA_CDC=1 builds it back */
@@ -277,6 +280,9 @@ static void ota_commit(const uint8_t *parm)
 #endif
 #if FELUCCA_OTA
 #include "editor.c"          /* web editor SysEx (needs the OTA SysEx plumbing) */
+#endif
+#if FELUCCA_DIAG && !FELUCCA_CDC
+#error "FELUCCA_DIAG=1 needs FELUCCA_CDC=1: the diag results go to the serial console"
 #endif
 #if FELUCCA_CDC
 #include "console.c"

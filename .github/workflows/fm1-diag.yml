@@ -1,0 +1,72 @@
+# fm1-diag (DIAG.md): PALEOTONE for the FM-1 with the USB serial console and the diag commands built in.
+# Runs only for the fm1-diag branch, and writes only to its own branch, fm1-diag-output (felucca-diag.fwsc, the build
+# log, the host tests' log). It never touches main, the releases or the website (paleotone-fm1.yml,
+# paleotone-site.yml): delete both branches and nothing of it is left.
+name: fm1-diag
+
+on:
+  push:
+    branches: [fm1-diag]
+
+permissions:
+  contents: write          # (the fm1-diag-output branch only)
+
+concurrency:
+  group: fm1-diag
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: debian:bookworm-slim
+    timeout-minutes: 75
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-pip git curl xz-utils ca-certificates libraqm0 gcc libc6-dev make valgrind
+          pip3 install --break-system-packages pillow==12.3.0 fonttools==4.61.1
+
+      - uses: actions/checkout@v4
+
+      - name: JieLi toolchain
+        run: sh tools/get_toolchain.sh "$HOME/.jieli"
+
+      - name: JieLi AC79 SDK
+        run: |   # gitee drops the connection now and then: retry
+          for i in 1 2 3 4 5; do
+            rm -rf "$HOME/fw-AC79_AIoT_SDK"
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK" && exit 0
+            sleep $((i * 15))
+          done
+          exit 1
+
+      - name: FM-1 diag build
+        shell: bash
+        env:
+          FELUCCA_CDC: "1"         # the USB serial console
+          FELUCCA_CDC_ON: "1"      # on at every boot, no menu needed
+          FELUCCA_DIAG: "1"        # the diag commands (DIAG.md)
+        run: |
+          set -o pipefail
+          mkdir -p out
+          bash build.sh --product FM-1_988 2>&1 | tee out/build-diag.log | tail -25   # PALEOTONE's identity: its saved data stays readable
+          cp build/felucca.fwsc out/felucca-diag.fwsc
+          sha256sum out/*.fwsc | tee out/sha256.txt
+
+      - name: Host tests
+        shell: bash
+        continue-on-error: true
+        run: |
+          sh tests/run_tests.sh > out/tests.log 2>&1; echo "exit $?" | tee -a out/tests.log
+          grep -E "diag|FAIL|^exit" out/tests.log | tail -40
+
+      - name: Put the result on the fm1-diag-output branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/o && cp -r out/. /tmp/o/ 2>/dev/null || true
+          echo "${{ github.sha }} ${{ job.status }}" > /tmp/o/RESULT
+          cd /tmp/o && git init -q -b fm1-diag-output && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "diag build of ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" fm1-diag-output

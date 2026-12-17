@@ -344,11 +344,18 @@ static void con_bled(const char *p)
 }
 #endif
 
+#if FELUCCA_DIAG
+#include "diag.c"           /* fm1-diag: hardware discovery (DIAG.md) */
+#endif
+
 static void con_exec(const char *p)
 {
-    if (con_word(&p, "help") || con_word(&p, "?"))
+    if (con_word(&p, "help") || con_word(&p, "?")) {
         con_puts("status  dbg  crash  params  memr ADDR [LEN]  flr OFF [LEN]  cpu1 units MASK|auto  uboot yes\r\n");
-    else if (con_word(&p, "status"))
+#if FELUCCA_DIAG
+        con_puts("diag id | pins [dry|all] | bus [scan] | report\r\n");
+#endif
+    } else if (con_word(&p, "status"))
         con_status();
     else if (con_word(&p, "dbg"))
         con_dbg();
@@ -368,6 +375,10 @@ static void con_exec(const char *p)
 #endif
     else if (con_word(&p, "memr"))
         con_memr(p);
+#if FELUCCA_DIAG
+    else if (con_word(&p, "diag"))
+        diag_exec(p);
+#endif
 #if FELUCCA_CPU1
     else if (con_word(&p, "cpu1")) {                     /* cpu1 units MASK | auto: the render units core 1 gets (fx.c
                                                          * units_split: bit k = synth part k, bit 3 = the drums), live */
