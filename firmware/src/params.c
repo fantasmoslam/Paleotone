@@ -179,7 +179,8 @@ static const param_desc_t GP[G_COUNT] = {
     [G_ENGGO] = PE("SET", N_GO, 0),
     [G_CLRSEQ] = PE("CLRSQ", N_GO, 0),
     [G_INITSND] = PE("INIT", N_GO, 0),
-    [G_DRCH] = PE("CH4", N_MCH, 10),                  /* GM drum part (track 4) MIDI channel, 0 = OFF (2.6: as GLO > MIDI's CH1..3) */
+    [G_DRCH] = PE("DRCH", N_MCH, 10),                 /* the drum track's MIDI channel, 0 = OFF (2.6: as GLO > MIDI's CH1..3;
+                                                       * PALEOTONE: DRCH, not CH4: channel 4 is SFX's by default) */
     [G_DRLVL] = PD("LVL", F_INT, 0, 127, 100),
     [G_DRREV] = PD("REV", F_INT, 0, 127, 8),   /* (RAPTOR: half, as the sounds' sends) */
     [G_DUST] = PD("DUST", F_PCT, 0, 127, 0),
@@ -188,6 +189,8 @@ static const param_desc_t GP[G_COUNT] = {
     [G_ROLL] = PE("ROLL", N_ROLL, 1),
     [G_NEWPRJ] = PE("NEW", N_GO, 0),
     [G_DEMO] = PE("DEMO", N_GO, 0),                 /* PALEOTONE: the demo song (into sections A..D) */
+    [G_CHSFX] = PE("SFX", N_MCH, 4),                /* PALEOTONE: GLO > MIDI SFX, SFX's (track 4) channel and CALLS' (5) */
+    [G_CHCALL] = PE("CALLS", N_MCH, 5),
     [G_DRDLY] = PD("DLY", F_INT, 0, 127, 0),
     [G_CH1] = PE("CH1", N_MCH, 1),                /* 2.6, GLO > MIDI: synth track 1's channel, in and out (OFF: */
     [G_CH2] = PE("CH2", N_MCH, 2),                /* no MIDI in; out on its old one) */
@@ -449,6 +452,7 @@ static const page_t PAGES[] = {
 #if RAPTOR_SLOOP_PAGES
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_FXCH, G_DRMAP, G_RMCH, G_CLKOUT}},   /* 2.7: the punch-in FX over MIDI */
 #endif
+    {"MIDI SFX", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CHSFX, G_CHCALL, 0xFF, 0xFF}},   /* PALEOTONE: SFX's and CALLS' channels */
 #if RAPTOR_SLOOP_PAGES
     {"TEXTURE", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXSRC, G_TXLVL, G_TXTONE, G_TXMOVE}},   /* 2.6: the bed under the mix */
     {"TEXTURE 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TXRATE, G_TXWHEN, G_TXDUCK, 0xFF}},
