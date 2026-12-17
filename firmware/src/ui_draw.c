@@ -462,6 +462,7 @@ UI_SMALL static int big_page(const page_t *pg)            /* (2.6: the INSERT pa
             pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_SCALE) && pg->scope != SC_SONG && pg->scope != SC_DRUM;
             /* RAPTOR: the curves and bars give way to the values, large (the owner: readability) */
 }
+static int32_t ev_live(const track_t *t, uint32_t *stage);
 UI_SMALL static uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
@@ -481,6 +482,11 @@ UI_SMALL static uint32_t graph_signature(void)
     {   /* (2.7) the favourites: the PRESETS list and its FAV column */
         uint32_t q;
         for (q = 0; q < FAV_N; q++) h = h * 31u + fav[q];
+    }
+    if (pg->graph == GR_ADSR) {                      /* ENV: the marker of the voice playing (ui_draw.c graph_env) */
+        uint32_t st = 0;
+        int32_t lv = ev_live(t, &st);
+        h ^= (uint32_t)(lv + 1) / 16u * 2654435761u + st * 40503u;
     }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
@@ -774,9 +780,154 @@ UI_SMALL static void graph_scope(uint16_t c)
  * value as large as it fits (4x, 3x, 2x), right-aligned with its unit. The knob just turned: its chip and name in the
  * accent, a bar down its left edge. One value alone: its name on a tab, the value 4x in the middle, a wide gauge */
 #define ST_ROW (H_BIG / 4)
+
+/* PALEOTONE STRATA: the ENV page drawn as the shape it makes. Over the values, the envelope as a cross-section of
+ * rock: under its line the layers (wavy seams, darker as they go down) in the track's colour, its line bright on top,
+ * a bone handle on each corner it bends at. Each stage is as wide as its time (ATK, DEC, REL: a fixed scale, the
+ * knob's 0..127, so turning one moves only that stage; SUS: what is left, its level the height). The knob just
+ * turned: its stage's rock lit, its handle and its name under the axis in the accent. While the track sounds, a
+ * marker rides the line where its newest voice is. Under it the four values, 2 x 2, as large as they fit */
+#define EV_H 82                                      /* the shape's band, from Y_BIG */
+#define EV_TOP 6
+#define EV_BOT 64                                    /* the axis */
+#define EV_X0 6
+#define EV_X1 233
+static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
+{
+    uint32_t i, best = NVOICE, age = 0;
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *v = &t->v[i];
+        if (v->active && v->stage >= 1u && v->stage <= 3u && (best == NVOICE || v->age >= age))
+            best = i, age = v->age;
+    }
+    if (best == NVOICE)
+        return -1;
+    *stage = t->v[best].stage;
+    return (int32_t)(((int64_t)t->v[best].env * 1000) >> 24);
+}
+UI_SMALL static void graph_env(const track_t *t)
+{
+    static int16_t ey[EV_X1 + 1];                    /* the line's row at each x (the marker looks it up) */
+    int32_t a = 3 + t->p[P_ATK] * 52 / 127, d = 3 + t->p[P_DEC] * 52 / 127, r = 3 + t->p[P_REL] * 62 / 127;
+    int32_t sus = t->p[P_SUS] * 1000 / 127, x, i, e;
+    int32_t xa = EV_X0 + a, xd = xa + d, xr = EV_X1 - r, hot = ui.hot_t ? (int32_t)ui.hot_col : -1;
+    int32_t bx[5] = {EV_X0, xa, xd, xr, EV_X1};
+    uint16_t c = TE_COL[TSLOT(song.sel)], cm = TE_MID[TSLOT(song.sel)];
+    static const char *const SN[4] = {"A", "D", "S", "R"};
+    uint32_t stage = 0;
+    int32_t live = ev_live(t, &stage);
+#define EGY(lvl) (EV_BOT - (lvl) * (EV_BOT - EV_TOP) / 1000)
+    /* the line: attack linear, decay and release exponential (as voice.c), sustain flat */
+    for (x = EV_X0; x <= EV_X1; x++) {
+        int32_t lvl;
+        if (x <= xa) {
+            lvl = (x - EV_X0) * 1000 / (a ? a : 1);
+        } else if (x <= xd) {
+            for (e = 32768, i = 0; i < x - xa; i++)
+                e = (e * (32768 - 150733 / d)) >> 15;
+            lvl = sus + ((1000 - sus) * e >> 15);
+        } else if (x <= xr) {
+            lvl = sus;
+        } else {
+            for (e = 32768, i = 0; i < x - xr; i++)
+                e = (e * (32768 - 150733 / r)) >> 15;
+            lvl = sus * e >> 15;
+            if (x == EV_X1)
+                lvl = 0;
+        }
+        ey[x] = (int16_t)EGY(lvl);
+    }
+    /* the rock under it: four layers, their seams wavy, each darker; the stage just turned lit */
+    for (x = EV_X0; x <= EV_X1; x++) {
+        int32_t sg = x <= xa ? 0 : x <= xd ? 1 : x <= xr ? 2 : 3, y;
+        int lit = sg == hot;
+        for (y = ey[x] + 2; y <= EV_BOT; y++) {
+            int32_t depth = y - ey[x], k;
+            int32_t wav = (SINE[((uint32_t)x * 9u + (uint32_t)y * 3u) & 1023u] >> 13);   /* -4..4 */
+            k = (depth + wav + 6) / 12;              /* the layer under the line */
+            if (k > 3)
+                k = 3;
+            cv_pset(x, y, rgb565_scale(lit ? cm : c, lit ? 7u - (uint32_t)k : 5u - (uint32_t)k, lit ? 8u : 10u));
+        }
+    }
+    /* the stages' seams: survey lines down from the corners */
+    for (i = 1; i < 4; i++)
+        cv_vdots(bx[i], EV_TOP - 4, EV_BOT - EV_TOP + 4, C_LINE);
+    /* the sustain level, dotted across */
+    cv_dots(EV_X0, EGY(sus), EV_X1 - EV_X0, C_DIM);
+    /* the line, 2 px, in the track's colour (the stage just turned: the accent) */
+    for (x = EV_X0 + 1; x <= EV_X1; x++) {
+        int32_t sg = x <= xa ? 0 : x <= xd ? 1 : x <= xr ? 2 : 3;
+        int32_t y0 = ey[x - 1], y1 = ey[x];
+        uint16_t lc = sg == hot ? C_WHITE : c;
+        cv_line(x - 1, y0, x, y1, lc);
+        cv_line(x - 1, y0 - 1, x, y1 - 1, lc);
+    }
+    /* the axis, the handles on the corners, the stages' names under it */
+    cv_rect(EV_X0 - 2, EV_BOT + 1, EV_X1 - EV_X0 + 5, 2, C_GRAY);
+    for (i = 1; i < 4; i++) {
+        int32_t hx = bx[i], hy = ey[hx], h = i - 1 == hot || (i == 3 && hot == 2) ? 1 : 0;   /* SUS: its end */
+        cv_slab(hx - 4, hy - 5, 9, 9, 2, h ? C_WHITE : C_AMB);
+        cv_slab(hx - 2, hy - 3, 5, 5, 1, C_BLACK);
+    }
+    for (i = 0; i < 4; i++) {
+        int32_t cx = (bx[i] + bx[i + 1]) / 2, w = 15;
+        if (bx[i + 1] - bx[i] < 12)                   /* a stage too short for its name: none */
+            continue;
+        if (i == hot)
+            cv_slab(cx - w / 2, EV_BOT + 4, w, 14, 3, C_WHITE);
+        cv_text(cx - text_w(&FONT_S, SN[i]) / 2, EV_BOT + 3, &FONT_S, SN[i], i == hot ? C_BLACK : C_GRAY);
+    }
+    /* the voice playing: a marker on the line */
+    if (live >= 0) {
+        int32_t mx = EV_X0, best = 9999, ly = EGY(live), lo, hi;
+        lo = stage == 1u ? EV_X0 : stage == 2u ? xa : xr;
+        hi = stage == 1u ? xa : stage == 2u ? xr : EV_X1;
+        for (x = lo; x <= hi; x++) {
+            int32_t dd = ey[x] - ly;
+            if (dd < 0)
+                dd = -dd;
+            if (dd < best)
+                best = dd, mx = x;
+        }
+        cv_rect(mx, EV_TOP - 4, 1, EV_BOT - EV_TOP + 4, C_WHITE);
+        cv_slab(mx - 4, ey[mx] - 5, 9, 9, 2, C_WHITE);
+    }
+#undef EGY
+}
+/* ENV: the shape, then the four values 2 x 2 (KNOB 1 2 / 3 4): each its name with its unit under it, the value as large
+ * as it fits beside them, right-aligned; the knob just turned: its name in the accent, a bar down the cell's left */
+UI_SMALL static void graph_env_page(const track_t *t)
+{
+    uint32_t c;
+    graph_env(t);
+    cv_dots(0, EV_H, 240, C_LINE);
+    for (c = 0; c < 4u; c++) {
+        int32_t cx = (int32_t)(c & 1u) * 120, cy = EV_H + 2 + (int32_t)(c >> 1) * 42, vk, lw;
+        int hot = ui.big_c[c] == C_WHITE;
+        uint16_t vc = ui.big_c[c] == C_DIM ? C_DIM : C_BIGV;
+        const char *v = ui.big_v[c];
+        cv_rect(cx, cy, 120, 41, (c >> 1) == 0u ? TE_G1 : C_BLACK);
+        if (c & 1u)
+            cv_vdots(120, cy, 41, C_LINE);
+        lw = cv_text(cx + 7, cy, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY) - cx;
+        if (ui.big_u[c][0])
+            cv_text(cx + 8, cy + 22, &FONT_S, ui.big_u[c], hot ? C_WHITE : C_DIM);
+        for (vk = 3; vk > 1 && TEXT_KW(v, vk) > 116 - lw - 4; vk--)
+            ;
+        text_k(cx + 116 - TEXT_KW(v, vk), cy + 41 - 3 - 12 * vk, v, hot ? C_WHITE : vc, (uint32_t)vk);
+        if (hot)
+            cv_rect(cx, cy + 2, 3, 37, C_WHITE);
+    }
+}
+
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
+    if (cur_page()->graph == GR_ADSR) {
+        graph_env_page(TSEL);
+        return;
+    }
     for (c = 0; c < 4u; c++)
         n += ui.big_l[c][0] != 0;
     for (c = 0; c < 4u; c++) {
