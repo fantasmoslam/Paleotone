@@ -9,7 +9,7 @@
 #                                  a terminal on the keyboard's COM port: status, smk, padtest, leds)
 # Settings (environment, all optional):
 #   SLOOP_WSL_DISTRO   the WSL distribution with the JieLi toolchain (default MinUI-Build, as SLOOP's own script)
-#   SLOOP_TOOLCHAIN    the toolchain's Linux path (default /root/fm1-codex-deps/jieli/toolchain)
+#   SLOOP_TOOLCHAIN    the toolchain's Linux path (default /root/.jieli/toolchain)
 #   SLOOP_SDK          a Windows folder with cpu/wl82/tools from the AC79 SDK (default: build\deps\ac79 here, else the one
 #                      of a SLOOP / sloop-fm1 folder next to this one)
 # From a SLOOP folder next to this one it also takes the sample cache (build\genwav, gen_samples.cache: a faster first
@@ -19,7 +19,7 @@ param([switch]$NoServe, [switch]$Diag, [switch]$SiteOnly, [switch]$Publish)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $distro = if ($env:SLOOP_WSL_DISTRO) { $env:SLOOP_WSL_DISTRO } else { 'MinUI-Build' }
-$tc = if ($env:SLOOP_TOOLCHAIN) { $env:SLOOP_TOOLCHAIN } else { '/root/fm1-codex-deps/jieli/toolchain' }
+$tc = if ($env:SLOOP_TOOLCHAIN) { $env:SLOOP_TOOLCHAIN } else { '/root/.jieli/toolchain' }
 $sdk = $env:SLOOP_SDK
 if (-not $sdk) {
   foreach ($c in @('build\deps\ac79', '..\SLOOP\build\deps\ac79', '..\SLOOP\sloop-2.8.4\build\deps\ac79', '..\SLOOP\sloop-2.8.3\build\deps\ac79', '..\SLOOP\sloop-2.8.2\build\deps\ac79', '..\SLOOP\sloop-2.8.1\build\deps\ac79',
