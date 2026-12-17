@@ -2604,8 +2604,9 @@ function backupObjects(file) {
 /* write it back: banks, projects, the working project, the settings, then the samples */
 /* the project format of a backup object ("FUN6" .. as stored, low byte first: 6 ..), 0 not a project */
 const bkProjFormat = (d) => (d && d.length >= 4 && d[1] === 0x4E && d[2] === 0x55 && d[3] === 0x46 ? d[0] - 0x30 : 0);
-/* the newest project format a device reads, from its INFO: 2.6 (71 parameters) 6, 2.4 .. 2.5 (61) 5, older 4 */
-const bkDevFormat = (info) => (info.pcount >= 71 ? 6 : info.pcount >= 61 ? 5 : 4);
+/* the newest project format a device reads, from its INFO: six tracks (PALEOTONE / RAPTOR, "FUN7") 7, 2.6 (71
+   parameters) 6, 2.4 .. 2.5 (61) 5, older 4 */
+const bkDevFormat = (info) => (info.ntrk >= 6 ? 7 : info.pcount >= 71 ? 6 : info.pcount >= 61 ? 5 : 4);
 /* "SLOOP 2.6" -> true when at least maj.min.patch */
 const bkFwAtLeast = (v, want) => {
   const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || ""));
@@ -6134,7 +6135,7 @@ const LAYOUT = (pe0) => {
   ];
 };
 /* globals that are actions or placeholders on the device: buttons instead, or hidden */
-const G_SKIP = new Set(["SLOT", "SECT", "NAME", "LOAD", "SAVE", "ENG", "SET", "CLRSQ", "INIT", "MIDI", "OUT", "SYNC", "ROUT", "IN", "CPU", "NEW"]);
+const G_SKIP = new Set(["SLOT", "SECT", "NAME", "LOAD", "SAVE", "ENG", "SET", "CLRSQ", "INIT", "MIDI", "OUT", "SYNC", "ROUT", "IN", "CPU", "NEW", "DEMO"]);
 const key = (s, id) => s + ":" + id;
 const gEng = () => { const i = dev.gdesc.findIndex((d) => d && d.label === "ENG"); return i >= 0 ? i : 20; };
 const pSlen = () => { const i = dev.pdesc.findIndex((d) => d && d.fmt === F.STEPS); return i >= 0 ? i : P.SLEN; };
@@ -6348,7 +6349,9 @@ async function loadLocks() {
 /* --------------------------------------------------------------- UI --- */
 function buildUI() {
   const sel = $("engine");
-  sel.replaceChildren(...dev.info.engines.map((n, i) => el("option", { value: i, text: n })));
+  /* (an engine slot a build leaves out answers with another engine's name: PALEOTONE's engine 1 is ANALOG again, never
+     offered on the device; an engine listed twice is offered once, the first) */
+  sel.replaceChildren(...dev.info.engines.map((n, i) => el("option", { value: i, text: n, hidden: dev.info.engines.indexOf(n) !== i })));
   dev.mix = null;
   buildGroups();
   updateBrowser();

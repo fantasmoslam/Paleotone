@@ -476,7 +476,7 @@
       <figure><img class="shot" src="img/page-notes.png" alt="NOTES page: a piano roll with NOTE, PITCH, LEN, FORCE" loading="lazy" width="480" height="480"><figcaption>SEQ · NOTES</figcaption></figure>
       <figure><img class="shot" src="img/page-pattern.png" alt="PATTERN page: LEN 64, DIV 1/8, SWG 0, GATE 50, and the pattern drawn" loading="lazy" width="480" height="480"><figcaption>SEQ · PATTERN</figcaption></figure>
       <figure><img class="shot" src="img/page-global.png" alt="GLOBAL page: BPM 72, SWING 0, CLICK OFF, TUNE 0" loading="lazy" width="480" height="480"><figcaption>GLO</figcaption></figure>
-      <figure><img class="shot" src="img/page-midi.png" alt="MIDI page: CH1 1, CH2 2, CH3 3, CH4 10" loading="lazy" width="480" height="480"><figcaption>GLO · MIDI</figcaption></figure>
+      <figure><img class="shot" src="img/page-midi.png" alt="MIDI page: CH1 1, CH2 2, CH3 3, DRCH 10" loading="lazy" width="480" height="480"><figcaption>GLO · MIDI</figcaption></figure>
     </div>
     <div class="tbl"><table>
       <tr><th>Button</th><th>Its pages</th></tr>
@@ -487,7 +487,7 @@
       <tr><td>EDIT</td><td>the engine's pages: <b>EDIT 1</b> · <b>EDIT 2</b> · <b>FILTER</b> · <b>VOICE</b> · <b>VOICE 2</b>. SAURUS shows CALL and THROAT; ROAR shows DRONE and RING</td></tr>
       <tr><td>ARP</td><td><b>ARP</b> (MODE RATE OCT GATE) · <b>ARP 2</b></td></tr>
       <tr><td>SEQ</td><td><b>NOTES</b> (the piano roll, note by note) · <b>PATTERN</b> (LEN DIV SWG GATE) · <b>SONG</b></td></tr>
-      <tr><td>GLO</td><td><b>GLOBAL</b> (BPM SWING CLICK TUNE) · <b>SYSTEM</b> · <b>DRUMS</b> · <b>MIDI</b> · <b>MIDI 2</b></td></tr>
+      <tr><td>GLO</td><td><b>GLOBAL</b> (BPM SWING CLICK TUNE) · <b>SYSTEM</b> · <b>DRUMS</b> · <b>MIDI</b> · <b>MIDI 2</b> · <b>MIDI SFX</b> (SFX CALLS)</td></tr>
       <tr><td>SAVE</td><td><b>PRESETS</b> · <b>USER</b> (your own sounds) · <b>SECTION</b> · <b>TOOLS</b></td></tr>
     </table></div>
     <div class="row">
@@ -499,7 +499,7 @@
         <div class="tbl"><table>
           <tr><td>CLRSQ</td><td>clears the selected track's pattern</td></tr>
           <tr><td>INIT</td><td>sets the selected track's sound back to a plain start</td></tr>
-          <tr><td>DEMO</td><td>loads the demo song, VALLEY OF GIANTS</td></tr>
+          <tr><td>DEMO</td><td>loads the demo song, VALLEY OF GIANTS, into sections A&ndash;D and the song order (it replaces what was saved there; turn it twice)</td></tr>
           <tr><td>NEW</td><td>a new, empty project</td></tr>
         </table></div>
       </div>
@@ -545,7 +545,8 @@
   <section class="g" id="midi">
     <h2><span class="n">17</span>MIDI, the editor, backups</h2>
     <p><b>MIDI.</b> Plug the FM-1 into a computer or a USB host. GLO &gt; MIDI sets the channels: a keyboard on channel 1, 2 or 3
-      plays track 1, 2 or 3, and CH4 is the drums (10 at first). Notes you play on the FM-1 go out on USB MIDI. A MIDI keyboard
+      plays track 1, 2 or 3, and DRCH is the drums (10 at first). GLO &gt; MIDI SFX sets SFX's and CALLS' channels (4 and 5 at
+      first). Two tracks never share a channel. Notes you play on the FM-1 go out on USB MIDI. A MIDI keyboard
       works in the browser version too.</p>
     <p><b>The editor.</b> The <a href="../editor/">PALEOTONE editor</a> runs in Chrome or Edge and talks to the FM-1 over USB:
       back up and restore projects, edit patterns in a piano roll, import MIDI files, load your own samples and drum kits. It also
