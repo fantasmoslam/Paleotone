@@ -4,7 +4,7 @@
 owner's art by gen_paleotone_skull.py, already in the bone tones), recomposed for STRATA: the skull large in bone, the
 PALEOTONE title in ochre Clayborn, PREHISTORIC SYNTH, the layers of rock under them: the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
 (RGB565), RLE runs of (run - 1) << 4 | colour. The dark background is left unpainted, so the palette's background
-shows through; splash.c writes the version on the slab cut into the layers.
+shows through. The version is drawn into the art, small, in the bottom right corner.
 
   tools/gen_paleotone_splash.py OUT.h            firmware boot splash
   tools/gen_paleotone_splash.py --png OUT.png    a preview of what the screen shows (2x)
@@ -18,13 +18,37 @@ SKULL_ART = Path(__file__).resolve().parent.parent / "assets" / "logo" / "paleot
 W = H = 240
 CLAYBORN = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Clayborn.ttf"
 # STRATA (the redesign): the skull at the top, centred, as drawn (gen_paleotone_skull.py); the title in Clayborn, ochre, and the line
-# under it in sandstone; under them the layers of rock the fossil came out of, with a dark slab cut into them for the
-# version (splash.c writes it there, on the palette's background: colour 0)
+# under it in sandstone; under them the layers of rock the fossil came out of. The version, small, in the bottom
+# right corner on the rock, bone with a black edge (the owner: no box; read from firmware/src/ui.c's FELUCCA_VERSION)
 SKULL_Y = 6                                       # (100 high: down to y 105, over the title at 112)
 TEXT = [("PALEOTONE", 44, 112, (246, 172, 62)), ("PREHISTORIC SYNTH", 18, 156, (172, 154, 128))]
 STRATA_Y = 184                                    # the first layer's top
 LAYERS = [(246, 172, 62), (122, 74, 42), (176, 122, 60), (84, 64, 48), (150, 128, 98), (60, 48, 38)]
-TAB = (42, 200, 198, 238)                         # the version's slab (x0, y0, x1, y1), its corners cut
+UI_C = Path(__file__).resolve().parent.parent / "firmware" / "src" / "ui.c"
+VERSION_SIZE, VERSION_MARGIN, VERSION_COL = 16, 5, (236, 224, 196)
+
+
+def version():
+    """ui.c's FELUCCA_VERSION without the name: PALEOTONE 2.8.5 -> 2.8.5"""
+    import re
+    m = re.search(r'#define FELUCCA_VERSION "(?:PALEOTONE )?([^"]+)"', UI_C.read_text())
+    return m.group(1) if m else ""
+
+
+def version_mark(im):
+    """the version in the bottom right corner, a 1 px black edge round it so it reads on any layer"""
+    text = version()
+    if not text:
+        return
+    font = ImageFont.truetype(str(CLAYBORN), VERSION_SIZE)
+    x0, y0, x1, y1 = font.getbbox(text)
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).text((W - VERSION_MARGIN - (x1 - x0) - x0, H - VERSION_MARGIN - (y1 - y0) - y0), text,
+                           font=font, fill=255)
+    m = m.point(lambda v: 255 if v >= 128 else 0)
+    from PIL import ImageFilter
+    im.paste((0, 0, 0), (0, 0), m.filter(ImageFilter.MaxFilter(3)))
+    im.paste(VERSION_COL, (0, 0), m)
 
 
 def lettering(im):
@@ -39,7 +63,7 @@ def lettering(im):
 
 
 def strata(im):
-    """the layers: wavy tops (two sines a layer), the first a thin ochre seam; the version's slab cut into them"""
+    """the layers: wavy tops (two sines a layer), the first a thin ochre seam"""
     import math
     px = im.load()
     tops = [STRATA_Y, STRATA_Y + 4, STRATA_Y + 14, STRATA_Y + 25, STRATA_Y + 37, STRATA_Y + 47]
@@ -49,13 +73,6 @@ def strata(im):
             y1 = H
             for y in range(max(0, y0), y1):
                 px[x, y] = col
-    x0, y0, x1, y1 = TAB
-    k = 7
-    for y in range(y0, y1 + 1):
-        a = k - (y - y0) if y - y0 < k else 0
-        b = k - (y1 - y) if y1 - y < k else 0
-        for x in range(x0 + a, x1 + 1 - b):
-            px[x, y] = (0, 0, 0)
 
 
 def quantized():
@@ -64,6 +81,7 @@ def quantized():
     im.paste(sk, ((W - sk.width) // 2, SKULL_Y))
     lettering(im)
     strata(im)
+    version_mark(im)
     return im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
