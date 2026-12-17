@@ -14,39 +14,38 @@
 /* Clayborn (Frank Baranowski, SIL OFL 1.1, fonts/Clayborn-LICENSE.txt): the typeface the FM-1's screen draws */
 @font-face { font-family: "Clayborn"; src: url("fonts/Clayborn.ttf") format("truetype"); font-display: swap; }
 :root { --bg: #8e8e93; --fg: #111; --dim: #2c2c2e; --rule: #5a5a5e;
-        --body: #1b1d1b; --tray: #121412; --part: #262a27; --edge: #384039; --label: #c5fbce;
-        --lit: #fff4d6; --green: #42eb73;
-        /* the TERMINAL palette (firmware/src/gfx.c): phosphor green on black, amber for what needs attention */
-        --bone: #c5fbce; --amber: #42eb73; --ember: #ffb221; --night: #030604; --plaque: rgba(6, 12, 8, .9);
-        --t1: #ffb221; --t2: #52d2f7; --t3: #ff79ce; --t4: #ff963a; --t5: #6babff; --t6: #ad96ff;
+        --body: #1b1d1b; --tray: #121412; --part: #262a27; --edge: #384039; --label: #f2e8d4;
+        --lit: #fff4d6; --led: #42eb73; --green: #f6ac3e;
+        /* the STRATA interface (firmware/src/gfx.c PALETTES[0]): bone on basalt black, ochre, a mineral teal, a warm red */
+        --bone: #f2e8d4; --amber: #40e2c8; --ember: #ec7262; --night: #0e0c0a; --plaque: rgba(22, 19, 15, .9);
+        --t1: #f6ac3e; --t2: #70b0f4; --t3: #ec7262; --t4: #b892f0; --t5: #f484ba; --t6: #a8d260;
         color-scheme: dark; }   /* (dark: Chrome's forced dark leaves the page be) */
 html { background: var(--night); }
 body { margin: 0; color: var(--bone); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
        min-height: 100vh;
-       background: radial-gradient(ellipse 70% 55% at 50% 38%, rgba(66, 235, 115, .10), transparent 70%) fixed,
-                   repeating-linear-gradient(0deg, rgba(0, 0, 0, .35) 0 1px, transparent 1px 3px) fixed,
+       background: radial-gradient(ellipse 70% 55% at 50% 38%, rgba(246, 172, 62, .10), transparent 70%) fixed,
                    var(--night); }
 main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 32px; }
 .alpha { max-width: 1040px; margin: 0 auto 18px; padding: 10px 16px; border-left: 4px solid var(--ember);
-         background: rgba(255, 178, 33, .08); color: #ffe3a3; font-size: 14px; }
+         background: rgba(236, 114, 98, .08); color: #f8d6cc; font-size: 14px; }
 .alpha b { color: var(--ember); }
 /* the crest: the boot screen's skull and name, as the FM-1 draws them (x4) */
 .crest { display: flex; justify-content: center; align-items: center; gap: 28px; margin: 6px 0 10px; }
-.crest img { image-rendering: pixelated; filter: drop-shadow(0 0 12px rgba(66, 235, 115, .35)); }
+.crest img { image-rendering: pixelated; filter: drop-shadow(0 0 12px rgba(246, 172, 62, .35)); }
 .crest .skull { width: 148px; height: auto; }
 .crest .logo { width: min(520px, 62vw); height: auto; }
 .tagline { margin: 0 0 18px; text-align: center; font: 26px/1.2 Clayborn, monospace; color: var(--bone); letter-spacing: .06em; }
 .calls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 18px; margin: 0 0 24px; }
-.slab { display: inline-block; font: 22px/1 Clayborn, monospace; letter-spacing: .06em; text-decoration: none; color: #031006;
-        background: var(--green); padding: 12px 26px 10px; border-radius: 4px; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), 0 0 18px rgba(66, 235, 115, .25); }
+.slab { display: inline-block; font: 22px/1 Clayborn, monospace; letter-spacing: .06em; text-decoration: none; color: #0e0c0a;
+        background: var(--green); padding: 12px 26px 10px; border-radius: 4px; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), 0 0 18px rgba(246, 172, 62, .25); }
 .slab:active { transform: translateY(2px); }
 .slab.bone { background: transparent; color: var(--green); box-shadow: inset 0 0 0 2px var(--green); }
-.calls .plain { font: 20px/1.4 Clayborn, monospace; letter-spacing: .05em; color: var(--ember); }
+.calls .plain { font: 20px/1.4 Clayborn, monospace; letter-spacing: .05em; color: var(--amber); }
 .stage { display: block; max-width: 1040px; margin: 0 auto; }
 @media (max-width: 600px) { .crest .skull { width: 72px; } .crest { gap: 12px; } .tagline { font-size: 19px; }
                             p.keys span, p.keys label { display: block; white-space: normal; margin: 4px 0; } }
 .keys, .utility, footer { max-width: 1040px; margin-left: auto; margin-right: auto; background: var(--plaque); padding: 12px 16px;
-                border: 1px solid #1f3a26; border-radius: 6px; }
+                border: 1px solid #3c3228; border-radius: 6px; }
 @media (orientation: portrait) and (max-width: 700px) { main { padding: 8px 8px 24px; } }
 a { color: inherit; }
 .device { position: relative; width: 100%; aspect-ratio: 1000 / 624; user-select: none; -webkit-user-select: none;
@@ -60,7 +59,7 @@ a { color: inherit; }
 .dim .face.btn { fill: #3a3934; }
 .lit .face.btn { fill: var(--lit); }
 .lit text { fill: #1d1d1f; }
-.green .face.btn { fill: var(--green); }
+.green .face.btn { fill: var(--led); }   /* PLAY's green LED */
 .green text { fill: #0d2414; }
 .face.key { fill: #0c0c0d; stroke: var(--edge); stroke-width: 1.5; }
 .slit { fill: #3a3a3c; transition: fill .05s; }
@@ -94,7 +93,7 @@ a { color: inherit; }
 .start p { margin: 0; max-width: 32em; text-align: center; color: #fff; }
 .audio-recovery { position: absolute; z-index: 4; left: 50%; top: 3%; transform: translateX(-50%); box-sizing: border-box;
                   display: flex; align-items: center; gap: 12px; width: max-content; max-width: 92%; padding: 9px 10px 9px 14px;
-                  color: var(--bone); background: rgba(8, 8, 8, .94); border: 1px solid #2c5a37;
+                  color: var(--bone); background: rgba(8, 8, 8, .94); border: 1px solid #3c3228;
                   box-shadow: 0 0 0 2px #000, 0 0 0 3px var(--edge), 0 8px 24px rgba(0, 0, 0, .55); }
 .audio-recovery[hidden] { display: none; }
 .audio-recovery p { margin: 0; text-align: left; }
@@ -116,14 +115,14 @@ footer small { font-size: 11px; opacity: .8; }
 .utility > summary { cursor: pointer; color: var(--amber); font: 700 15px/1.4 Clayborn, monospace; letter-spacing: .04em; }
 .utility-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
 .utility label { white-space: nowrap; }
-.utility button, .utility select { border: 1px solid #2c5a37; color: var(--bone); background: #1d1d1f; font: inherit;
+.utility button, .utility select { border: 1px solid #3c3228; color: var(--bone); background: #1d1d1f; font: inherit;
                                   min-height: 34px; padding: 6px 11px; }
 .utility button { cursor: pointer; box-shadow: inset 0 -2px rgba(0, 0, 0, .45); }
 .utility button:hover:not(:disabled), .utility button:focus-visible { border-color: var(--amber); }
 .utility button:disabled { opacity: .45; cursor: default; }
 .utility .primary { color: var(--night); background: var(--amber); font-weight: 700; }
 .recorder { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 5px 8px;
-            border: 1px solid rgba(197, 251, 206, .2); background: rgba(0, 0, 0, .2); }
+            border: 1px solid rgba(242, 232, 212, .2); background: rgba(0, 0, 0, .2); }
 .record-format { display: inline-flex; align-items: center; gap: 6px; color: #b9ac99; font-size: 12px; }
 .record-format select { min-height: 30px; padding: 4px 7px; }
 .recorder .record { color: #ffd9d2; border-color: #7c2c24; }
@@ -131,7 +130,7 @@ footer small { font-size: 11px; opacity: .8; }
 .recorder.recording .rec-dot { animation: rec-pulse 1.1s steps(2, end) infinite; }
 .rec-dot { display: inline-block; width: .62em; height: .62em; margin-right: 6px; border-radius: 50%; background: #e54b3d; }
 .rec-clock { min-width: 4.6em; color: var(--bone); font: 700 14px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
-.rec-meter { display: inline-block; width: 70px; height: 7px; padding: 1px; border: 1px solid #5c4a34; background: #040a06; }
+.rec-meter { display: inline-block; width: 70px; height: 7px; padding: 1px; border: 1px solid #5c4a34; background: #0e0c0a; }
 .rec-meter::after { content: ""; display: block; width: var(--peak, 0%); height: 100%; max-width: 100%;
                     background: var(--amber); }
 .recorder.clipped .rec-meter::after { background: #ff4f42; }
@@ -143,8 +142,8 @@ footer small { font-size: 11px; opacity: .8; }
 .midi-map { margin-top: 8px; }
 .midi-map summary { cursor: pointer; }
 .midi-map table { margin: 8px auto 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.midi-map th, .midi-map td { padding: 3px 10px; border-bottom: 1px solid rgba(197, 251, 206, .16); text-align: left; }
-.tools-manual-link { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgba(197, 251, 206, .16); text-align: right; }
+.midi-map th, .midi-map td { padding: 3px 10px; border-bottom: 1px solid rgba(242, 232, 212, .16); text-align: left; }
+.tools-manual-link { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgba(242, 232, 212, .16); text-align: right; }
 .tools-manual-link a { font: 700 13px/1.4 Clayborn, monospace; letter-spacing: .035em; }
 .screen-hint { cursor: zoom-in; }
 body.focus-mode { overflow: hidden; background: #000; }
