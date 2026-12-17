@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of firmware/src/diag.c (fm1-diag): simulated GPIO ports and bus flags.
- *   cc -std=c99 -Wall -o /tmp/diag_test tests/diag_test.c && /tmp/diag_test
+ *   cc -Wall -Ifirmware/hal -o /tmp/diag_test tests/diag_test.c && /tmp/diag_test
  * Checks: the pull test classifies float / high / low / odd pins, touches no known pin and no output, puts every
  * register back bit for bit, leaves interrupts on; the safe read flags what the bus refuses and restores the traps;
  * the report is one JSON line. */
@@ -83,8 +83,10 @@ static uint32_t sim_read(uint32_t a)           /* the bus: SRAM, XIP and 2 MiB a
     }
     return a ^ 0x5A5A5A5Au;
 }
-#define DIAG_READ32(a) sim_read(a)
-#define DIAG_SYNC() ((void)0)
+#define FM1_DIAG_READ32(a) sim_read(a)
+#define FM1_DIAG_SYNC() ((void)0)
+static void fm1_irq_off(void) { if (!irq_on) irq_depth_bad = 1; irq_on = 0; }
+static void fm1_irq_on(void) { irq_on = 1; }
 static struct { uint8_t p3_rst; uint32_t rst_src; } fm1_boot = {1, 0};
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 #define FL_FAR(fn) (fn)
