@@ -15,6 +15,7 @@
 
 Only these paths are written: OUT_DIR may be a checkout of the gh-pages branch with other pages in it.
 """
+import base64
 import hashlib
 import json
 import re
@@ -28,6 +29,53 @@ sys.path.insert(0, str(HERE))
 import make_site  # noqa: E402  (the shared parts: strip_module, product_of, editor_files)
 
 ONLINE = "https://fantasmoslam.github.io/Paleotone/"
+
+
+def paleotone_editor(html):
+    """SLOOP's editor (web/editor.html, shared with SLOOP Pro) as PALEOTONE's: the skull and the name in Clayborn in
+    place of SLOOP's logo, Clayborn for the headings, the navigation and the buttons (the values stay in the device's
+    Terminus), the credits, and PALEOTONE in the messages that name the firmware or its files. The colours are the
+    STRATA interface's already (editor.html :root, gfx.c PALETTES[0]); the file formats and the protocol keep their names."""
+    skull = base64.b64encode((ROOT / "web" / "site" / "art" / "skull.png").read_bytes()).decode()
+    brand = ('<a class="brand pt" href="#sound" aria-label="PALEOTONE editor">'
+             f'<img src="data:image/png;base64,{skull}" alt="">'
+             '<b>PALEOTONE</b><span>editor</span></a>')
+    css = ("""
+  /* PALEOTONE (make_paleotone_site.py paleotone_editor): Clayborn (Frank Baranowski, SIL OFL 1.1), the typeface the
+     FM-1's screen draws, from the browser version; online for the copy on a disk */
+  @font-face { font-family: "Clayborn"; font-display: swap;
+               src: url("../emu/fonts/Clayborn.ttf") format("truetype"), url("%swebapp/emu/fonts/Clayborn.ttf") format("truetype"); }
+  .brand.pt { display: grid; grid-template-columns: auto; justify-items: start; gap: 4px; }
+  .brand.pt img { width: 92px; height: auto; image-rendering: pixelated; }
+  .brand.pt b { font: 34px/1 Clayborn, var(--font); letter-spacing: .05em; color: var(--t1); font-weight: normal; }
+  .brand.pt span { font: 16px/1 Clayborn, var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); padding: 0; }
+  #pagetitle, h1, h2, h3, .navh, .tabs button, button.pri, .lvplay { font-family: Clayborn, var(--font); letter-spacing: .05em; }
+  #pagetitle { font-size: 34px; text-transform: uppercase; }
+  .navh { text-transform: uppercase; letter-spacing: .1em; }
+  .tabs button { font-size: 17px; text-transform: uppercase; }
+""" % ONLINE)
+    steps = [
+        (re.compile(r'<a class="brand" href="#sound" aria-label="SLOOP">.*?</a>', re.S), brand),
+        (re.compile(r"(</style>)"), css.replace("\\", "\\\\") + r"\1"),
+        (re.compile(r'<meta name="theme-color" content="#000000">'), '<meta name="theme-color" content="#0e0c0a">'),
+        (re.compile(r"<footer>SLOOP, based on Felucca by Leo Kuroshita"),
+         "<footer>PALEOTONE, built on SLOOP by isod89 and Felucca by Leo Kuroshita"),
+    ]
+    for pat, rep in steps:
+        html, n = pat.subn(rep, html, count=1)
+        if n != 1:
+            raise SystemExit(f"editor.html: {pat.pattern[:60]} not found once; update make_paleotone_site.py paleotone_editor")
+    # the messages: SLOOP as the firmware's or its files' name (not "SLOOP 2.5 or later", not SLOOP-THEME-1, not file formats)
+    a, b = html.index("const TEXT = {"), html.index("\n};\nlet lang")
+    texts, n = re.subn(r"SLOOP(?! ?\d)(?!-)(?! Pro)", "PALEOTONE", html[a:b])
+    if n < 10:
+        raise SystemExit(f"editor.html: {n} SLOOP names in TEXT; update make_paleotone_site.py paleotone_editor")
+    for old, new in (('fontCredit: "フォント: Terminus（SIL OFL 1.1）"', 'fontCredit: "フォント: Clayborn（Frank Baranowski）、Terminus（SIL OFL 1.1）"'),
+                     ('fontCredit: "Font: Terminus (SIL OFL 1.1)"', 'fontCredit: "Fonts: Clayborn by Frank Baranowski, Terminus (SIL OFL 1.1)"')):
+        if texts.count(old) != 1:
+            raise SystemExit(f"editor.html: {old} not found once; update make_paleotone_site.py paleotone_editor")
+        texts = texts.replace(old, new)
+    return html[:a] + texts + html[b:]
 
 
 def main(pkg, version, out):
@@ -75,7 +123,7 @@ def main(pkg, version, out):
         banner = ('<aside class="alpha" role="note"><b>Preview.</b> This page shows a branch under review, '
                   'not the published release.</aside>')
     html = html.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("<!--BANNER-->", banner)
-    dl = make_site.editor_files(ed, version, "PALEOTONE Editor", ONLINE)
+    dl = make_site.editor_files(ed, version, "PALEOTONE Editor", ONLINE, brand=paleotone_editor)
     if html.count('download="sloop-editor.html"') != 1:
         raise SystemExit('paleotone_install.html must link download="sloop-editor.html" once')
     (inst / "index.html").write_text(html.replace('download="sloop-editor.html"', dl), encoding="utf-8")

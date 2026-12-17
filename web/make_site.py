@@ -179,9 +179,12 @@ def main(pkg, version, out):
 PRO_MODELS = (("SMK-37 Pro", ""), ("SMK-37 Elite", "-elite"), ("MKE-P37", "-mke"))   # SLOOP Pro: model -> file suffix
 
 
-def editor_files(ed, version, title=None, online=None):
-    """webapp/editor/: the editor, its offline copy, the icon font and the optional audio preview"""
+def editor_files(ed, version, title=None, online=None, brand=None):
+    """webapp/editor/: the editor, its offline copy, the icon font and the optional audio preview; brand: a function that
+    gives the page its product's look (make_paleotone_site.py)"""
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
+    if brand:
+        ed_html = brand(ed_html)
     if title:
         if ed_html.count("<title>SLOOP Editor</title>") != 1:
             raise SystemExit("editor.html must contain <title>SLOOP Editor</title> once; update make_site.py")
