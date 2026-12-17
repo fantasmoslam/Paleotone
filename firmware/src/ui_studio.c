@@ -146,6 +146,21 @@ UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, ui
         }
 }
 
+#ifdef PALEO_CLAYBORN
+/* a message of something kept or brought back (SAVED .., LOADED .., SONG SAVED): the dino shows with it */
+UI_SMALL static int msg_stored(const char *m)
+{
+    const char *p;
+    if (m[0] == 'N' && m[1] == 'O' && m[2] == 'T')     /* (NOT SAVED: an error) */
+        return 0;
+    if (m[0] == 'L' && m[1] == 'O' && m[2] == 'A' && m[3] == 'D' && m[4] == 'E' && m[5] == 'D')
+        return 1;
+    for (p = m; *p; p++)
+        if (p[0] == 'S' && p[1] == 'A' && p[2] == 'V' && p[3] == 'E' && p[4] == 'D')
+            return 1;
+    return 0;
+}
+#endif
 /* the dial strip: KNOB 1..4, a pie each and its label under it (RAPTOR: no values, the pie says it; a dial with no
  * label: an empty column); a message replaces it */
 UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *const val[4], const int32_t ratio[4],
@@ -163,6 +178,15 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
     cv_begin(240, 240u - (uint32_t)y0, C_BLACK);
     if (ui.msg_t) {                                     /* a message: an ochre slab */
         cv_slab(0, 6, 240, 42, 8, C_HI);
+#ifdef PALEO_CLAYBORN
+        if (msg_stored(ui.msg)) {                       /* saved, loaded: the Dilophosaurus roars on it, its palette
+                                                         * swapped for the slab (the slab's colour darker, bone) */
+            cv_dino(4, 10, DINO_ROAR, C_BLACK, rgb565_scale(C_HI, 1u, 2u), C_AMB);
+            text_big_c(146, 27, ui.msg, C_BLACK, 176);
+            cv_blit(0, (uint32_t)y0);
+            return;
+        }
+#endif
         text_big_c(120, 27, ui.msg, C_BLACK, 228);
         cv_blit(0, (uint32_t)y0);
         return;
@@ -279,16 +303,17 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache, 
      * under it; at the right the screen's name on a tab of its colour (REC: a red one), the section playing beside it */
     fmt_int(b, song.g[G_BPM]);
     k = (uint32_t)st_text_m(6, 16, &FONT_L, b, ui.bpm_t ? C_WHITE : C_AMB);
-    cv_text((int32_t)k + 3, 9, &FONT_S, "bpm", TE_G3);
-    te_play_icon(82, 9, (int)playing);
+    cv_text((int32_t)k + 3, 6, &FONT_M, "bpm", TE_G3);  /* (the labels in M: high visibility) */
+    k = k + 3u + (uint32_t)text_w(&FONT_M, "bpm") + 6u;
+    te_play_icon((int32_t)k, 9, (int)playing);
     if (playing) {                                     /* bar.beat in the selected track's loop */
         loop_pos(TSEL, b);
-        cv_text(98, 9, &FONT_S, b, C_WHITE);
+        cv_text((int32_t)k + 15, 6, &FONT_M, b, C_WHITE);
     } else {
-        cv_text(98, 9, &FONT_S, arrangement_enabled ? "song" : "loop", TE_G3);
+        cv_text((int32_t)k + 15, 6, &FONT_M, arrangement_enabled ? "song" : "loop", TE_G3);
     }
     for (k = 0; k < 4u; k++)                           /* the four beats of the bar */
-        cv_slab(82 + (int32_t)k * 11, 28, 9, 6, 2, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
+        cv_slab(6 + (int32_t)k * 11, 30, 9, 5, 2, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
     if (song.rec) {
         st_tab(184, 5, 52, 23, "rec", &FONT_M, TE_RED, C_BLACK);
         if (song.g[G_CLOCK] != 0)                       /* the click is on */
@@ -359,15 +384,15 @@ UI_SMALL static void studio_tracks_draw(void)
             } else {
                 st_tab(1, 2, 19, ST_RH - 4, n, &FONT_M, dim, col);
             }
-            while (b[0] && text_w(&FONT_L, b) > 164)      /* the name: as much as fits before the right column */
+            while (b[0] && text_w(&FONT_L, b) > 150)      /* the name: as much as fits before the right column */
                 b[str_len(b) - 1u] = 0;
             st_text_m(26, ST_RH / 2, &FONT_L, b, selected ? C_BLACK : silent ? TE_G3 : TE_G4);
             if (rec) {
-                st_tab(196, 3, 40, ST_RH - 6, "rec", &FONT_S, TE_RED, C_BLACK);
+                st_tab(180, 3, 56, ST_RH - 6, "rec", &FONT_M, TE_RED, C_BLACK);
             } else if (solo) {
-                st_tab(196, 3, 40, ST_RH - 6, "solo", &FONT_S, C_WHITE, C_BLACK);
+                st_tab(180, 3, 56, ST_RH - 6, "solo", &FONT_M, C_WHITE, C_BLACK);
             } else if (silent) {
-                cv_text(236 - text_w(&FONT_S, "off"), 4, &FONT_S, "off", selected ? C_BLACK : TE_G3);
+                st_text_m(236 - text_w(&FONT_M, "off"), ST_RH / 2, &FONT_M, "off", selected ? C_BLACK : TE_G3);
             } else {
                 for (j = 0; j < 16u; j++) {            /* the 16 steps in view */
                     uint32_t p = bank * 16u + j, on = 0;
@@ -383,10 +408,10 @@ UI_SMALL static void studio_tracks_draw(void)
                         }
                     }
                     if (on)
-                        cv_rect(197 + (int32_t)(j % 8u) * 5, 3 + (int32_t)(j / 8u) * 6, 4, 5,
+                        cv_slab(180 + (int32_t)(j % 8u) * 7, 2 + (int32_t)(j / 8u) * 9, 6, 8, 1,
                                 song.playing && p == pos ? C_WHITE : on == 2u ? on_c : off_c);
                 }
-                st_gauge(197, 16, 40, 4, (int32_t)level * 1000 / 127, selected ? C_BLACK : silent ? TE_G3 : TE_G4, off_c);
+                st_gauge(180, 20, 56, 3, (int32_t)level * 1000 / 127, selected ? C_BLACK : silent ? TE_G3 : TE_G4, off_c);
             }
         }
         cv_blit(0, 40 + i * ST_RH);

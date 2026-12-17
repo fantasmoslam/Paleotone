@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The PALEOTONE boot splash (the FM-1 build): the Dilophosaurus skull (assets/logo/paleotone-skull.png, made from the
 owner's art by gen_paleotone_skull.py, already in the bone tones), recomposed for STRATA: the skull large in bone, the
-PALEOTONE title in ochre Clayborn, PREHISTORIC SYNTH, the layers of rock under them: the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
+PALEOTONE title in ochre Clayborn, PREHISTORIC SYNTH, the layers of rock under them, fossils in them: the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
 (RGB565), RLE runs of (run - 1) << 4 | colour. The dark background is left unpainted, so the palette's background
 shows through. The version is drawn into the art, small, in the bottom right corner.
 
@@ -75,12 +75,30 @@ def strata(im):
                 px[x, y] = col
 
 
+# fossils in the layers: a thigh bone, vertebrae, two ammonites (the skull's bone:
+# no new colour)
+FOSSILS = [((12, 205), (242, 232, 212), ["BB.........BB", "BBBBBBBBBBBBB", "BBBBBBBBBBBBB", "BB.........BB"]),
+           ((44, 222), (242, 232, 212), [".BBBBB..", "B.....B.", "B.BBB..B", "B.B..B.B", "B.B.BB.B", "B..B...B", ".B..BBB.", "..BB...."]),
+           ((112, 218), (242, 232, 212), ["B.B.B.B.B.B..", "BBBBBBBBBBBBB", ".B.B.B.B.B.B."]),
+           ((180, 207), (242, 232, 212), [".BBBBB..", "B.....B.", "B.BBB..B", "B.B..B.B", "B.B.BB.B", "B..B...B", ".B..BBB.", "..BB...."])]
+
+
+def fossils(im):
+    px = im.load()
+    for (x0, y0), col, rows in FOSSILS:
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c == "B":
+                    px[x0 + x, y0 + y] = col
+
+
 def quantized():
     sk = Image.open(SKULL_ART).convert("RGB")
     im = Image.new("RGB", (W, H), (0, 0, 0))
     im.paste(sk, ((W - sk.width) // 2, SKULL_Y))
     lettering(im)
     strata(im)
+    fossils(im)
     version_mark(im)
     return im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
