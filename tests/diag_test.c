@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <setjmp.h>
 
 /* ---- the console (console.c's helpers, into a buffer) ---- */
 static char out[1 << 16];
@@ -27,6 +28,10 @@ static int con_word(const char **p, const char *w)
     *p = s;
     return 1;
 }
+
+static volatile uint32_t co_w, co_r, fm1_ms;
+static struct { int dtr; } cdc = {1};
+static struct { int stalled; } con;
 
 /* ---- the chip ---- */
 #define UI_SMALL
@@ -68,9 +73,15 @@ static uint32_t FM1_DBG_WR_EN, FM1_DBG_EN = 0x003F0030u, FM1_DBG_MSG, dbg_clr;
 static void fm1__dbg_unlock(void) { if (!(FM1_DBG_WR_EN & 1u)) FM1_DBG_WR_EN = 1; }
 static void fm1__dbg_lock(void) { if (FM1_DBG_WR_EN & 1u) FM1_DBG_WR_EN = 0; }
 static int trap_taken;
+static jmp_buf wdt_reset;
+static uint32_t stall_at = 0xFFFFFFFFu;   /* an address whose read never returns: the watchdog resets */
 static uint32_t sim_read(uint32_t a)           /* the bus: SRAM, XIP and 2 MiB at 0x04000000 answer */
 {
     int ok;
+    if (a == stall_at) {
+        irq_on = 1;                            /* a reset: the CPU starts over */
+        longjmp(wdt_reset, 1);
+    }
     FM1_DBG_MSG &= ~dbg_clr;                   /* a write to DBG_MSG_CLR clears those bits */
     dbg_clr = 0;
     ok = (a >= 0x01C00000u && a < 0x01C80000u) || (a >= 0x02000000u && a < 0x02100000u) ||
@@ -150,9 +161,34 @@ int main(void)
     check("+2 MiB flagged", has("04200000  FLAGGED"));
     check("no trap taken: the traps were off for each read", !trap_taken);
     check("traps restored", FM1_DBG_EN == 0x003F0030u && !(FM1_DBG_WR_EN & 1u));
+    check("each read announced before it happens", has("04000000  reading..."));
+
+    /* the NULL page stalls the bus: the unit resets in the middle of diag bus */
+    stall_at = 0x00000000u;
     outn = 0;
-    diag_exec("bus scan");
-    check("scan lists the answering window only", has("04100000  answers") && !has("05000000"));
+    if (!setjmp(wdt_reset)) {
+        diag_exec("bus");
+        check("the stall reset the unit", 0);
+    }
+    check("the lines before the stall reached the computer", has("02100000  FLAGGED") && has("00000000  reading..."));
+    memset(diag_bus_r, 0, sizeof diag_bus_r);   /* RAM after a reset; .noinit.big (diag_hang) is kept */
+    diag_bus_done = 0;
+    outn = 0;
+    diag_exec("bus");
+    check("after the reset: the NULL page reported as HANGS, skipped", has("00000000  HANGS") && !has("00000000  reading"));
+    check("after the reset: the others read again, and the run finishes", has("04000000  answers") && has("done"));
+    outn = 0;
+    diag_exec("report");
+    check("report says hangs", has("\"00000000\":\"hangs\""));
+    stall_at = 0xFFFFFFFFu;
+    outn = 0;
+    diag_exec("bus reset");
+    check("'bus reset' tries it again", has("forgot") && has("00000000  FLAGGED"));
+    diag_hang.magic = 0x12345678u;                /* power-on garbage */
+    diag_hang.hung = 0xFFu;
+    outn = 0;
+    diag_exec("bus");
+    check("garbage after a power-off is ignored", !has("HANGS") && has("done"));
 
     outn = 0;
     diag_exec("id");

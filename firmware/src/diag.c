@@ -5,7 +5,9 @@
  *   diag                  help
  *   diag id               flash JEDEC id, reset sources
  *   diag pins [dry|all]   pin pull test on the GPIO pins no driver claims
- *   diag bus [scan]       which addresses answer: SDRAM candidates (stage 1, read-only)
+ *   diag bus [reset]      which addresses answer: SDRAM candidates (stage 1, read-only). An address that stalls the bus
+ *                         ends in a watchdog reset: it is remembered across the reset (diag_hang, .noinit.big) and
+ *                         skipped as HANGS next time, so each run gets further. 'reset' forgets them.
  *   diag report           every result above as one JSON line, for sharing
  *
  * Safety rules (DIAG.md):
@@ -13,8 +15,9 @@
  *    pull-up / pull-down, one pin at a time, for ~0.1 ms, with interrupts off, and puts every register back;
  *  - port D (PD0..PD6: the flash inside the package) is never written, PB1 (the battery divider: held low 8 s it
  *    resets the chip) and every pin a driver uses is never touched;
- *  - exploratory reads go through fm1_diag_peek(): the bus-invalid traps off for one read, so an address that
- *    nothing answers sets a flag instead of crashing. Peripheral (SFR) space is never scanned. */
+ *  - exploratory reads go through fm1_diag_peek(): the bus-invalid traps off for one read, so an address the bus
+ *    refuses sets a flag instead of crashing. An address that stalls the bus instead (seen on the first FM-1: the
+ *    watchdog resets it) is remembered across the reset and skipped next time. SFR space is never read. */
 #include "fm1_diag.h"
 
 /* ------------------------------------------------------------------------- id --- */
@@ -111,9 +114,10 @@ UI_SMALL static void diag_ports_ro(void)
 
 /* ------------------------------------------------------------------------ bus --- */
 
-/* Stage 1 of the SDRAM search: read only. The controls say whether the method works on this unit: the SRAM and
- * the XIP window must answer, the NULL page must be flagged. If the NULL page is not flagged, a clean read
- * elsewhere proves nothing. */
+/* Stage 1 of the SDRAM search: read only, one address at a time, safest first. On the first FM-1 that ran it, an
+ * unmapped read stalled the bus (watchdog reset) instead of raising the bus-invalid flag, so each address has three
+ * possible answers: answers (a value came back), FLAGGED (the bus refused it), HANGS (the watchdog reset the unit).
+ * The SRAM and XIP controls must answer; if they don't, nothing else here means anything. */
 typedef struct {
     uint32_t addr;
     const char *what;
@@ -121,12 +125,12 @@ typedef struct {
 static const diag_addr_t DIAG_BUS[] = {
     {FM1_DIAG_SRAM, "control: SRAM (must answer)"},
     {FM1_DIAG_XIP, "control: XIP (must answer)"},
-    {0x00000000u, "control: NULL page (must be flagged)"},
-    {0x02100000u, "XIP past 1 MiB (flag, or a mirror of 02000000?)"},
     {0x04000000u, "SDRAM candidate base (AC79 SDK links .data here)"},
-    {0x04200000u, "SDRAM candidate +2 MiB (AC7911BA would end before here)"},
     {0x047FFFFCu, "SDRAM candidate last word of 8 MiB (AC7911BB)"},
+    {0x04200000u, "SDRAM candidate +2 MiB (AC7911BA would end before here)"},
     {0x04800000u, "SDRAM candidate +8 MiB (past either part)"},
+    {0x02100000u, "XIP past 1 MiB (flag, or a mirror of 02000000?)"},
+    {0x00000000u, "NULL page"},
 };
 #define DIAG_NBUS (sizeof DIAG_BUS / sizeof DIAG_BUS[0])
 typedef struct {
@@ -147,6 +151,37 @@ UI_SMALL static void diag_bus_line(const diag_peek_t *r, const char *what)
     con_puts("\r\n");
 }
 
+/* Which address the last run was reading when the unit reset, kept across a watchdog reset: .noinit.big is the
+ * last thing in the NOINIT region (app.ld), so nothing else kept there moves. A power-on leaves garbage: the magic
+ * and the check word reject it. */
+#define DIAG_HANG_MAGIC 0x44484E47u            /* "DHNG" */
+static struct {
+    uint32_t magic, reading, hung, check;      /* reading: 1 + the DIAG_BUS index being read, 0 = none */
+} diag_hang __attribute__((section(".noinit.big")));
+
+static uint32_t diag_hang_sum(void) { return diag_hang.magic ^ diag_hang.reading ^ (diag_hang.hung * 0x9E3779B1u); }
+static void diag_hang_save(void) { diag_hang.magic = DIAG_HANG_MAGIC; diag_hang.check = diag_hang_sum(); }
+UI_SMALL static void diag_hang_load(void)      /* at the start of every diag bus: what the last run left */
+{
+    if (diag_hang.magic != DIAG_HANG_MAGIC || diag_hang.check != diag_hang_sum()) {
+        diag_hang.reading = diag_hang.hung = 0;
+        diag_hang_save();
+    }
+    if (diag_hang.reading && diag_hang.reading <= DIAG_NBUS) {   /* it reset while reading that one */
+        diag_hang.hung |= 1u << (diag_hang.reading - 1u);
+        diag_hang.reading = 0;
+        diag_hang_save();
+    }
+}
+
+/* let the console's ring drain to the computer before a read that may hang, so every line before it arrives */
+UI_SMALL static void diag_flush(void)
+{
+    uint32_t t0 = fm1_ms;
+    while (co_w != co_r && cdc.dtr && !con.stalled && fm1_ms - t0 < 300u)
+        fm1_wdt_feed();
+}
+
 UI_SMALL static void diag_read(uint32_t a, diag_peek_t *r)
 {
     r->addr = a & ~3u;
@@ -154,30 +189,52 @@ UI_SMALL static void diag_read(uint32_t a, diag_peek_t *r)
     fm1_wdt_feed();
 }
 
-UI_SMALL static void diag_bus(int scan, int quiet)
+static uint8_t diag_bus_hung[DIAG_NBUS];
+
+UI_SMALL static void diag_bus(int forget, int quiet)
 {
-    uint32_t i, a;
-    diag_peek_t r;
+    uint32_t i;
+    diag_hang_load();
+    if (forget) {
+        diag_hang.hung = 0;
+        diag_hang_save();
+        if (!quiet)
+            con_puts("forgot the addresses that hung\r\n");
+    }
+    if (!quiet && diag_hang.hung)
+        con_puts("(addresses that reset the unit before are skipped: 'diag bus reset' tries them again)\r\n");
     for (i = 0; i < DIAG_NBUS; i++) {
+        diag_bus_hung[i] = (uint8_t)((diag_hang.hung >> i) & 1u);
+        if (diag_bus_hung[i]) {
+            diag_bus_r[i].addr = DIAG_BUS[i].addr;
+            if (!quiet) {
+                con_hex(DIAG_BUS[i].addr, 8);
+                con_puts("  HANGS (watchdog reset)  ");
+                con_puts(DIAG_BUS[i].what);
+                con_puts("\r\n");
+            }
+            continue;
+        }
+        if (!quiet) {
+            con_hex(DIAG_BUS[i].addr, 8);
+            con_puts("  reading...\r\n");
+            diag_flush();
+        }
+        diag_hang.reading = i + 1u;            /* if this read never returns, the next run knows which one */
+        diag_hang_save();
         diag_read(DIAG_BUS[i].addr, &diag_bus_r[i]);
+        diag_hang.reading = 0;
+        diag_hang_save();
         if (!quiet)
             diag_bus_line(&diag_bus_r[i], DIAG_BUS[i].what);
     }
     diag_bus_done = 1;
     if (!quiet) {
-        int ok = !diag_bus_r[0].dbg && !diag_bus_r[1].dbg && diag_bus_r[2].dbg;
-        con_puts(ok ? "controls ok: a clean read means something answered\r\n"
-                    : "controls NOT as expected: the flag method can't be trusted on this unit\r\n");
+        int ok = !diag_bus_r[0].dbg && !diag_bus_hung[0] && !diag_bus_r[1].dbg && !diag_bus_hung[1];
+        con_puts(ok ? "controls ok: SRAM and XIP answer\r\n"
+                    : "controls NOT ok: SRAM or XIP did not answer, so nothing above can be trusted\r\n");
+        con_puts("done\r\n");
     }
-    if (!scan)
-        return;
-    /* the memory windows between the XIP window and the SFRs, 1 MiB steps (0x1E000000 and up is never read) */
-    for (a = 0x03000000u; a < 0x08000000u; a += 0x00100000u) {
-        diag_read(a, &r);
-        if (!r.dbg)
-            diag_bus_line(&r, 0);
-    }
-    con_puts("scan 03000000-07F00000 done (only the addresses that answered are listed)\r\n");
 }
 
 /* --------------------------------------------------------------------- report --- */
@@ -187,8 +244,6 @@ UI_SMALL static void diag_report(void)
     uint32_t i, b, first = 1;
     if (!diag_jedec)
         diag_id(1);
-    if (!diag_bus_done)
-        diag_bus(0, 1);
     con_puts("{\"fm1diag\":1,\"fw\":\"");
     con_puts(FELUCCA_VERSION);
     con_puts("\",\"jedec\":\"");
@@ -212,11 +267,15 @@ UI_SMALL static void diag_report(void)
             con_putc('"');
         }
     con_puts("},\"bus\":{");
-    for (i = 0; i < DIAG_NBUS; i++) {
+    for (i = 0; i < DIAG_NBUS && diag_bus_done; i++) {
         if (i)
             con_putc(',');
         con_putc('"');
         con_hex(diag_bus_r[i].addr, 8);
+        if (diag_bus_hung[i]) {
+            con_puts("\":\"hangs\"");
+            continue;
+        }
         con_puts(diag_bus_r[i].dbg ? "\":\"flag:" : "\":\"val:");
         con_hex(diag_bus_r[i].dbg ? diag_bus_r[i].dbg : diag_bus_r[i].val, 8);
         con_putc('"');
@@ -242,9 +301,9 @@ static void diag_exec(const char *p)
             diag_ports_ro();
 #endif
     } else if (con_word(&p, "bus"))
-        diag_bus(con_word(&p, "scan"), 0);
+        diag_bus(con_word(&p, "reset"), 0);
     else if (con_word(&p, "report"))
         diag_report();
     else
-        con_puts("diag id | pins [dry|all] | bus [scan] | report   (read DIAG.md first)\r\n");
+        con_puts("diag id | pins [dry|all] | bus [reset] | report   (read DIAG.md first)\r\n");
 }

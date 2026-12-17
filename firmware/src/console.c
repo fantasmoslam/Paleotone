@@ -353,7 +353,7 @@ static void con_exec(const char *p)
     if (con_word(&p, "help") || con_word(&p, "?")) {
         con_puts("status  dbg  crash  params  memr ADDR [LEN]  flr OFF [LEN]  cpu1 units MASK|auto  uboot yes\r\n");
 #if FELUCCA_DIAG
-        con_puts("diag id | pins [dry|all] | bus [scan] | report\r\n");
+        con_puts("diag id | pins [dry|all] | bus [reset] | report\r\n");
 #endif
     } else if (con_word(&p, "status"))
         con_status();

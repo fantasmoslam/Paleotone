@@ -32,11 +32,12 @@ Install `build/felucca.fwsc` with the usual installer. Then open the console:
 | `diag pins dry` | Lists the pins `diag pins` would test, without testing | Nothing |
 | `diag pins` | Pull test on every GPIO pin that no driver uses (below) | Pull resistors only, for ~0.1 ms per pin, all put back |
 | `diag pins all` | Same, and also the pins configured as analog | As above, plus the pin's digital-input bit, put back |
-| `diag bus` | Stage 1 of the SDRAM search: reads 8 addresses (below) | Nothing |
-| `diag bus scan` | Also reads every 1 MiB from 0x03000000 to 0x07F00000 | Nothing |
+| `diag bus` | Stage 1 of the SDRAM search: reads 8 addresses (below), one at a time | Nothing (an address that stalls the bus resets the unit: see below) |
+| `diag bus reset` | Forgets which addresses reset the unit, and tries them all again | Nothing |
 | `diag report` | Everything above as one JSON line, to save and share | Nothing |
 
-Run them in this order the first time: `diag id`, `diag bus`, `diag pins dry`, `diag pins`, `diag report`.
+Run them in this order the first time: `diag id`, `diag bus` (again after each reset, until it says `done`),
+`diag pins dry`, `diag pins`, `diag report`.
 
 ### Reading `diag pins`
 
@@ -62,26 +63,34 @@ exist on this package. Those will mostly read `float` or `low`. Compare the list
 
 ### Reading `diag bus`
 
-Each address is read once with the chip's bus-error traps switched off. If nothing answers, the chip sets a flag
-(DBG_MSG bits 4-5, 16-21) instead of crashing; the command reads the flag, clears it and switches the traps back on.
+Each address is read once with the chip's bus-error traps switched off. There are three possible answers:
 
-| Address | Why |
+| Answer | Meaning |
+|---|---|
+| `answers val=...` | Something is there and returned a value |
+| `FLAGGED` | The bus refused the read and said so (DBG_MSG bits 4-5, 16-21) |
+| `HANGS` | The read never came back: the bus stalled, the watchdog reset the unit |
+
+**On the first FM-1 that ran it, an unmapped read stalled the bus** instead of raising the flag, and the watchdog
+reset the unit (`diag id` then shows `p3_rst 0x00000004`, bit 2: watchdog). So `diag bus` writes down which address
+it is about to read in memory that survives a reset (`.noinit.big`, the end of the NOINIT region), and announces it
+(`reading...`) before each read. After a reset, run `diag bus` again: the address that hung is listed as `HANGS` and
+skipped, and the run gets further. Repeat until it prints `done`. `diag bus reset` forgets the list.
+
+| Address | Why (in the order they are read, safest first) |
 |---|---|
 | 01C40000 | Control: internal SRAM. Must answer |
 | 02000120 | Control: the flash window. Must answer |
-| 00000000 | Control: the NULL page. Must be **flagged** |
-| 02100000 | Just past the 1 MiB flash: flagged, or a mirror of 02000000? |
 | 04000000 | Where JieLi's AC79 SDK links `.data`: the likely SDRAM base |
-| 04200000 | Past 2 MiB: an AC7911BA (2 MB) should stop before here |
 | 047FFFFC | The last word of 8 MiB: an AC7911BB (8 MB) |
+| 04200000 | Past 2 MiB: an AC7911BA (2 MB) should stop before here |
 | 04800000 | Past 8 MiB: past either part |
-
-The command says `controls ok` when the three controls behave. If they don't, the flag method doesn't work on your
-unit and the other results mean nothing: send the output anyway.
+| 02100000 | Just past the 1 MiB flash: flagged, hangs, or a mirror of 02000000? |
+| 00000000 | The NULL page |
 
 **What the results can and can't tell you.** The SDRAM controller is probably off: the stock firmware never seems
-to use it. So `04000000 FLAGGED` most likely means "controller off", not "no SDRAM". Starting the controller is
-stage 2 (below). A clean read there with the controller off would be a real surprise and worth reporting.
+to use it. So `04000000 HANGS` or `FLAGGED` most likely means "controller off", not "no SDRAM". Starting the
+controller is stage 2 (below). A clean read there with the controller off would be a real surprise.
 
 ## Safety
 
@@ -89,8 +98,8 @@ stage 2 (below). A clean read there with the controller off would be a real surp
 - A pin the board leaves floating but that matters to some circuit (an enable line, say) could see a 50 µs pull.
   None is known on the FM-1, but it is the one way `diag pins` could do something visible: a click, a flicker, at
   worst a reset. Use `diag pins dry` first and read the list.
-- If a read hangs the bus instead of flagging it (not expected: the firmware already switches these traps off to
-  stop core 1, and the chip flags rather than stalls there), the watchdog resets the unit and it boots normally.
+- A read that stalls the bus (seen on the first unit: see *Reading `diag bus`*) ends in a watchdog reset; the unit
+  boots normally and nothing is lost but the console connection.
 - If anything goes wrong, the chip's built-in USB recovery mode is untouched: M-Flasher or MvaveFM1Unbricker can
   put any firmware back.
 - `diag pins` is disabled on the SMK-37: its drivers use other pins.
