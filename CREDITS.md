@@ -1,7 +1,8 @@
-# SLOOP Pro: credits
+# PALEOTONE: credits
 
-SLOOP Pro is SLOOP on the M-VAVE SMK-37. It exists because many people shared their code, their research and their
-time in the open. This page names everyone whose work is in it, what they did, and where to find it. Every part is
+PALEOTONE (on the M-VAVE FM-1) and RAPTOR (the same groovebox on the M-VAVE SMK-37) are built on SLOOP Pro, SLOOP on
+the SMK-37. They exist because many people shared their code, their research and their time in the open. This page
+names everyone whose work is in them, what they did, and where to find it. Every part is
 GPL-3.0-only unless the table at the end says otherwise ([LICENSING.md](LICENSING.md)).
 
 ## The dino groovebox

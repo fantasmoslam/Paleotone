@@ -86,9 +86,14 @@ jobs:
             out/paleotone-fm1-*.fwsc
             out/sha256.txt
             out/tests.log
+          # a release's files are never replaced: a tag pushed again (or a re-run) rebuilds, and the new package's
+          # SHA-256 would no longer match the one the FM-1 Firmware Hub mirrored. Publish a new tag instead.
+          overwrite_files: false
 
+      # (branch builds only: a tag's build is on its release. A tag built later, a re-run of v2.8.4 say, would
+      # otherwise put an older package on the branch the website's installer serves from.)
       - name: Put the result on the paleotone-fm1-output branch
-        if: always()
+        if: always() && !startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           mkdir -p /tmp/o && cp -r out/. /tmp/o/ 2>/dev/null || true
