@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The actual firmware runs only on the audio thread. The page sends bounded commands.
+// Recording (Paleotone's audio_export.js): the worklet's own output, as heard (after MASTER), in 24-bit chunks.
+import { Pcm24Recorder, RECORD_MAX_SECONDS } from "./audio_export.js?v=@VERSION@";
 class NightClaw extends AudioWorkletProcessor {
   constructor() {
     super(); this.ex = null; this.mem = null; this.lastFrame = -1; this.lastBlit = -1;
     this.lastWrites = -1; this.visible = true; this.phase = 0; this.sourceIndex = 128;
-    this.aL = this.aR = this.bL = this.bR = 0; this.primed = false;
+    this.aL = this.aR = this.bL = this.bR = 0; this.primed = false; this.recorder = new Pcm24Recorder();
     this.port.onmessage = (e) => this.message(e.data);
   }
   str(p) { const b = new Uint8Array(this.mem.buffer); let s = ""; for (let i = p; b[i] && i < p + 128; i++) s += String.fromCharCode(b[i]); return s; }
@@ -50,6 +52,19 @@ class NightClaw extends AudioWorkletProcessor {
         case "save": ex.nc_save(); break;
         case "octave": ex.nc_octave(n); break;
         case "visible": this.visible = !!m.value; break;
+        case "midi": if (Array.isArray(m.data)) ex.nc_midi(m.data[0] | 0, m.data[1] | 0, m.data[2] | 0); return;
+        case "record-start":
+          if (this.recorder.active) { this.port.postMessage({ type: "record-error", message: "A recording is already running" }); return; }
+          this.recorder.start(Math.round(sampleRate) * RECORD_MAX_SECONDS);
+          this.port.postMessage({ type: "record-started", rate: Math.round(sampleRate), maxSeconds: RECORD_MAX_SECONDS });
+          return;
+        case "record-stop":
+          if (this.recorder.active) {
+            const done = this.recorder.stop();
+            this.sendRecordingChunk(done.chunk);
+            this.port.postMessage({ type: "record-stopped", frames: done.frames, peak: done.peak, clipped: done.clipped, reason: "stop" });
+          }
+          return;
       }
       if (this.visible) this.publish();
     } catch (e) { this.port.postMessage({ type: "error", message: String(e.message || e) }); }
@@ -75,6 +90,18 @@ class NightClaw extends AudioWorkletProcessor {
     }
     this.port.postMessage(msg, transfer);
   }
+  sendRecordingChunk(chunk) {
+    if (!chunk) return;
+    this.port.postMessage({ type: "record-chunk", bytes: chunk.bytes, frames: chunk.frames,
+                            peak: this.recorder.peak, clipped: this.recorder.clipped }, [chunk.bytes.buffer]);
+  }
+  record(left, right) {
+    if (!this.recorder.active) return;
+    const result = this.recorder.write(left, right);
+    for (const chunk of result.chunks) this.sendRecordingChunk(chunk);
+    if (result.stopped)
+      this.port.postMessage({ type: "record-stopped", frames: result.frames, peak: result.peak, clipped: result.clipped, reason: "limit" });
+  }
   source() {
     if (this.sourceIndex >= 128) { this.ex.web_render(128); this.sourceIndex = 0; }
     this.bL = this.left[this.sourceIndex]; this.bR = this.right[this.sourceIndex++];
@@ -97,6 +124,7 @@ class NightClaw extends AudioWorkletProcessor {
           while (this.phase >= 1) { this.phase--; this.aL = this.bL; this.aR = this.bR; this.source(); }
         }
       }
+      this.record(out[0], out[1] || out[0]);
       if (this.visible && currentTime - this.lastFrame >= 1 / 30) { this.lastFrame = currentTime; this.publish(); }
     } catch(e) {
       this.port.postMessage({type:"error", message:String(e.message || e)}); this.ex=null;

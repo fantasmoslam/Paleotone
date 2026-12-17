@@ -8,7 +8,6 @@ NC_API int nc_scene_count(void) { return NPIECES; }
 NC_API const char *nc_scene_name(int i) { return piece_name(i >= 0 && i < NPIECES ? i : 0); }
 NC_API const char *nc_track_name(int i) { return HOME_NAME[i >= 0 && i < HOME_TRACKS ? i : 0]; }
 static int nc_voice_param(void) {
-    if(ui.view==V_ENV)return envelope_voice();
     if (ui.view == V_MIX && !ui.perf) return home_voice();
     if (ui.view == V_CALLS) return P_CLVOICE;
     if (atm_view(ui.view)) return P_NCHAR;
@@ -56,7 +55,6 @@ NC_API void nc_page(int i) {
     /* Only ordinary sound/performance pages; never update/recovery modes. */
     if (i < 0 || i >= NVIEWS) return;
     keys_release_mode();
-    if(i==V_ENV && ui.view==V_MIX && ui.track!=5)ui.env_layer=ui.track==6?PT_CALLS:ui.track==4?EN_ENV_ATMOS:ui.track;
     if (i == V_PERF) { perf_set(1); return; }
     perf_set(0); set_view(i);
 }
@@ -83,3 +81,14 @@ NC_API void nc_octave(int n) {
 
 NC_API int nc_page_count(void) { return NVIEWS; }
 NC_API const char *nc_page_title(int i) { return i == V_MIX ? "Home" : i > 0 && i < NVIEWS ? VIEW_NAME[i] : "Scene motion"; }
+
+/* Web MIDI in (the page's "MIDI in"): one channel message, queued as the FM-1's USB-MIDI glue queues it, for the
+ * firmware's own midi_in (ui.c): note on / off play the Lead in the scene's scale, on any channel; everything else
+ * is ignored there. Only note messages are accepted here: the browser does not pass clock, whose timing through
+ * the page would not be steady. Returns 1 when queued. */
+NC_API int nc_midi(int status, int d1, int d2) {
+    uint32_t s = (uint32_t)status & 0xFFu, kind = s & 0xF0u;
+    if ((kind != 0x80u && kind != 0x90u) || mi_w - mi_r >= MQ) return 0;
+    min_q[mi_w++ % MQ] = (s >> 4) | s << 8 | ((uint32_t)d1 & 0x7Fu) << 16 | ((uint32_t)d2 & 0x7Fu) << 24;
+    return 1;
+}

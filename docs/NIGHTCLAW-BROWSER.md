@@ -1,59 +1,81 @@
-# NightClaw FM-1 browser emulator and visual guide
+# NightClaw's site: browser version, guide and installer
 
-Project page: https://fantasmoslam.github.io/Paleotone/nightclaw/
+Site: https://fantasmoslam.github.io/NIghtClaw-FM1-Installer/ (repository fantasmoslam/NIghtClaw-FM1-Installer, which
+holds only the generated site)
 
-Visual guide: https://fantasmoslam.github.io/Paleotone/nightclaw/guide.html
+| Path | What it is | Made from |
+| --- | --- | --- |
+| `/` | Landing page: what NightClaw is, the three ways in | `web/nightclaw/site/index.html` |
+| `guide/` | The guide, eighteen chapters, every button, page and knob | `web/nightclaw/site/guide.html` |
+| `play/` | The browser version (`?view=tablet`: the tablet view) | `web/nightclaw/` (`build.sh`) |
+| `install/` | The web installer, and the way back to M-VAVE's firmware | `web/nightclaw_install.html` |
+| `firmware/`, `source/` | The package the installer writes, its SHA-256, and its complete source | the package, `git archive` |
 
-## Tablet / fullscreen player
+All of it is one firmware commit, the commit of the package the installer installs (f9b11d6 at present): the
+browser version plays that firmware, the guide's screens are drawn by it, its knob tables are that commit's own knob
+labels and help lines (`firmware/src/app/ui.c`), and its instrument lists are read from that build. The pages, the browser adapter and the recorder come from the checkout that runs the generator.
 
-https://fantasmoslam.github.io/Paleotone/nightclaw/?view=tablet
-
-Tablet view removes the hardware casing, site header and margins, using the viewport for the same running instrument. Screen, knobs, buttons and keys reflow for portrait/landscape; the four sound controls show their current parameter names. The keypad retains the FM-1’s original two staggered rows: all sixteen lower pads and eleven upper pads. The whole keypad scales uniformly, including pad width, height, gaps and outer padding. Narrow windows scroll instead of splitting the keypad into banks. Short windows can scroll the instrument rather than shrink its controls.
-
-Fullscreen requests browser fullscreen from a tap. Unsupported or denied fullscreen leaves the viewport layout usable and reports the limitation; Add to Home Screen can hide browser bars on devices without the API. FM-1 view returns to the physical panel without reloading audio. Window/size/fullscreen changes release held inputs before rebuilding. Existing browser saves are shared between both views.
-
-Tablet keys and their spacing use one uniform scale from the original 928 × 256 FM-1 keypad. The full rectangular cell around each pad remains touch-active. The keypad fits the available width and height as one unit, rather than spreading small pads across a wider grid.
-
-Automated layout checks cover thirteen sizes, including 768/1024-class tablets, checking bounds, screen separation, button spacing and at least 44 px touch targets. This is geometry validation, not a physical-tablet visual or multitouch test.
-
-## Physical-panel player
-
-The player follows Paleotone's FM-1 emulator: the eight physical knobs, fourteen buttons, twenty-seven touch keys and live firmware screen are arranged like the instrument. It uses Paleotone main 6f027f0's wide and portrait panel geometry and input approach, adapted to NightClaw's firmware and saturated palette. This replaces the earlier dashboard with scene menus, sliders and a piano keyboard.
-
-Switch on, then drag or scroll the physical knobs. Arrow keys turn a focused knob one detent. Buttons and keys support mouse, touch and keyboard. Computer shortcuts are printed on the wide panel; the number row operates page buttons, with Z-row and upper-row shortcuts playing the keybed. Shift-click or right-click latches a button until pressed again. Losing window focus, hiding the page, or Release all controls releases every held and latched input.
-
-The browser sends the same encoder roles and button/key masks that the host platform uses. MASTER controls the firmware render gain. GLO's half-second hold/release saves through the firmware's own gesture, persisting the resulting saved objects in this browser. The physical SAVE button opens sound pages. Holding GLO to about 1.5 seconds resets the current scene.
-
-Click the live screen to enlarge it; click again or press Escape to return. Listening mute and keyboard/display utilities stay below the instrument. Browser storage remains separate from the physical FM-1.
-
-## Visual tutorial
-
-The separate guide has eight illustrated chapters for scenes, Home's track table, independent voice/beat selection, Skin drums, manual creature calls, Performance, Key/Chords and saving. Show this on the player opens the physical emulator with the illustrated track/page selected after Switch on. Navigating tutorial chapters does not change music.
-
-The guide follows the physical panel and its keyboard shortcuts. Legacy #guide links redirect to guide.html.
-
-## Engine and build
-
-The player runs NightClaw's actual application, UI, project storage and DSP in WebAssembly, using the existing host-based emulator. It does not change native firmware source, DSP or scene recipes. The browser renders serially, rather than reproducing the hardware's two-core scheduling.
+## Making the site
 
 ```sh
-sh web/nightclaw/build.sh
-node tests/host/nightclaw_web_test.mjs build/nightclaw
-python3 -m http.server 8000 --bind 127.0.0.1 --directory build/nightclaw
+git fetch --depth 1 origin COMMIT
+python3 tools/make_nightclaw_site.py nightclaw-FM-1_942.fwsc COMMIT OUT_DIR    # about 25 seconds
+node tests/host/nightclaw_site_test.mjs OUT_DIR                               # about 30 seconds
 ```
 
-Requires Emscripten, Python/Pillow/fonttools and Node. Serve over localhost or HTTPS for AudioWorklet. TOTAL_STACK supports Ubuntu 24.04's older Emscripten and newer compilers.
+`OUT_DIR` is a checkout of the site repository; everything in it except `.git` is replaced. Needs Emscripten, a C
+compiler, Node, Python with Pillow and fontTools; the check uses Playwright's Chromium where installed.
 
-The GitHub browser workflow tests and publishes only nightclaw/ on gh-pages, preserving the rest of the existing Paleotone site. The download link is pinned to the verified f9b11d6 FM-1 package.
+- `web/nightclaw/site/shots.amb` is the script the host simulator (`host/amb_host.c`) follows to draw the guide's
+  screens; `make_assets.py` runs it. `voices.mjs` reads the instrument lists from the build.
+- The generator fails, listing every case, if a placeholder is left (`@VERSION@`, `@VOICES:TRACK@`,
+  `<!--knobs:Page name-->`) or names a page or track the firmware does not have.
+- The site check reports every problem in one pass: the package against the installer's metadata, the source
+  archive's commit, every local link and #anchor in every page, the 27 knob tables; then in headless
+  Chromium the installer reaching "Ready to install", every page at 390, 820 and 1280 px (no errors, nothing wider
+  than the window, fonts and images loaded), and the player switching on and recording an MP3 and a FLAC that are not
+  silent.
 
-## Validation
+## The browser version
 
-The shipped WASM passes twenty audible-scene checks, independent voices/beats, calls, page contexts, octave control, transport and save/reboot restoration. Worklet tests run the shipped processor and WASM at 44.1 and 48 kHz, including correct timing, stereo output, screen transfer, persistence and background message suppression.
+The player runs NightClaw's application, UI, project storage and DSP in WebAssembly (the host emulator's platform
+layer), inside an FM-1 panel adapted from Paleotone's emulator: eight knobs, fourteen buttons, twenty-seven touch keys
+and the live screen. The browser renders on one core, where the FM-1 splits the audio over two.
 
-Physical-panel protocol tests additionally check all seven encoder roles using the panel's detent payload, page-button masks, GLO's hold/release save timing and MASTER silence at both sample rates. Main player and guide JavaScript syntax and static references are checked.
+- Mouse, touch and the computer keyboard (shortcuts printed on the panel). Shift-click or right-click latches a button.
+  Losing focus, hiding the page or Release all releases everything.
+- Tablet view (`?view=tablet`) fills the window with larger controls; layout checks cover thirteen sizes. This is
+  geometry checking, not a test on a physical tablet.
+- MIDI in (Chrome or Edge): notes play the Lead, on any channel, as on the FM-1 (the firmware moves each note to the
+  scale and ignores velocity and CCs). MIDI clock is not passed to the browser version. With REC held, keys F3-G5
+  press the panel's own keys. Panel CC mapping: CC 112-119 turn the knobs (absolute or relative), CC 25-40 press the
+  buttons; these are Paleotone's numbers, and an MPK mini's factory knobs (CC 70-77) must be reprogrammed to use them.
+- Recording: WAV (24-bit), MP3 or FLAC, up to ten minutes, encoded in the browser (Paleotone's recorder and its
+  vendored encoders: wasm-media-encoders 0.7.0 with LAME, libflac.js 5.6.0; licences in `LICENSES/` and the build's
+  `licenses/`). An encoder failure falls back to WAV and says so.
+- Saving: GLO held, as on the FM-1, kept in this browser (localStorage). Export saved scenes writes a JSON file
+  (format `nightclaw-browser-state` 1, CRC-checked); Import loads it, in any browser.
 
-No connected browser is available for live visual/interaction/listening QA. The panel's geometry and drawing come from the reference implementation; protocol tests do not establish a rendered-browser result.
+```sh
+sh web/nightclaw/build.sh FIRMWARE_TREE OUT_DIR VERSION     # FIRMWARE_TREE: a checkout of the firmware to play
+node tests/host/nightclaw_web_test.mjs OUT_DIR
+node tests/host/nightclaw_tablet_test.mjs
+node web/nightclaw/audio_export_test.mjs && node web/nightclaw/audio_encode_test.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory OUT_DIR
+```
+
+The engine test boots the shipped WASM and checks the twenty scenes, voices and beats, calls, pages, octave, Hold,
+save and reboot, MIDI notes (and that CCs and clock are refused); it runs the shipped worklet at 44.1 and 48 kHz for
+timing, the physical panel's encoder and button protocol, MIDI, recording and MASTER silence; and the panel CC map and
+the saved-scene file format. The GitHub workflow `nightclaw-web.yml` runs these against the site's commit and
+publishes nothing. (Before this site, that workflow published the player to Paleotone's gh-pages `nightclaw/`; that
+copy is no longer updated.)
+
+Not covered by automated checks: a real MIDI controller, a real install from the page, physical tablets, and
+listening.
 
 ## Credits
 
-Physical FM-1 panel adapted from Paleotone main 6f027f0, after charlesvestal's X0X and Felucca. Original copyright and GPL notices are retained in index.html and player.js. Clayborn's font license, code license and separate taiko attribution ship with the page.
+FM-1 panel adapted from Paleotone main 6f027f0, after charlesvestal's X0X and Felucca; recorder from Paleotone main.
+Original copyright and GPL notices are kept in the files. Clayborn (Frank Baranowski) and Barlow Semi Condensed:
+SIL OFL 1.1. Taiko samples: CC BY-SA 4.0.

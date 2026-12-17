@@ -1,4 +1,7 @@
-import { tabletLayout, fm1Keybed } from "./tablet-layout.mjs?v=keypad-layout-3";
+import { tabletLayout, fm1Keybed } from "./tablet-layout.mjs?v=@VERSION@";
+import { PANEL_BUTTONS, PANEL_KNOBS, REC_BIT, makeState, panelCcAction, panelNoteAction, readState } from "./nightclaw_io.js?v=@VERSION@";
+import { WAV_FRAME_BYTES, recordingTime, wavHeader } from "./audio_export.js?v=@VERSION@";
+import { AUDIO_FORMATS, StreamingAudioEncoder } from "./audio_encode.js?v=@VERSION@";
 // SPDX-License-Identifier: GPL-3.0-only
 // Physical FM-1 drawing/input adapted from Paleotone main 6f027f0, after X0X.
 // Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
@@ -10,7 +13,6 @@ const WHITE=[0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26],BLACK=[1,3,5,8,10,13,15,
 const STORE="nightclaw-browser-v1";
 let tabletMode=new URLSearchParams(location.search).get("view")==="tablet";
 document.body.classList.toggle("tablet-mode",tabletMode);
-if(location.hash==="#guide")location.replace("guide.html");
 // ------------------------------------------------------------------ the panel
 // Two drawings of the same controls: WIDE after the FM-1's own layout, TALL for a phone held upright (the
 // screen larger, the keys across the whole width). Rebuilt when the orientation changes; the state stays.
@@ -366,7 +368,7 @@ async function switchOn() {
   try{
     const ac=new AudioContext({sampleRate:44100,latencyHint:"interactive"});audioContext=ac;
     const unlocked=ac.resume();
-    const [r]=await Promise.all([fetch("nightclaw.wasm?v=envelope-1"),ac.audioWorklet.addModule("worklet.js?v=envelope-1"),unlocked]);
+    const [r]=await Promise.all([fetch("nightclaw.wasm?v=@VERSION@"),ac.audioWorklet.addModule("worklet.js?v=@VERSION@"),unlocked]);
     if(!r.ok)throw new Error("Instrument download: HTTP "+r.status);
     const wasm=await r.arrayBuffer(),store=loadFlash();
     node=new AudioWorkletNode(ac,"nightclaw",{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
@@ -380,9 +382,10 @@ async function switchOn() {
           const params=new URLSearchParams(location.search),track=Number(params.get("track")),page=Number(params.get("page"));
           if(!Object.keys(store).length&&!params.has("track")){const i=m.scenes.indexOf("RAPTOR NIGHT");if(i>=0)send({type:"scene",value:i});}
           if(params.has("track")&&Number.isInteger(track)&&track>=0&&track<7)send({type:"track",value:track});
-          if(params.has("page")&&Number.isInteger(page)&&page>0&&page<m.pages.length)send({type:"page",value:page});
+          if(params.has("page")&&Number.isInteger(page)&&page>0&&page<28)send({type:"page",value:page});
           clearTimeout(timer);resolve();
         }else if(m.type==="error"){reject(new Error(m.message));toolSay("Audio error: "+m.message);}
+        else if(recordingMessage(m)){}
         else if(m.type==="frame"){
           if(m.fb)drawScreen(m.fb);
           if(m.state){
@@ -397,6 +400,7 @@ async function switchOn() {
     document.getElementById("mute").disabled=document.getElementById("release").disabled=false;
     device.focus({preventScroll:true});syncButtons(true);syncKeys(true);
     send({type:"visible",value:!document.hidden});
+    toolsReady();midiOn();
     ac.onstatechange=()=>{if(ac.state!=="running")toolSay("Audio is paused. Press Resume audio to continue.");document.getElementById("mute").textContent=ac.state==="running"?(muted?"Unmute":"Mute"):"Resume audio";};
   }catch(e){
     clearTimeout(timer);node?.disconnect();node=null;audioContext?.close().catch(()=>{});
@@ -455,3 +459,192 @@ const tabletObserver=new ResizeObserver(()=>{
 });
 tabletObserver.observe(device);
 tabletObserver.observe(device.parentElement);
+
+
+// ------------------------------------------------------------------ Web MIDI in (notes to the Lead; the optional panel CC map)
+// (after Paleotone's web/emu: off until asked, because a connected FM-1 would play it too)
+const MIDI_PREF="nightclaw-browser-midi",PANEL_PREF="nightclaw-browser-panel-midi",KNOB_PREF="nightclaw-browser-knob-mode",FORMAT_PREF="nightclaw-browser-audio-format";
+const midiBox=document.getElementById("midi"),panelMidiBox=document.getElementById("panel-midi"),knobMode=document.getElementById("midi-knob-mode");
+let midiAccess=null;
+try{
+  midiBox.checked=localStorage.getItem(MIDI_PREF)==="1";
+  panelMidiBox.checked=localStorage.getItem(PANEL_PREF)==="1";
+  knobMode.value=localStorage.getItem(KNOB_PREF)==="relative"?"relative":"absolute";
+}catch{/* no storage: defaults */}
+function releaseMidiPanel(){
+  for(const id of [...btnBy.keys()])if(id.startsWith("mc"))btnBy.delete(id);
+  for(const id of [...keyBy.keys()])if(id.startsWith("mn"))keyBy.delete(id);
+  midiDiverted.clear();midiLast.clear();syncButtons(true);syncKeys(true);
+}
+const midiNotes=new Set();                     // notes sent to the Lead and not yet let go, for the panic
+function midiPanic(){
+  releaseMidiPanel();
+  for(const n of midiNotes)send({type:"midi",data:[0x80,n,0]});
+  midiNotes.clear();
+}
+function panelMidi(d){
+  if(!panelMidiBox.checked||(d[0]&0xF0)!==0xB0||d.length<3)return false;
+  const a=panelCcAction(d[1],d[2],midiLast,knobMode.value);
+  if(!a)return false;
+  if(a.type==="button"){const id="mc"+a.cc;if(a.down)btnBy.set(id,a.bit);else btnBy.delete(id);syncButtons();}
+  else if(a.type==="master")setMaster(a.value);
+  else if(a.type==="encoder"){const k=knobs.find(x=>x.role===a.role);if(k)turn(k,a.n);}
+  return true;
+}
+function midiMessage(data){
+  const d=Array.from(data||[]);
+  if(d.length<2||d[0]<0x80||d[0]>=0xF0||!node)return;
+  if(panelMidi(d))return;
+  const note=panelNoteAction(d,!!(btnMask&1<<REC_BIT),midiDiverted);
+  if(note){if(note.down)keyBy.set(note.id,note.key);else keyBy.delete(note.id);syncKeys();return;}
+  const kind=d[0]&0xF0;
+  if(kind!==0x80&&kind!==0x90)return;            // (the firmware plays notes only: the rest would be ignored there)
+  if(kind===0x90&&d[2])midiNotes.add(d[1]&127);else midiNotes.delete(d[1]&127);
+  send({type:"midi",data:[d[0],d[1]&127,(d[2]||0)&127]});
+}
+for(const [box,key] of [[midiBox,MIDI_PREF],[panelMidiBox,PANEL_PREF]])box.addEventListener("change",()=>{
+  try{localStorage.setItem(key,box.checked?"1":"0");}catch{/* this visit only */}
+  if(box===midiBox&&midiBox.checked){midiOn();return;}
+  if(box===midiBox){if(midiAccess)for(const input of midiAccess.inputs.values())input.onmidimessage=null;midiPanic();toolSay("MIDI in is off.");}
+  else if(!box.checked)releaseMidiPanel();
+});
+knobMode.addEventListener("change",()=>{midiLast.clear();try{localStorage.setItem(KNOB_PREF,knobMode.value);}catch{/* this visit only */}});
+async function midiOn(){
+  if(!midiBox.checked)return;
+  if(!navigator.requestMIDIAccess){toolSay("This browser has no Web MIDI. Use Chrome or Edge.");return;}
+  if(!node){toolSay("MIDI in starts when you switch on.");return;}
+  try{
+    const access=midiAccess??=await navigator.requestMIDIAccess();
+    const bind=()=>{let n=0;for(const input of access.inputs.values()){const on=midiBox.checked&&input.state!=="disconnected";input.onmidimessage=on?(e)=>midiMessage(e.data):null;if(on)n++;}
+      toolSay(n?`MIDI in: ${n} input${n===1?"":"s"} connected.`:"MIDI in is on; no MIDI input is connected.");};
+    access.onstatechange=()=>{midiPanic();bind();};
+    bind();
+  }catch{toolSay("MIDI permission was not granted; the panel still works.");}
+}
+for(const x of [...PANEL_KNOBS,...PANEL_BUTTONS]){
+  const tr=document.createElement("tr"),td1=document.createElement("td"),td2=document.createElement("td"),td3=document.createElement("td");
+  td1.textContent=x.cc;td2.textContent=x.name;
+  td3.textContent=x.role!==undefined?(x.role==="master"?"0–127 absolute":"0–127, or relative 1 / 127"):"127 press / 0 release";
+  tr.append(td1,td2,td3);document.getElementById("midi-map").appendChild(tr);
+}
+
+// ------------------------------------------------------------------ recording (Paleotone's recorder and encoders)
+const recorder=document.getElementById("recorder"),audioFormat=document.getElementById("audio-format");
+const audioRecord=document.getElementById("audio-record"),audioStop=document.getElementById("audio-stop"),recordLabel=document.getElementById("record-label");
+const recClock=document.getElementById("rec-clock"),recMeter=document.getElementById("rec-meter"),recPeak=document.getElementById("rec-peak");
+try{const f=localStorage.getItem(FORMAT_PREF);if(AUDIO_FORMATS[f])audioFormat.value=f;}catch{/* default */}
+function toolsReady(){
+  audioRecord.disabled=!node||!!recording;audioStop.disabled=!node||!recording||!recording.active||!!recording.stopping;audioFormat.disabled=!!recording;
+}
+function recordDisplay(frames=0,rate=44100,peak=0,clipped=0){
+  recClock.textContent=recordingTime(frames,rate);
+  recMeter.style.setProperty("--peak",`${Math.min(100,Math.max(0,peak*100))}%`);
+  recPeak.textContent=peak>0?`${(20*Math.log10(peak)).toFixed(1)} dBFS`:"−∞ dBFS";
+  recorder.classList.toggle("clipped",clipped>0);
+}
+const formatName=f=>AUDIO_FORMATS[f]?.label||"audio";
+function setRecordLabel(){recordLabel.textContent=`Record ${formatName(audioFormat.value)}`;}
+function downloadBlob(name,blob){
+  const a=document.createElement("a"),url=URL.createObjectURL(blob);
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+const wavBlob=take=>new Blob([wavHeader(take.rate,take.frames),...take.wavParts],{type:AUDIO_FORMATS.wav.type});
+function encoderFailed(take,error){
+  if(take!==recording||take.encodingFailed)return;
+  take.encodingFailed=error?.message||String(error);take.encoder?.close();take.format="wav";
+  toolSay(`The ${formatName(take.requested)} encoder failed; this take continues as WAV. ${take.encodingFailed}`);
+}
+async function completeRecording(take,message){
+  let blob,fallback="";
+  try{
+    if(take.failed||take.frames!==message.frames)throw new Error(take.failed||"audio chunks were lost");
+    if(!take.frames){take.encoder?.close();toolSay("Nothing was recorded.");return;}
+    if(take.encoder&&!take.encodingFailed){try{blob=await take.encoder.finish();}catch(error){encoderFailed(take,error);}}
+    if(!blob){blob=wavBlob(take);fallback=take.requested!=="wav"?` Saved as WAV instead: ${take.encodingFailed||"the encoder was unavailable"}.`:"";}
+    const info=AUDIO_FORMATS[take.format],stamp=new Date().toISOString().replace(/[:.]/g,"-");
+    downloadBlob(`NightClaw-recording-${stamp}.${info.extension}`,blob);
+    const clipped=take.clipped?` Warning: ${take.clipped} sample${take.clipped===1?"":"s"} clipped.`:"";
+    const limit=message.reason==="limit"?`${Math.round(take.maxSeconds/60)}-minute limit reached. `:"";
+    toolSay(`${limit}${info.label} saved: ${recordingTime(take.frames,take.rate)}, ${(blob.size/1048576).toFixed(1)} MB.${fallback}${clipped}`);
+  }catch(error){take.encoder?.close();toolSay("Recording failed: "+(error?.message||error));}
+  finally{if(recording===take)recording=null;recorder.classList.remove("recording");audioRecord.setAttribute("aria-pressed","false");toolsReady();}
+}
+function recordingMessage(m){
+  if(m.type==="record-started"){
+    if(!recording)return true;
+    if(recording.encoder&&recording.rate!==m.rate)encoderFailed(recording,new Error("Audio sample rate changed"));
+    recording.rate=m.rate;recording.maxSeconds=m.maxSeconds;recording.active=true;
+    recorder.classList.add("recording");audioRecord.setAttribute("aria-pressed","true");
+    toolSay(recording.encodingFailed?`Recording WAV: ${formatName(recording.requested)} is unavailable (${recording.encodingFailed}).`
+      :`Recording ${formatName(recording.format)} in this browser, up to ${Math.round(m.maxSeconds/60)} minutes.`);
+    toolsReady();return true;
+  }
+  if(m.type==="record-chunk"){
+    if(!recording)return true;
+    if(!(m.bytes instanceof Uint8Array)||!Number.isInteger(m.frames)||m.frames<=0||m.bytes.length!==m.frames*WAV_FRAME_BYTES)
+      recording.failed="The recorder returned an invalid chunk";
+    else{
+      recording.wavParts.push(new Blob([m.bytes]));
+      if(recording.encoder&&!recording.encodingFailed){try{recording.encoder.encode(m.bytes,m.frames);}catch(error){encoderFailed(recording,error);}}
+      recording.frames+=m.frames;recording.peak=Math.max(recording.peak,m.peak||0);recording.clipped=m.clipped||0;
+    }
+    recordDisplay(recording.frames,recording.rate,recording.peak,recording.clipped);return true;
+  }
+  if(m.type==="record-stopped"){
+    if(!recording)return true;
+    const take=recording;take.active=false;take.stopping=true;
+    take.peak=m.peak||0;take.clipped=m.clipped||0;recordDisplay(take.frames,take.rate,take.peak,take.clipped);
+    toolsReady();toolSay(`Finishing ${formatName(take.format)}…`);void completeRecording(take,m);return true;
+  }
+  if(m.type==="record-error"){
+    recording?.encoder?.close();recording=null;recorder.classList.remove("recording");audioRecord.setAttribute("aria-pressed","false");
+    toolsReady();toolSay("Recording failed: "+m.message);return true;
+  }
+  return false;
+}
+audioFormat.addEventListener("change",()=>{setRecordLabel();try{localStorage.setItem(FORMAT_PREF,audioFormat.value);}catch{/* this visit only */}});
+audioRecord.addEventListener("click",async()=>{
+  if(!node||recording)return;
+  const requested=audioFormat.value;
+  const take=recording={wavParts:[],frames:0,rate:Math.round(audioContext.sampleRate),peak:0,clipped:0,requested,format:requested,encoder:null,active:false,stopping:false};
+  recordDisplay();toolsReady();
+  if(requested!=="wav"){
+    toolSay(`Preparing the ${formatName(requested)} encoder…`);
+    try{take.encoder=await StreamingAudioEncoder.open(requested,take.rate);take.encoder.onfailure=(error)=>encoderFailed(take,error);}
+    catch(error){encoderFailed(take,error);}
+  }
+  if(recording!==take||!node){take.encoder?.close();return;}
+  node.port.postMessage({type:"record-start"});
+});
+audioStop.addEventListener("click",()=>{
+  if(!node||!recording||recording.stopping)return;
+  recording.stopping=true;toolsReady();node.port.postMessage({type:"record-stop"});
+});
+addEventListener("beforeunload",e=>{if(recording){e.preventDefault();e.returnValue="";}});
+setRecordLabel();toolsReady();
+
+// ------------------------------------------------------------------ saved scenes as a file
+const stateFile=document.getElementById("state-file");
+document.getElementById("state-export").addEventListener("click",()=>{
+  try{
+    const raw=loadFlash(),objects={};
+    for(const [o,b] of Object.entries(raw))objects[o]=new Uint8Array(b);
+    const file=makeState(objects,document.getElementById("nc-version").textContent);
+    const stamp=new Date().toISOString().slice(0,10);
+    downloadBlob(`NightClaw-saved-scenes-${stamp}.json`,new Blob([JSON.stringify(file,null,1)],{type:"application/json"}));
+    toolSay("Saved scenes exported.");
+  }catch(error){toolSay("Export failed: "+(error?.message||error));}
+});
+document.getElementById("state-import").addEventListener("click",()=>stateFile.click());
+stateFile.addEventListener("change",async()=>{
+  const f=stateFile.files?.[0];stateFile.value="";
+  if(!f)return;
+  try{
+    if(f.size>64*1024)throw new Error("the file is too large");
+    const {objects}=readState(await f.text());
+    if(!confirm("Replace the scenes saved in this browser with this file's, and restart the instrument?")){toolSay("Import cancelled.");return;}
+    if(recording){toolSay("Stop the recording before importing.");return;}
+    saveFlash(objects);toolSay("Imported. Restarting…");location.reload();
+  }catch(error){toolSay("Import failed: "+(error?.message||error));}
+});

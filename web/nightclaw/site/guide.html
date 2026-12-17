@@ -1,0 +1,486 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     NightClaw's user guide (tools/make_nightclaw_site.py puts it at guide/, fills each <!-knobs:PAGE-> table from the
+     firmware's own ui.c at the commit the site installs, and checks every screen image exists). The screens are drawn by
+     the firmware: web/nightclaw/site/make_assets.py. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide · NightClaw</title>
+<meta name="description" content="How to play NightClaw on the M-VAVE FM-1: every button, page and knob, with the screens as the firmware draws them.">
+<meta name="theme-color" content="#050508">
+<link rel="stylesheet" href="../site.css?v=@VERSION@">
+<style>
+  @font-face { font-family: Barlow; src: url("../assets/BarlowSemiCondensed-Medium.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
+  @font-face { font-family: Barlow; src: url("../assets/BarlowSemiCondensed-Bold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+  @font-face { font-family: Clayborn; src: url("../assets/Clayborn.ttf") format("truetype"); font-display: swap; }
+  .toc { columns: 2; column-gap: 30px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px 12px 40px; margin: 0 0 34px; }
+  @media (max-width: 640px) { .toc { columns: 1; } }
+  .toc li { break-inside: avoid; }
+  section.ch { margin: 0 0 44px; }
+  section.ch > h2 .n { color: var(--red); margin-right: 12px; }
+  .try { font-size: 15px; }
+  .try a { color: var(--yellow); }
+</style>
+</head>
+<body>
+<a class="skip" href="#top">Skip to the content</a>
+<main id="top">
+<header class="site"><a class="home" href="../">NightClaw</a><nav aria-label="NightClaw"><a href="../">Home</a><a href="../play/">Play</a><a href="./" aria-current="page">Guide</a><a href="../install/">Install</a><a href="../source/nightclaw-@VERSION@-source.tar.gz">Source</a></nav></header>
+
+<h1 style="font-size: 46px; margin: 0 0 10px;">The NightClaw guide</h1>
+<p>For NightClaw @VERSION@ on the M-VAVE FM-1, and the same firmware in the <a href="../play/">browser version</a>.
+  Every screen picture is drawn by the firmware itself; the tables of knobs are taken from the firmware's own source, with
+  the one-line help each knob shows on the screen while you turn it.</p>
+
+<ol class="toc">
+  <li><a href="#start">Before you start</a></li>
+  <li><a href="#panel">The panel</a></li>
+  <li><a href="#scenes">Scenes and PRESETS</a></li>
+  <li><a href="#home">Home: the seven tracks</a></li>
+  <li><a href="#instruments">Instruments (ALGORITHM)</a></li>
+  <li><a href="#keys">Playing the keys</a></li>
+  <li><a href="#skin">Skin: the taiko drums</a></li>
+  <li><a href="#calls">Calls: the creatures</a></li>
+  <li><a href="#pages">The track pages, knob by knob</a></li>
+  <li><a href="#motion">Motion, Key and Arc</a></li>
+  <li><a href="#chords">Chords</a></li>
+  <li><a href="#pattern">Pattern: writing the sequences</a></li>
+  <li><a href="#effects">Effects and Hold</a></li>
+  <li><a href="#perform">Performance and Lock</a></li>
+  <li><a href="#nudge">Nudge and shake</a></li>
+  <li><a href="#saving">Saving, reset and Setup</a></li>
+  <li><a href="#browser">The browser version</a></li>
+  <li><a href="#trouble">Troubleshooting and recovery</a></li>
+</ol>
+
+<section class="ch" id="start">
+<h2><span class="n">01</span>Before you start</h2>
+<p>NightClaw replaces the FM-1's firmware. The <a href="../install/">installer</a> writes it over USB from Chrome or Edge
+  in a few minutes, and the same page can write M-VAVE's own firmware back. Your FM-1's own sounds and settings are not
+  used by NightClaw; NightClaw keeps its own.</p>
+<p>When it starts, the FM-1 shows the NightClaw title for three seconds while the first scene starts, EXTINCTION on a
+  first start. From then on it plays by itself. Nothing you do can stop it except PLAY (which rests it) and MASTER.</p>
+<figure><img class="screen" src="img/title.png" width="480" height="480" alt="The title screen: NIGHTCLAW above a jungle drawn in white pixels, GENERATIVE DINOSYNTH below">
+  <figcaption>The title screen, held for at least three seconds at switch-on.</figcaption></figure>
+<p class="note">The <a href="../play/">browser version</a> is the same firmware code compiled for the browser, with a
+  drawing of the FM-1's panel. Everything in this guide works there too, with the mouse, touch or the computer keyboard.
+  Its saves stay in that browser and never reach your FM-1.</p>
+</section>
+
+<section class="ch" id="panel">
+<h2><span class="n">02</span>The panel</h2>
+<p>NightClaw uses the FM-1's controls by the names printed on it, but several buttons do something else than the print
+  says. This is what each does in NightClaw. "Tap" is a short press; "hold" is a press held for about half a second
+  unless it says otherwise.</p>
+<div class="tbl"><table>
+<thead><tr><th>Control</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td class="nm">MASTER</td><td>The volume (the knob at the top left).</td></tr>
+<tr><td class="nm">PRESETS</td><td>The scene, anywhere. Each detent is one scene.</td></tr>
+<tr><td class="nm">SELECT</td><td>On Home: the track. On a track's own page: that track's level. On the Motion page: Energy. Elsewhere nothing.</td></tr>
+<tr><td class="nm">ALGORITHM</td><td>The selected track's instrument (on Skin: the beat; on Calls: the creature; on Atmosphere: its character). On the Chords page: the walk's character.</td></tr>
+<tr><td class="nm">KNOB 1–4</td><td>The four values the screen shows along the lit row, in bone, crimson, sulfur and violet. One detent is one step, however fast you turn.</td></tr>
+<tr><td class="nm">HOME</td><td>Home, the track table. Again: the Motion page. Again: the Key page. Held 1.5 s: shake every track (<a href="#nudge">Nudge and shake</a>).</td></tr>
+<tr><td class="nm">ENV</td><td>The Drone's page; again its sound, again its Move page. Held: nudge the Drone.</td></tr>
+<tr><td class="nm">ARP</td><td>The Sequence's page; again its sound, its Repeats, its Move page. Held: nudge.</td></tr>
+<tr><td class="nm">LFO</td><td>The Lead's page; again its sound, its Move page. Held: nudge.</td></tr>
+<tr><td class="nm">SEQ</td><td>Sequence 2's page; again its sound, the Pattern page, its Move page. Held: nudge.</td></tr>
+<tr><td class="nm">FX</td><td>The Space page (echo and reverb); again the Echo page. Held: nudge the space.</td></tr>
+<tr><td class="nm">SAVE</td><td><b>Does not save.</b> It opens the Atmosphere's pages, then Skin drums, then Creature calls. On Home with Skin or Calls selected it opens that track's page. Held: nudge the Atmosphere.</td></tr>
+<tr><td class="nm">GLO</td><td>Tap: Setup; again the Arc page. <b>Hold about half a second and let go: save.</b> Hold on to about 1.5 s: the scene back to its factory settings.</td></tr>
+<tr><td class="nm">EDIT</td><td>Tap: the Chords page. Hold: the next chord. Hold on 1.5 s: new chords.</td></tr>
+<tr><td class="nm">SEL</td><td>Tap: Performance. Hold: Lock.</td></tr>
+<tr><td class="nm">PLAY</td><td>Rest and play again.</td></tr>
+<tr><td class="nm">REC</td><td>Tap: Hold. Keep it held: the effects grid on the white keys.</td></tr>
+<tr><td class="nm">OCT− OCT+</td><td>On the Sequence's, the Lead's and Sequence 2's pages: that track's octave. Elsewhere nothing. Both held 5 s: the update mode, for the installer.</td></tr>
+<tr><td class="nm">White keys</td><td>The Lead, in the scene's scale. On Calls: the creatures. On the Chords and Pattern pages and in Performance they do those pages' jobs.</td></tr>
+<tr><td class="nm">Black keys</td><td>Effects while held. On Calls: Auto/Manual and stop. In Performance: solos.</td></tr>
+</tbody></table></div>
+<p>The screen has a header (the selected instrument or page on the left, PLAY, STOP or HOLD on the right), the page in
+  the middle, and the row of knobs the four knobs are turning, lit in a lighter band. While you turn a knob, a line above
+  the knobs says what it does.</p>
+</section>
+
+<section class="ch" id="scenes">
+<h2><span class="n">03</span>Scenes and PRESETS</h2>
+<p>A scene is a whole arrangement: tempo, key, the seven tracks' instruments, the beat, the creature, and every knob.
+  Turn PRESETS to go through the twenty. The one you leave is kept as you left it; the next one starts from where it was
+  last left. RAPTOR NIGHT and the six western scenes are the finished ones; the others are first versions.</p>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>Scene</th><th>Key</th><th>Tempo</th><th>Character</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="nm">EXTINCTION</td><td>D Phrygian</td><td>60</td><td>Deep tundra drone, sparse geode tones, distant herd</td></tr>
+<tr><td>2</td><td class="nm">STAMPEDE</td><td>C Phrygian</td><td>54</td><td>Resonant taiko, deep sub bass, organ fifths, Lead for you to play</td></tr>
+<tr><td>3</td><td class="nm">RAPTOR NIGHT</td><td>D Phrygian</td><td>68</td><td>Primeval bed, kalimba, whistle and raptor chatter</td></tr>
+<tr><td>4</td><td class="nm">BONE RIDER</td><td>F Phrygian</td><td>124</td><td>Western gallop, low cello, sub bass, Theremin to play</td></tr>
+<tr><td>5</td><td class="nm">BONE TEMPLE</td><td>C Phrygian</td><td>64</td><td>Temple organ, tusk tines, sparse skins</td></tr>
+<tr><td>6</td><td class="nm">DUST TRAIL</td><td>D pentatonic minor</td><td>112</td><td>TRES pulse, fat bass pad, restrained harp, Cello to play</td></tr>
+<tr><td>7</td><td class="nm">TAR PIT</td><td>C# Phrygian</td><td>62</td><td>Earthquake drone, tar growl bass, skins</td></tr>
+<tr><td>8</td><td class="nm">DISTANT HERD</td><td>Bb pentatonic minor</td><td>60</td><td>Low tundra, valley harp, herd calls</td></tr>
+<tr><td>9</td><td class="nm">RED MESA</td><td>G Phrygian</td><td>128</td><td>Displaced taiko accents, clean sub pad, Theremin to play</td></tr>
+<tr><td>10</td><td class="nm">PRIMEVAL</td><td>C Phrygian</td><td>64</td><td>Primeval drone, log marimba, croaks</td></tr>
+<tr><td>11</td><td class="nm">FROZEN BONES</td><td>F# minor</td><td>60</td><td>Glacier pad, ice crystal, canyon horn</td></tr>
+<tr><td>12</td><td class="nm">VOLCANIC DUSK</td><td>F Phrygian</td><td>76</td><td>Quake, primal stabs, tar bass, drums</td></tr>
+<tr><td>13</td><td class="nm">FOSSIL PASS</td><td>C pentatonic minor</td><td>104</td><td>Answering war drums, dark cello, sub bass, Theremin to play</td></tr>
+<tr><td>14</td><td class="nm">SWAMP RITUAL</td><td>D pentatonic minor</td><td>70</td><td>Swamp fiddle, log bars, skins, croaks</td></tr>
+<tr><td>15</td><td class="nm">STONE SENTINEL</td><td>C Phrygian</td><td>60</td><td>Temple drone, slit drum, tar bass</td></tr>
+<tr><td>16</td><td class="nm">HIGH FRONTIER</td><td>F Dorian</td><td>116</td><td>GALOP, bowed cello, valley harp, Cello Low to play</td></tr>
+<tr><td>17</td><td class="nm">MAMMOTH PASS</td><td>D Dorian</td><td>64</td><td>Strings, tusk tines, mammoth lead, hadro calls</td></tr>
+<tr><td>18</td><td class="nm">NIGHT RIDER</td><td>D Phrygian</td><td>136</td><td>Dense low ensemble, fat bass pad, Cello to play</td></tr>
+<tr><td>19</td><td class="nm">LAST SUNRISE</td><td>Bb Dorian</td><td>62</td><td>Aurora pad, valley harp, canyon horn</td></tr>
+<tr><td>20</td><td class="nm">DEEP TIME</td><td>C pentatonic minor</td><td>60</td><td>Tundra drone, sparse geode bells, herd moans</td></tr>
+</tbody></table></div>
+<p class="note">In the western scenes (BONE RIDER, DUST TRAIL, RED MESA, FOSSIL PASS, HIGH FRONTIER, NIGHT RIDER) the Lead does
+  not play by itself: it waits for you on the white keys. RAPTOR NIGHT's reference sound has the Theremin on the Lead: on Home,
+  select Lead and turn ALGORITHM to Theremin.</p>
+</section>
+
+<section class="ch" id="home">
+<h2><span class="n">04</span>Home: the seven tracks</h2>
+<div class="with-shot"><div>
+<p>Press HOME until the track table shows. It lists the seven tracks, four rows at a time: <b class="k">DRONE</b>,
+  <b class="k">SEQ</b> (the Sequence), <b class="k">LEAD</b>, <b class="k">SEQ 2</b>, <b class="k">ATMOS</b> (the
+  Atmosphere), <b class="k">SKIN</b> and <b class="k">CALLS</b>. Turn SELECT to choose one: its row turns crimson, the
+  header shows its instrument and the list scrolls to keep it in view.</p>
+<p>The four knobs then work on that track. On every track they are the same four jobs, except where the table says:</p>
+<div class="tbl"><table>
+<thead><tr><th>Knob</th><th>Drone, Seq, Lead, Seq 2, Atmos</th><th>Skin</th><th>Calls</th></tr></thead>
+<tbody>
+<tr><td class="k1">KNOB 1</td><td>Level</td><td>Level</td><td>Level</td></tr>
+<tr><td class="k2">KNOB 2</td><td>Filter (brightness)</td><td>Filter</td><td>Filter</td></tr>
+<tr><td class="k3">KNOB 3</td><td>LFO: how far its filter wanders</td><td>Ghosts: the optional accents</td><td>Chance: how often a creature calls by itself</td></tr>
+<tr><td class="k4">KNOB 4</td><td>Reverb</td><td>Reverb</td><td>Reverb</td></tr>
+</tbody></table></div>
+<p>The round gauges fill as the value rises; there are no numbers on Home. ALGORITHM changes the selected track's
+  instrument (<a href="#instruments">next chapter</a>).</p>
+</div>
+<figure><img class="screen" src="img/home.png" width="480" height="480" alt="Home: DRONE selected in crimson, then SEQ, LEAD and SEQ 2, with Level, Filter, LFO and Reverb gauges; PRIMEVAL in the header, RAPTOR NIGHT at the bottom">
+  <figcaption>RAPTOR NIGHT, Drone selected: its instrument, Primeval, in the header.</figcaption></figure>
+</div>
+<div class="shots">
+  <figure><img class="screen" src="img/home-lead.png" width="480" height="480" alt="Home with LEAD selected, WHISTLE in the header"><figcaption>Lead selected: Whistle.</figcaption></figure>
+  <figure><img class="screen" src="img/home-skin.png" width="480" height="480" alt="Home with SKIN selected, GALOP in the header, the third column called GHOSTS"><figcaption>Skin selected: the beat, GALOP, and Ghosts on KNOB 3.</figcaption></figure>
+  <figure><img class="screen" src="img/home-calls.png" width="480" height="480" alt="Home with CALLS selected, RAPTOR in the header, the third column called CHANCE"><figcaption>Calls selected: the creature, and Chance on KNOB 3.</figcaption></figure>
+</div>
+<p class="try"><a href="../play/?track=0">Try Home in the browser</a> (switch on, then turn SELECT).</p>
+</section>
+
+<section class="ch" id="instruments">
+<h2><span class="n">05</span>Instruments (ALGORITHM)</h2>
+<p>On Home, or on a track's own page, ALGORITHM chooses the track's instrument; one detent is one instrument, and the
+  list wraps round. The instrument is saved with the scene, and it is independent of the beat: changing the Lead does not
+  change the drums. The last four on every melodic track are <b>Cello</b>, <b>Cello Low</b>, <b>Sub Pad</b> and
+  <b>Fat Pad</b>.</p>
+<div class="tbl"><table>
+<thead><tr><th>Track</th><th>Instruments</th></tr></thead>
+<tbody>
+<tr><td class="nm">DRONE</td><td>@VOICES:DRONE@</td></tr>
+<tr><td class="nm">SEQ</td><td>@VOICES:SEQ@</td></tr>
+<tr><td class="nm">LEAD</td><td>@VOICES:LEAD@</td></tr>
+<tr><td class="nm">SEQ 2</td><td>@VOICES:SEQ 2@</td></tr>
+<tr><td class="nm">ATMOS</td><td>@VOICES:ATMOS@</td></tr>
+</tbody></table></div>
+<p class="small">The list is read from the firmware. Some names appear twice because two different voices share a name.</p>
+</section>
+
+<section class="ch" id="keys">
+<h2><span class="n">06</span>Playing the keys</h2>
+<p><b>The white keys play the Lead</b> in the scene's key and scale, whatever page you are on (except Calls, Chords,
+  Pattern and Performance, which use the keys for their own jobs). The scale decides the notes, so every key fits the
+  music. To move the Lead's range, open the Lead's page (LFO) and press OCT− or OCT+, or turn its Octave knob.</p>
+<p><b>The black keys play effects</b> while you hold them, so one hand can play the Lead and the other the effects.
+  Left to right:</p>
+<div class="tbl"><table>
+<thead><tr><th>Black key</th><th>Effect while held</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>Take-off</b>: a burst of noise falling into the echo</td></tr>
+<tr><td>2</td><td><b>Supernova</b>: the echo's feedback past full</td></tr>
+<tr><td>3</td><td><b>Twitter</b>: a burst of bleeps into the echo</td></tr>
+<tr><td>4</td><td><b>Repeat</b>: the Sequence thrown into the echo</td></tr>
+<tr><td>5</td><td><b>Shimmer</b>: the reverb's tail climbing in octaves</td></tr>
+<tr><td>6</td><td><b>Freeze</b>: the reverb cloud holds what it has</td></tr>
+<tr><td>7</td><td><b>Octave</b>: the Sequence an octave up</td></tr>
+<tr><td>8</td><td><b>Return</b>: both sequences go round their first four steps</td></tr>
+<tr><td>9</td><td><b>Rise</b>: every track's filter opens together</td></tr>
+<tr><td>10</td><td><b>Close</b>: every track's filter closes together</td></tr>
+<tr><td>11</td><td><b>Transpose</b>: both sequences three scale steps up</td></tr>
+</tbody></table></div>
+<p>The first eight are the same effects as on the effects grid (<a href="#effects">Effects and Hold</a>).</p>
+<p><b>MIDI:</b> a keyboard connected to the FM-1 by USB (or to the browser version, with MIDI in on) plays the Lead
+  the same way: note on and off on any channel, moved to the nearest note of the scale. The FM-1 also follows MIDI clock
+  and start and stop (the tempo then reads EXT); the browser version does not. Velocity and CCs are not used.</p>
+</section>
+
+<section class="ch" id="skin">
+<h2><span class="n">07</span>Skin: the taiko drums</h2>
+<div class="with-shot"><div>
+<p>Skin plays four recorded taiko drums. On Home, select <b class="k">SKIN</b> and turn ALGORITHM to choose the beat; the
+  beat is saved with the scene and is separate from every instrument. There are fourteen:</p>
+<p><b>@VOICES:SKIN@</b>.</p>
+<p>The first eleven are PALEOTONE's rhythm families; TRAIL, OUTRIDER and HUNT were written for NightClaw's western scenes.
+  <b>Ghosts</b> (KNOB 3 on Home) adds or removes the optional softer hits; at 0 the main beat still plays.</p>
+<p>With Skin selected on Home, press SAVE for the <b>Skin drums</b> page, which adds the drums' <b>Decay</b>:</p>
+<!--knobs:Skin drums-->
+<p class="small">When the FM-1's audio load passes 75%, the ghost hits and the automatic calls are left out; the main hits stay.</p>
+</div>
+<figure><img class="screen" src="img/skin.png" width="480" height="480" alt="The Skin drums page: GALOP in the header, Level, Tone, Ghosts and Decay"><figcaption>The Skin drums page.</figcaption></figure>
+</div>
+</section>
+
+<section class="ch" id="calls">
+<h2><span class="n">08</span>Calls: the creatures</h2>
+<div class="with-shot"><div>
+<p>On Home, select <b class="k">CALLS</b>: the keys stop playing the Lead and play the creatures instead. The first eight
+  white keys, left to right, are <b>@VOICES:CALLS@</b>. The first black key switches between
+  <b>Manual</b> and <b>Auto</b>, the second stops the call that is sounding.</p>
+<ul>
+  <li><b>Manual</b> (the mode at every switch-on): creatures call only when you press their keys, even with the music
+    resting or held.</li>
+  <li><b>Auto</b>: a creature may call by itself at a bar line, four to eight bars apart; <b>Chance</b> sets how likely
+    (0: never). Auto is not saved.</li>
+</ul>
+<p>ALGORITHM chooses which creature Auto uses. Select another track on Home and the keys play the Lead again. With Calls
+  selected on Home, SAVE opens the <b>Creature calls</b> page:</p>
+<!--knobs:Creature calls-->
+</div>
+<figure><img class="screen" src="img/calls.png" width="480" height="480" alt="The Creature calls page: W1 HERD to W8 SNORT, MANUAL, B1: AUTO, B2: STOP"><figcaption>The Creature calls page: which key calls which creature.</figcaption></figure>
+</div>
+</section>
+
+<section class="ch" id="pages">
+<h2><span class="n">09</span>The track pages, knob by knob</h2>
+<p>Each track has its own page, and its button pressed again steps through its other pages; the last goes back to the
+  first. A track's pages are drawn as one screen with a row for each page, and the lit row is the one the knobs turn
+  (the bottom line says <i>LIT ROW: K1–4, BUTTON: ROW</i>). On these pages SELECT sets the track's level, ALGORITHM its
+  instrument, and OCT− / OCT+ its octave where it has one.</p>
+<p>Every <b>Move</b> page works the same way: the track's filter wanders by itself, and <b>Width</b> sets how far,
+  <b>Time</b> how long one move takes, <b>Rate</b> how often a new move starts (0: never), and <b>Intro</b> how many bars
+  the filter takes to open when the scene starts.</p>
+
+<h3>Drone (ENV)</h3>
+<div class="with-shot"><div>
+<!--knobs:Drone-->
+<!--knobs:Drone sound-->
+<!--knobs:Drone move-->
+</div><figure><img class="screen" src="img/drone.png" width="480" height="480" alt="The Drone's pages: Pedal, Reso, Phaser, Attack; Colour, Release, Reverb, Echo; Width, Time, Rate, Intro"><figcaption>The Drone: its page lit, its sound and Move rows below.</figcaption></figure></div>
+
+<h3>Sequence (ARP)</h3>
+<div class="with-shot"><div>
+<!--knobs:Sequence-->
+<!--knobs:Seq sound-->
+<!--knobs:Repeats-->
+<!--knobs:Seq move-->
+</div><figure><img class="screen" src="img/seq.png" width="480" height="480" alt="The Sequence's pages: Density, Octave, Length, Grid; Cutoff, Decay, Reverb, Echo; Repeat A, A time, Repeat B, B time; Width, Time, Rate, Intro"><figcaption>The Sequence: four pages.</figcaption></figure></div>
+
+<h3>Lead (LFO)</h3>
+<div class="with-shot"><div>
+<!--knobs:Lead-->
+<!--knobs:Lead sound-->
+<!--knobs:Lead move-->
+</div><figure><img class="screen" src="img/lead.png" width="480" height="480" alt="The Lead's pages: Phrases, Octave, Glide, Vibrato; Tone, Attack, Reverb, Echo; Width, Time, Rate, Intro"><figcaption>The Lead. <b>Phrases</b> sets how often it plays by itself.</figcaption></figure></div>
+
+<h3>Sequence 2 (SEQ)</h3>
+<div class="with-shot"><div>
+<!--knobs:Sequence 2-->
+<!--knobs:Seq2 sound-->
+<!--knobs:Seq2 move-->
+<p>Its third page is <a href="#pattern">Pattern</a>.</p>
+</div><figure><img class="screen" src="img/seq2.png" width="480" height="480" alt="Sequence 2's pages: Chance, Octave, Length, Level; Cutoff, Decay, Reverb, Echo; Lane, Accent, Chance, Play; Width, Time, Rate, Intro"><figcaption>Sequence 2, in most scenes the bass.</figcaption></figure></div>
+
+<h3>Atmosphere (SAVE)</h3>
+<div class="with-shot"><div>
+<p>ALGORITHM chooses its character: @VOICES:ATMOS@. Every scene starts with None.</p>
+<!--knobs:Atmosphere-->
+<!--knobs:Atmos sound-->
+<!--knobs:Atmos move-->
+<p>SAVE pressed again goes on to <a href="#skin">Skin drums</a> and <a href="#calls">Creature calls</a>, then back to the Atmosphere.</p>
+</div><figure><img class="screen" src="img/atmos.png" width="480" height="480" alt="The Atmosphere's pages: Density, Width, Drift, Air; Colour, Ring, Reverb, Echo; Width, Time, Rate, Intro"><figcaption>The Atmosphere, character None.</figcaption></figure></div>
+
+<h3>Space (FX)</h3>
+<div class="with-shot"><div>
+<p>The echo (a tape echo that bounces left and right) and the plate reverb, for everything.</p>
+<!--knobs:Space-->
+<!--knobs:Echo-->
+</div><figure><img class="screen" src="img/space.png" width="480" height="480" alt="The Space page: Echo, Time, Feedback, Reverb; Blur, Tone, Width, Size"><figcaption>Space, and FX again for the Echo row.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="motion">
+<h2><span class="n">10</span>Motion, Key and Arc</h2>
+<p>NightClaw is built on NACHTFAHRT, a generative firmware, and keeps its way of moving a piece along: the scene goes
+  through sections (Emerge, then Flow, Solo and Bridge, for as long as it plays), each track's filter wanders, and the
+  chords walk. These pages set how.</p>
+<h3>Motion (HOME, then HOME again)</h3>
+<div class="with-shot"><div>
+<p>The screen calls this page <b class="k">NACHTFAHRT</b>, after the firmware it comes from. Here SELECT sets
+  <b>Energy</b> (sparser or busier), so you can play the keys and push the music at once.</p>
+<!--knobs:Nachtfahrt-->
+</div><figure><img class="screen" src="img/motion.png" width="480" height="480" alt="The NACHTFAHRT page: Filter, Evolve, Motion, Drift lit; Tempo, Root, Mode, Transpose below"><figcaption>The Motion page (named NACHTFAHRT on the screen).</figcaption></figure></div>
+<h3>Key (HOME a third time)</h3>
+<div class="with-shot"><div>
+<!--knobs:Key-->
+<p>Transpose decides how the sequences follow the chords: Parallel moves the whole pattern by the chord's interval,
+  Diatonic moves it by scale steps, Bed leaves it where it is.</p>
+</div><figure><img class="screen" src="img/key.png" width="480" height="480" alt="The Key page: Tempo, Root, Mode, Transpose lit"><figcaption>The Key page.</figcaption></figure></div>
+<h3>Arc (GLO, then GLO again)</h3>
+<div class="with-shot"><div>
+<!--knobs:Arc-->
+</div><figure><img class="screen" src="img/arc.png" width="480" height="480" alt="The Arc page: Lead in, Bridge, Arc, Memory lit"><figcaption>The Arc page, under Setup.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="chords">
+<h2><span class="n">11</span>Chords</h2>
+<div class="with-shot"><div>
+<p>Tap EDIT for the Chords page: the next eight chords, in eight slots. In <b>Endless</b> (the usual way) slot 1 is
+  playing, and at each change every chord moves up a slot and the walk writes a new one in slot 8. In <b>Loop</b> the
+  slots play in turn and nothing new is written.</p>
+<ul>
+  <li>KNOB 1 picks a slot; a white key writes its root. KNOB 2 sets its kind (Empty: a gap, the chord before holds), KNOB 3
+    its type, KNOB 4 Endless or Loop.</li>
+  <li>ALGORITHM sets how far the walk roams: <b>Home</b>, <b>Wander</b> or <b>Free</b>; the walk's chords are written again at once.</li>
+  <li>EDIT held: the next chord, on the next bar. EDIT held on for 1.5 s: a new set of chords (yours and the gaps kept).</li>
+</ul>
+<p>EDIT again, or any page's button, leaves the page.</p>
+<!--knobs:Chords-->
+</div><figure><img class="screen" src="img/chords.png" width="480" height="480" alt="The Chords page: eight chord cards, slot 1 DM7 highlighted, WANDER: NEW SLOT 8"><figcaption>The Chords page, the walk on Wander.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="pattern">
+<h2><span class="n">12</span>Pattern: writing the sequences</h2>
+<div class="with-shot"><div>
+<p>Press SEQ three times for the Pattern page. Normally the two sequences are generated (<b>Auto</b>); here you can write
+  them yourself. KNOB 1 picks a lane, and the sixteen white keys are its sixteen steps: a key turns its step on or off. Hold a
+  black key with a white one to accent that step.</p>
+<ul>
+  <li><b>Steps</b> and <b>Steps 2</b>: which of the Sequence's and Sequence 2's steps play.</li>
+  <li><b>Octaves</b> and <b>Octaves 2</b>: which steps jump an octave.</li>
+  <li><b>Skips</b>: steps passed over.</li>
+</ul>
+<p>Your first edit takes over the pattern that Auto was playing and switches Play to <b>Pattern</b>; KNOB 4 switches back.</p>
+<!--knobs:Pattern-->
+</div><figure><img class="screen" src="img/pattern.png" width="480" height="480" alt="The Pattern page: five lanes of sixteen steps, PLAY: AUTO (A KEY TAKES IT OVER)"><figcaption>The Pattern page, still on Auto.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="effects">
+<h2><span class="n">13</span>Effects and Hold</h2>
+<div class="with-shot"><div>
+<p><b>Hold REC</b>: the effects grid fills the screen, one effect on each white key, each lasting while its key is held.
+  Several can be held together. Let go of REC and the keys still held keep their effects until they are let go.</p>
+<div class="tbl"><table>
+<thead><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead>
+<tbody>
+<tr><td class="nm">Echo</td><td>Repeat: the Sequence into the echo</td><td>Time: the echo's time doubled</td><td>Tape stop</td><td>Shimmer: the reverb climbing in octaves</td></tr>
+<tr><td class="nm">Filter</td><td>Low-pass</td><td>High-pass</td><td>Sweep: the Sequence's filter swept</td><td>Phaser on everything</td></tr>
+<tr><td class="nm">Space</td><td>Reverb: the dry music into the plate</td><td>Take-off</td><td>Freeze: the cloud holds</td><td>Wash: everything into echo and plate</td></tr>
+<tr><td class="nm">Moves</td><td>Octave: the Sequence an octave up</td><td>Return</td><td>Twitter</td><td>Supernova</td></tr>
+</tbody></table></div>
+<p>The rows are the white keys from the lowest up: keys 1–4 the Echo row, 5–8 Filter, 9–12 Space, 13–16 Moves.</p>
+<p><b>Tap REC</b>: <b>Hold</b>. The echo stops listening and keeps repeating what it holds while the music goes on
+  above it; the header reads HOLD. Tap REC again to let go.</p>
+</div><figure><img class="screen" src="img/effects.png" width="480" height="480" alt="The effects grid: Echo, Filter, Space and Moves rows of four"><figcaption>REC held: the effects grid.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="perform">
+<h2><span class="n">14</span>Performance and Lock</h2>
+<div class="with-shot"><div>
+<p><b>Tap SEL</b>: Performance. The knobs become the master actions, and the keys mute, solo and move:</p>
+<!--knobs:Perform-->
+<ul>
+  <li><b>White keys 1–5</b>: mute and unmute the Drone, Sequence, Lead, Sequence 2 and Atmosphere (their levels are kept).</li>
+  <li><b>Black keys 1–5</b>: solo the same five; more than one solo plays together. A solo also silences Skin and Calls.</li>
+  <li><b>White key 6, held</b>: the knobs set the Drone's, Sequence's, Lead's and Sequence 2's levels.</li>
+  <li><b>White keys 7–11, held</b>: Sweep, Open, Shut (the filter pushed), Drop (both sequences out), Echo (the echo pushed).</li>
+  <li><b>The top key (G)</b>: Forget. The Lead forgets its ideas and its theme and finds new ones.</li>
+</ul>
+<p>Any page's button leaves Performance; the mutes stay. Skin and Calls are not on these keys: their levels are on Home.</p>
+<p><b>Hold SEL</b>: <b>Lock</b>. The sequences stop varying and play each pass as the last, until SEL is held again. Lock
+  is not saved and is off at switch-on.</p>
+</div><figure><img class="screen" src="img/perform.png" width="480" height="480" alt="The Perform page: Filter, Wet, Energy, Sweep; W1 DRONE ON to W5 ATMOS ON, B1 to B5 SOLO"><figcaption>Performance.</figcaption></figure></div>
+</section>
+
+<section class="ch" id="nudge">
+<h2><span class="n">15</span>Nudge and shake</h2>
+<p>Hold a track's button (ENV, ARP, LFO, SEQ, FX for the space, SAVE for the Atmosphere) for half a second: a
+  <b>nudge</b>, three or four of that track's sound values each take a small step. Keep holding to 1.5 s: a
+  <b>shake</b>, a new instrument and bigger steps. Each step is pulled back towards the scene's own settings, so nudges
+  explore around the scene rather than wander off. HOME held on for 1.5 s shakes every track at once.</p>
+<p class="note">Nudges and shakes change the scene like any knob. Hold GLO for about 1.5 s to put the scene back to its
+  factory settings (<a href="#saving">next chapter</a>).</p>
+</section>
+
+<section class="ch" id="saving">
+<h2><span class="n">16</span>Saving, reset and Setup</h2>
+<div class="with-shot"><div>
+<p class="warn"><b>The button printed SAVE does not save.</b> It opens the Atmosphere's, Skin's and Calls' pages.</p>
+<ul>
+  <li><b>Save</b>: hold GLO for about half a second, then let go. Every scene's changes are kept.</li>
+  <li><b>Reset</b>: keep holding GLO to about 1.5 s, until RESET shows: the current scene goes back to its factory settings
+    (not saved until you save).</li>
+  <li>While the music rests, NightClaw also saves by itself four seconds after your last change.</li>
+</ul>
+<p>Save before you switch off or update the firmware. Tap GLO for <b>Setup</b>:</p>
+<!--knobs:Setup-->
+<p>Setup's bottom line shows the audio load (CPU) and its peak; a <b>!</b> with a count means the audio dropped out that
+  many times. Turning the Save knob saves, the same as holding GLO; it reads Saved when there is nothing left to save. A save
+  writes all twenty scenes; the help line and the SAVED card still say "all eight pieces", from before there were twenty.</p>
+</div><figure><img class="screen" src="img/setup.png" width="480" height="480" alt="The Setup page: Tune, MIDI, Lights, Save; CPU 0% PEAK 0%"><figcaption>Setup (the CPU reads 0% in the simulator that drew it).</figcaption></figure></div>
+</section>
+
+<section class="ch" id="browser">
+<h2><span class="n">17</span>The browser version</h2>
+<p>The <a href="../play/">browser version</a> runs NightClaw @VERSION@ itself, compiled to WebAssembly: the same
+  screen, sound engine, scenes and saving. It starts on RAPTOR NIGHT with the Lead selected. Press <b>Switch on</b> to start
+  the sound.</p>
+<ul>
+  <li><b>Playing it</b>: click, touch or use the computer keyboard (the keys are printed on the panel). Drag or scroll a
+    knob to turn it. Shift-click or right-click a button to keep it held, for combinations such as REC with a key. Click the
+    screen to enlarge it.</li>
+  <li><b>Tablet view</b> fills the window with larger controls and the screen, without the FM-1's case.</li>
+  <li><b>MIDI in</b> (Chrome or Edge): a MIDI keyboard plays the Lead, as on the FM-1. While REC is held, notes F3–G5
+    press the panel's own keys for the effects. <b>Panel CC mapping</b> turns the panel's knobs and presses its buttons
+    from MIDI CCs (112–119 for the knobs, 25–40 for the buttons, the same numbers as PALEOTONE's browser version).</li>
+  <li><b>Recording</b>: record what you hear to MP3, FLAC or WAV, up to ten minutes. It is encoded in the browser and
+    nothing is uploaded.</li>
+  <li><b>Saving</b>: hold GLO, as on the FM-1. Saves stay in that browser. <b>Export saved scenes</b> writes them to a file
+    and <b>Import saved scenes</b> loads one, for another browser or computer.</li>
+</ul>
+<p class="note">The browser plays the firmware's code one sound block at a time on your computer; the FM-1 splits it over
+  two processor cores. The sound is the same; a slow computer or tablet can crackle where the FM-1 would not. MIDI clock
+  is not passed to the browser version.</p>
+</section>
+
+<section class="ch" id="trouble">
+<h2><span class="n">18</span>Troubleshooting and recovery</h2>
+<h3>No sound</h3>
+<ul>
+  <li>MASTER turned down, or the music resting: the header reads STOP; press PLAY.</li>
+  <li>A track at Level 0, or muted or soloed out in Performance: tap SEL and check white keys 1–5 and black keys 1–5.</li>
+  <li>EXTINCTION's drums are at Level 0 by design: select Skin on Home and raise Level.</li>
+  <li>In the browser: press Switch on; if the page says audio is paused, press Resume audio.</li>
+</ul>
+<h3>The keys play creatures instead of the Lead</h3>
+<p>Calls is selected on Home, or the Creature calls page is open. Select another track with SELECT, or press HOME.</p>
+<h3>The music changed and I want the scene back</h3>
+<p>Hold GLO to about 1.5 s on that scene: it returns to its factory settings. Hold GLO for half a second afterwards to save that.</p>
+<h3>Crackles or dropouts</h3>
+<p>Setup shows the audio load and a <b>!</b> count for dropouts. Busy combinations (dense drums, the Lead played over two
+  sequences, Shimmer) cost the most; lowering a sequence's Density or turning a track's level to 0 lowers the load.</p>
+<h3>Updating or going back to M-VAVE's firmware</h3>
+<p>Use the <a href="../install/">installer</a>: it updates NightClaw, and its "Back to the stock firmware" section writes
+  M-VAVE's own FM-1 firmware back. Save first. If the installer cannot reach the FM-1, hold OCT− and OCT+ together for five
+  seconds: the FM-1 counts down and enters its update mode, and the installer can find it there.</p>
+<h3>If the FM-1 no longer starts</h3>
+<p>The installer page explains the recovery, which needs a Mac; the steps are in <code>docs/MANUAL.md</code>, "Recovering an
+  FM-1 that won't start", in the <a href="../source/nightclaw-@VERSION@-source.tar.gz">source archive</a>.</p>
+</section>
+
+<footer>
+  <p>NightClaw @VERSION@ · GPL-3.0-only (<a href="../LICENSE.txt">LICENSE</a>, <a href="../LICENSING.md">LICENSING.md</a>,
+    <a href="../source/nightclaw-@VERSION@-source.tar.gz">source</a>) · taiko samples CC BY-SA 4.0 (<a href="../TAIKO-ATTRIBUTION.txt">attribution</a>) ·
+    Clayborn by Frank Baranowski and Barlow Semi Condensed, SIL OFL 1.1.</p>
+  <p>M-VAVE and FM-1 are trademarks of their respective owners. NightClaw is not affiliated with or endorsed by M-VAVE.</p>
+</footer>
+</main>
+</body>
+</html>
