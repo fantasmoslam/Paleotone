@@ -23,7 +23,7 @@ Six tracks, SAURUS creature calls, ROAR drones and war drums, on a groovebox you
 
 PALEOTONE is the prehistoric sound of the earlier PALEOTONE (its presets, samples, SAURUS and ROAR engines, drum kits
 and effects) on **RAPTOR's base**: SLOOP 2.8.4 by isod89, the live groovebox firmware built on Felucca. The look is
-STRATA, its own: cut-stone slabs, gauges in layers of rock, knobs as rows of teeth, bone and ochre on basalt black,
+STRATA, its own: cut-stone slabs, gauges in layers of rock, knobs as Pac-Man pies in bone rings, bone and ochre on basalt black,
 a mineral teal for what your hands touch, and one typeface, Clayborn, drawn large on every screen. (The green
 TERMINAL look is still in MENU > COLOR.)
 

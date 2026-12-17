@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The PALEOTONE boot splash (the FM-1 build): Paleotone's boot artwork (assets/logo/paleotone-splash-art.png, the
-FM-1 Paleotone's boot screen at 2x: its Dilophosaurus skull), recomposed for STRATA: the skull large in bone, the
+"""The PALEOTONE boot splash (the FM-1 build): the Dilophosaurus skull (assets/logo/paleotone-skull.png, made from the
+owner's art by gen_paleotone_skull.py, already in the bone tones), recomposed for STRATA: the skull large in bone, the
 PALEOTONE title in ochre Clayborn, PREHISTORIC SYNTH, the layers of rock under them: the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
 (RGB565), RLE runs of (run - 1) << 4 | colour. The dark background is left unpainted, so the palette's background
 shows through; splash.c writes the version on the slab cut into the layers.
@@ -14,16 +14,13 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ART = Path(__file__).resolve().parent.parent / "assets" / "logo" / "paleotone-splash-art.png"
+SKULL_ART = Path(__file__).resolve().parent.parent / "assets" / "logo" / "paleotone-skull.png"
 W = H = 240
-FLOOR = 60                                        # a pixel whose brightest channel is under this: black
 CLAYBORN = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Clayborn.ttf"
-# STRATA (the redesign): the skull from the art at twice its size, in bone; the title in Clayborn, ochre, and the line
+# STRATA (the redesign): the skull at the top, centred, as drawn (gen_paleotone_skull.py); the title in Clayborn, ochre, and the line
 # under it in sandstone; under them the layers of rock the fossil came out of, with a dark slab cut into them for the
 # version (splash.c writes it there, on the palette's background: colour 0)
-SKULL = (66, 49, 173, 95)                         # the skull in the art (at 240 x 240)
-SKULL_Y = 8
-BONE = [(14, 12, 10), (96, 80, 62), (172, 154, 128), (242, 232, 212)]
+SKULL_Y = 6                                       # (100 high: down to y 105, over the title at 112)
 TEXT = [("PALEOTONE", 44, 112, (246, 172, 62)), ("PREHISTORIC SYNTH", 18, 156, (172, 154, 128))]
 STRATA_Y = 184                                    # the first layer's top
 LAYERS = [(246, 172, 62), (122, 74, 42), (176, 122, 60), (84, 64, 48), (150, 128, 98), (60, 48, 38)]
@@ -62,19 +59,9 @@ def strata(im):
 
 
 def quantized():
-    art = Image.open(ART).convert("RGB").resize((W, H), Image.NEAREST)   # (pixel art at 2x)
-    sk = art.crop(SKULL)
-    sk = sk.resize((sk.width * 2, sk.height * 2), Image.NEAREST)
+    sk = Image.open(SKULL_ART).convert("RGB")
     im = Image.new("RGB", (W, H), (0, 0, 0))
-    spx, ipx = sk.load(), im.load()
-    ox = (W - sk.width) // 2
-    for y in range(sk.height):
-        for x in range(sk.width):
-            r, g, b = spx[x, y]
-            if max(r, g, b) < FLOOR:
-                continue
-            lum = (r * 299 + g * 587 + b * 114) / 1000 / 255
-            ipx[ox + x, SKULL_Y + y] = BONE[min(3, max(1, round(lum * 3)))]
+    im.paste(sk, ((W - sk.width) // 2, SKULL_Y))
     lettering(im)
     strata(im)
     return im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)

@@ -368,8 +368,7 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 /* PALEOTONE STRATA (the redesign): the shapes every screen is built from.
  * A slab: a filled rectangle whose top-left and bottom-right corners are cut at 45 degrees, k px (a knapped flint's
  * edge; tiles, tabs, chips, bands). Its outline. A survey rule: a dotted line. A gauge: a row of segments (layers of
- * rock), lit up to the value, the last one in part. Teeth: a knob as a row of teeth rising left to right, lit up to
- * the value (the dials under the screens). */
+ * rock), lit up to the value, the last one in part. (The dials under the screens: ui_studio.c te_pie.) */
 static void cv_slab(int32_t x, int32_t y, int32_t w, int32_t h, int32_t k, uint16_t c)
 {
     int32_t r;
@@ -422,18 +421,6 @@ static void st_gauge(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, 
         cv_rect(sx, y, 6, h, i < lit ? c : off);
         if (i == lit && part)
             cv_rect(sx, y, part, h, c);
-    }
-}
-/* teeth: n of them in w, rising from h / 3 to h, their bottoms on y + h; ratio 0..1000, < 0: all lit (no range) */
-static void st_teeth(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, uint16_t c, uint16_t off)
-{
-    const int32_t n = 9;
-    int32_t tw = (w + 1) / n - 1, i, lit = ratio < 0 ? n : (ratio * n + 999) / 1000;
-    if (ratio == 0)
-        lit = 0;
-    for (i = 0; i < n; i++) {
-        int32_t th = h / 3 + (h - h / 3) * i / (n - 1);
-        cv_rect(x + i * (tw + 1), y + h - th, tw, th, i < lit ? c : off);
     }
 }
 /* glyph index of a character: the screen shows capitals only (SLOOP 2.6: bold capitals read better on the
