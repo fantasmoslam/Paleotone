@@ -1,0 +1,46 @@
+name: Bug report
+description: Something on the FM-1, the installer, the editor or the browser version doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting it. One problem per report, please.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - On the FM-1
+        - The installer
+        - The editor
+        - The browser version
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PALEOTONE version
+      description: The number on the boot screen, or in MENU > SYSTEM > ABOUT (hold HOME).
+      placeholder: "2.8.5"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The buttons and pages, step by step, if you know them.
+      placeholder: |
+        1. Hold HOME
+        2. ...
+  - type: input
+    id: setup
+    attributes:
+      label: Computer and browser
+      description: For installer, editor and browser-version problems.
+      placeholder: Windows 11, Chrome 131
