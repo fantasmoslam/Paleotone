@@ -35,7 +35,7 @@
 #define BRAND_SAIL_X 148         /* (FONT_L: 16 px a letter, "PALEOTONE" ends at 144) */
 #define BRAND_RESCUE "PALEOTONE USB RESCUE"
 #define BRAND_URL "GITHUB.COM/FANTASMOSLAM"
-#define BRAND_BASED "ON SLOOP + FELUCCA"
+#define BRAND_BASED "ON SLOOP BY ISOD89 + FELUCCA"
 #define BRAND_PROMPT 1           /* PALEOTONE: the ABOUT page's terminal prompt (ui_menu.c) for the sail */
 #define VIS_LAST_NAMES "PALEO"
 #endif

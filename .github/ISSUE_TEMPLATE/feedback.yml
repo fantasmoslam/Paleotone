@@ -1,0 +1,21 @@
+name: Feedback or idea
+description: Tell us what you like, what you'd change, or a sound or feature you'd like to see.
+labels: ["feedback"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of feedback?
+      options:
+        - An idea for a feature
+        - A sound or preset
+        - The look of the screens
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Your feedback
+    validations:
+      required: true

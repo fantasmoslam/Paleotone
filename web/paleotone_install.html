@@ -75,6 +75,21 @@
   figcaption { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
   audio { width: 100%; margin: 4px 0 6px; }
   @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, 1fr); } h2 { font-size: 22px; } }
+  .fb-kind { display: flex; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+  .fb-kind label { cursor: pointer; }
+  .fb-kind input { position: absolute; opacity: 0; }
+  .fb-kind span { display: inline-block; padding: 8px 14px 6px; border-radius: 4px; font: 19px/1.1 Clayborn, monospace;
+                  letter-spacing: .05em; color: var(--dim); box-shadow: inset 0 0 0 2px var(--line); }
+  .fb-kind input:checked + span { color: #0e0c0a; background: var(--green); box-shadow: none; }
+  .fb-kind input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .fb label.f { display: block; font-size: 12.5px; color: var(--dim); margin: 10px 0 4px; }
+  .fb input[type=text], .fb textarea { width: 100%; box-sizing: border-box; background: var(--tile); color: var(--fg);
+                  border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; font: inherit; }
+  .fb textarea { min-height: 110px; resize: vertical; }
+  .fb input:focus, .fb textarea:focus { outline: none; border-color: var(--green); }
+  .fb button { margin-top: 12px; font: 22px/1 Clayborn, monospace; letter-spacing: .06em; background: var(--amber);
+               color: #0e0c0a; border: 0; border-radius: 4px; padding: 11px 18px 9px; cursor: pointer; }
+  .fb button:disabled { background: var(--tile); color: var(--dim); cursor: default; }
 </style>
 </head>
 <body>
@@ -124,6 +139,24 @@
       <a class="ed" href="../editor/">Open the editor</a>
     </div>
     <p class="small" style="margin-top:10px"><a href="../editor/sloop-editor.html" download="sloop-editor.html" data-t="edOffline"></a></p>
+  </section>
+
+  <section class="card fb" id="feedback">
+    <h2>Found a bug? Have an idea?</h2>
+    <p class="small">Reports go to the project's issue tracker on GitHub, where they're tracked until fixed. Write it here,
+      then press the button: GitHub opens with your report filled in, and you send it from there (a free GitHub account is
+      needed). <a href="https://github.com/fantasmoslam/Paleotone/issues" target="_blank" rel="noopener">See what's already reported</a>.</p>
+    <form id="fb">
+      <div class="fb-kind" role="radiogroup" aria-label="Kind of report">
+        <label><input type="radio" name="kind" value="bug" checked><span>Bug</span></label>
+        <label><input type="radio" name="kind" value="feedback"><span>Idea or feedback</span></label>
+      </div>
+      <label class="f" for="fb-title">In a few words</label>
+      <input type="text" id="fb-title" maxlength="120" placeholder="e.g. ROAR drone keeps sounding after STOP" required>
+      <label class="f" for="fb-what" id="fb-what-label">What happened? What you did, what you expected, what happened instead.</label>
+      <textarea id="fb-what" maxlength="4000" required></textarea>
+      <button type="submit" id="fb-go" disabled>Continue on GitHub</button>
+    </form>
   </section>
 
   <section class="card">
@@ -323,6 +356,36 @@ $("go").addEventListener("click", async () => {
 
 /* Returning to the official firmware is done with M-VAVE's own updater (M-UPGRADE): the in-browser
    revert was removed because it is not reliable on every system. The note under "stockTitle" points there. */
+
+/* Feedback: a GitHub issue form (.github/ISSUE_TEMPLATE/bug.yml, feedback.yml), opened with this form's text in its
+   fields (GitHub fills a form's fields from query parameters named by their ids). Nothing is sent from this page. */
+{
+  const ISSUES = "https://github.com/fantasmoslam/Paleotone/issues/new";
+  const f = $("fb"), title = $("fb-title"), what = $("fb-what"), go = $("fb-go");
+  const kind = () => f.querySelector("input[name=kind]:checked").value;
+  const ready = () => { go.disabled = !(title.value.trim() && what.value.trim()); };
+  f.addEventListener("input", ready);
+  f.addEventListener("change", () => {
+    $("fb-what-label").textContent = kind() === "bug"
+      ? "What happened? What you did, what you expected, what happened instead."
+      : "Your feedback";
+    ready();
+  });
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (go.disabled) return;
+    const q = new URLSearchParams({ template: kind() + ".yml", title: title.value.trim(), what: what.value.trim() });
+    if (kind() === "bug") {
+      q.set("version", meta.version);
+      q.set("setup", navigator.userAgentData
+        ? navigator.userAgentData.platform + ", " + navigator.userAgentData.brands.map((b) => b.brand + " " + b.version)
+            .filter((b) => !/Not.?A.?Brand/i.test(b)).join(", ")
+        : navigator.userAgent);
+    }
+    window.open(ISSUES + "?" + q.toString(), "_blank", "noopener");
+  });
+  ready();
+}
 </script>
 </body>
 </html>

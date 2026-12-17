@@ -59,6 +59,10 @@ The command line does the same: `python3 tools/fm1_install.py paleotone-fm1.fwsc
 [GitHub release](../../releases). PALEOTONE's package identity is `FM-1_988` (its own, so installers and the
 FM-1 Firmware Hub can tell it from SLOOP and the other Felucca firmwares).
 
+**Projects and other firmwares.** PALEOTONE opens the projects SLOOP and Felucca saved. The projects it saves are
+in its own six-track format, which SLOOP, the official firmware and the other Felucca firmwares cannot open, so back
+them up with the editor before you switch to another firmware.
+
 If an install fails and the FM-1 no longer starts: hold OCT− alone while switching on for USB rescue; if that does
 not help, recovery needs a Transporter ([FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter)).
 M-VAVE's own updater, M-UPGRADE, takes the FM-1 back to the official firmware.
