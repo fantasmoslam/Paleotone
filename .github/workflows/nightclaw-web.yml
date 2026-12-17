@@ -1,13 +1,30 @@
 name: NightClaw browser
+# Builds and checks the browser version (web/nightclaw/) against the firmware commit NightClaw's site installs.
+# It publishes nothing: the site, with this player at play/, is made by tools/make_nightclaw_site.py and lives in
+# fantasmoslam/NIghtClaw-FM1-Installer. (The old copy at Paleotone's gh-pages nightclaw/ is no longer updated.)
 on:
   push:
-    branches: [twrecks-completion, twrecks]
+    branches: [twrecks-completion, twrecks, nightclaw-installer]
     paths:
       - 'web/nightclaw/**'
       - 'web/emu/amb_web.c'
       - 'host/amb_host.c'
       - 'firmware/src/**'
       - 'assets/fonts/**'
+      - 'LICENSES/**'
+      - 'tools/gen_font.py'
+      - 'tools/gen_words.py'
+      - 'tests/host/nightclaw_web_test.mjs'
+      - 'tests/host/nightclaw_tablet_test.mjs'
+      - '.github/workflows/nightclaw-web.yml'
+  pull_request:
+    paths:
+      - 'web/nightclaw/**'
+      - 'web/emu/amb_web.c'
+      - 'host/amb_host.c'
+      - 'firmware/src/**'
+      - 'assets/fonts/**'
+      - 'LICENSES/**'
       - 'tools/gen_font.py'
       - 'tools/gen_words.py'
       - 'tests/host/nightclaw_web_test.mjs'
@@ -15,10 +32,9 @@ on:
       - '.github/workflows/nightclaw-web.yml'
   workflow_dispatch:
 permissions:
-  contents: write
-concurrency:
-  group: gh-pages
-  cancel-in-progress: false
+  contents: read
+env:
+  NIGHTCLAW_COMMIT: f9b11d61af8c05598089cea8ad5c6360470fe13a   # the installed firmware: the site's (and the installer's) commit
 jobs:
   browser:
     runs-on: ubuntu-24.04
@@ -30,29 +46,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends emscripten libraqm0
           python3 -m pip install --break-system-packages pillow==12.3.0 fonttools==4.61.1
-      - name: Build actual firmware for the browser
-        run: sh web/nightclaw/build.sh
-      - name: Browser engine and worklet checks
+      - name: Build the installed firmware for the browser
         run: |
-          node --check web/nightclaw/player.js
-          node --check web/nightclaw/guide.js
-          node --check web/nightclaw/worklet.js
-          node tests/host/nightclaw_tablet_test.mjs
-          node tests/host/nightclaw_web_test.mjs build/nightclaw
+          git fetch --depth 1 origin "$NIGHTCLAW_COMMIT"
+          git worktree add --detach build/fw "$NIGHTCLAW_COMMIT"
+          sh web/nightclaw/build.sh build/fw build/nightclaw "${NIGHTCLAW_COMMIT::7}"
+      - name: Browser engine, worklet, recorder and layout checks
+        run: |
+          for f in player.js worklet.js nightclaw_io.js audio_export.js audio_encode.js audio_encode_worker.js; do
+            node --check "web/nightclaw/$f"
+          done
+          status=0
+          node tests/host/nightclaw_tablet_test.mjs || status=1
+          node tests/host/nightclaw_web_test.mjs build/nightclaw || status=1
+          node web/nightclaw/audio_export_test.mjs || status=1
+          node web/nightclaw/audio_encode_test.mjs || status=1
+          exit $status
       - uses: actions/upload-artifact@v4
         with:
           name: nightclaw-browser
           path: build/nightclaw/
-      - name: Publish NightClaw on GitHub Pages
-        shell: bash
-        run: |
-          git fetch --depth 1 origin gh-pages
-          git worktree add pages FETCH_HEAD
-          mkdir -p pages/nightclaw
-          cp -R build/nightclaw/. pages/nightclaw/
-          printf "Source: https://github.com/%s/tree/%s\n" "$GITHUB_REPOSITORY" "$GITHUB_SHA" > pages/nightclaw/SOURCE.txt
-          cd pages
-          git add nightclaw
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -m "NightClaw browser and guide: ${GITHUB_SHA::7}"
-          git push origin HEAD:gh-pages

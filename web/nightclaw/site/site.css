@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* NightClaw's site: the landing page and the guide (the installer and the player keep their own styles, with the same
+ * header). NightClaw's approved palette (docs/NIGHTCLAW-PALETTE.md): bone, crimson, sulfur and electric violet on
+ * near-black; Clayborn for headings (as on the FM-1's screen), Barlow Semi Condensed for text. */
+@font-face { font-family: Barlow; src: url("assets/BarlowSemiCondensed-Medium.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: Barlow; src: url("assets/BarlowSemiCondensed-Bold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: Clayborn; src: url("assets/Clayborn.ttf") format("truetype"); font-display: swap; }
+:root { --bg: #050508; --fg: #e6dcc2; --dim: #beb5b7; --red: #ff284e; --yellow: #eaff00; --violet: #a63aff;
+        --card: #121015; --row: #1b1218; --line: #393039; --stone: #534556; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 500 18px/1.6 Barlow, Arial, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 20px 56px; }
+a { color: var(--fg); text-underline-offset: 4px; text-decoration-color: var(--red); }
+a:hover { color: #fff; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+h1, h2, h3 { font-family: Clayborn, Barlow, sans-serif; font-weight: normal; letter-spacing: .03em; line-height: 1.15; overflow-wrap: break-word; }
+h2 { font-size: 34px; margin: 0 0 14px; color: var(--fg); }
+h3 { font-size: 23px; margin: 26px 0 8px; color: var(--yellow); }
+@media (max-width: 480px) { h2 { font-size: 28px; } }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 16px; padding-left: 22px; }
+li { margin: 4px 0; }
+code, kbd { font: 600 .9em ui-monospace, Menlo, monospace; }
+kbd { border: 1px solid var(--stone); border-radius: 3px; padding: 0 5px; background: var(--card); }
+b.k { font-family: Clayborn, Barlow, sans-serif; font-weight: normal; letter-spacing: .04em; color: var(--yellow); }
+.dim { color: var(--dim); }
+.small { font-size: 15px; color: var(--dim); }
+.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip:focus { position: fixed; z-index: 20; top: 8px; left: 8px; background: var(--yellow); color: var(--bg); padding: 12px; }
+
+/* the header every page shares (the installer's own copy: web/nightclaw_install.html) */
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.4rem; margin: 0 0 1.6rem; padding-bottom: .7rem;
+        border-bottom: 1px solid var(--line); }
+.site .home { font: 28px/1 Clayborn, Barlow, sans-serif; color: var(--fg); text-decoration: none; letter-spacing: .04em; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1.3rem; font-size: 17px; font-weight: 700; }
+.site nav a { color: var(--dim); text-decoration: none; }
+.site nav a:hover { color: var(--fg); }
+.site nav a[aria-current] { color: var(--yellow); }
+
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-block; font: 21px/1 Clayborn, Barlow, sans-serif; letter-spacing: .04em; padding: 14px 22px 12px;
+       background: var(--yellow); color: var(--bg); text-decoration: none; border-radius: 4px; border: 1px solid var(--yellow); }
+.btn:hover { background: #f2ff68; color: var(--bg); }
+.btn.alt { background: transparent; color: var(--fg); border-color: var(--stone); }
+.btn.alt:hover { border-color: var(--fg); color: #fff; }
+
+/* the FM-1's screen, as the firmware draws it */
+.screen { display: block; width: 100%; max-width: 360px; height: auto; image-rendering: pixelated; border: 8px solid #0b0a0d;
+          outline: 1px solid var(--line); border-radius: 6px; background: #000; }
+figure { margin: 0 0 22px; }
+figcaption { font-size: 15px; color: var(--dim); margin-top: 8px; max-width: 360px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; margin: 10px 0 22px; }
+.shots figure { margin: 0; }
+.with-shot { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 26px; align-items: start; margin: 0 0 18px; }
+@media (max-width: 760px) { .with-shot { grid-template-columns: minmax(0, 1fr); } }
+
+/* tables: the knobs, the controls, the scenes */
+.tbl { width: 100%; overflow-x: auto; margin: 6px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+th { font-weight: 700; color: var(--dim); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+td.k1 { color: var(--fg); } td.k2 { color: var(--red); } td.k3 { color: var(--yellow); } td.k4 { color: var(--violet); }
+td.nm { font-family: Clayborn, Barlow, sans-serif; letter-spacing: .04em; white-space: nowrap; }
+.note { border-left: 3px solid var(--violet); padding: 6px 0 6px 14px; color: var(--dim); font-size: 16px; margin: 0 0 18px; }
+.warn { border-left: 3px solid var(--red); padding: 6px 0 6px 14px; margin: 0 0 18px; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; color: var(--dim); }
+footer p { margin: 0 0 8px; }

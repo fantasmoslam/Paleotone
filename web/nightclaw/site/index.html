@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     NightClaw's landing page, at the site's root (tools/make_nightclaw_site.py). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NightClaw · generative dinosynth for the M-VAVE FM-1</title>
+<meta name="description" content="Free firmware for the M-VAVE FM-1: generative scenes with drones, sequences, a playable lead, taiko drums and creature calls. Play it in your browser, then install it over USB.">
+<meta name="theme-color" content="#050508">
+<meta property="og:title" content="NightClaw for the M-VAVE FM-1">
+<meta property="og:description" content="Generative dinosynth firmware. Play it in your browser, then install it on your FM-1.">
+<meta property="og:image" content="art/jungle.jpg">
+<link rel="stylesheet" href="site.css?v=@VERSION@">
+<style>
+  .hero { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 6px;
+          padding: 48px 36px 40px; margin: 0 0 30px; background: #0a090c; }
+  .hero::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url("art/jungle.jpg") 80% 45% / cover no-repeat; opacity: .55; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #050508 10%, #050508d8 45%, #05050840); }
+  .hero h1 { font-size: clamp(48px, 9vw, 92px); margin: 0 0 6px; letter-spacing: .04em; }
+  .hero .tagline { font: 24px/1.2 Clayborn, Barlow, sans-serif; letter-spacing: .08em; color: var(--red); margin: 0 0 18px; }
+  .hero .lede { max-width: 560px; font-size: 19px; margin: 0 0 24px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 30px; align-items: start; margin: 0 0 34px; }
+  @media (max-width: 780px) { .two { grid-template-columns: 1fr; } .hero { padding: 32px 20px; } }
+  .inside { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 0 0 34px; }
+  .inside div { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--fg)); border-radius: 0 0 6px 6px; padding: 12px 14px; }
+  .inside b { display: block; font: 26px/1.1 Clayborn, Barlow, sans-serif; letter-spacing: .03em; color: var(--c, var(--fg)); }
+  .inside span { font-size: 15px; color: var(--dim); }
+  .scenes { display: grid; gap: 12px; margin: 0 0 14px; }
+  .scene { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px 10px; }
+  .scene h3 { margin: 0; color: var(--fg); font-size: 22px; }
+  .scene .meta { font-size: 15px; color: var(--yellow); margin: 0 0 4px; }
+  .scene p { font-size: 16px; color: var(--dim); margin: 0 0 6px; }
+  .scene audio { width: 100%; height: 40px; }
+  .scene .dl { font-size: 14px; }
+  .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 34px; }
+  @media (max-width: 780px) { .ways { grid-template-columns: 1fr; } }
+  .way { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 0 0 6px 6px; padding: 16px 18px; display: flex; flex-direction: column; }
+  .way h3 { margin: 0 0 8px; color: var(--c); }
+  .way p { color: var(--dim); flex: 1; font-size: 16px; }
+  .way .btn { align-self: flex-start; font-size: 18px; }
+  section.s { margin: 0 0 36px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#top">Skip to the content</a>
+<main id="top">
+<header class="site"><a class="home" href="./">NightClaw</a><nav aria-label="NightClaw"><a href="./" aria-current="page">Home</a><a href="play/">Play</a><a href="guide/">Guide</a><a href="install/">Install</a><a href="source/nightclaw-@VERSION@-source.tar.gz">Source</a></nav></header>
+
+<section class="hero">
+  <h1>NIGHTCLAW</h1>
+  <p class="tagline">Generative dinosynth for the M-VAVE FM-1</p>
+  <p class="lede">Free firmware that turns the FM-1 into an instrument that plays by itself: drones, two sequences,
+    a lead, taiko drums and creature calls, in twenty scenes. You play the Lead on the keys and change any part while it runs.
+    Try it in your browser, then put it on your FM-1.</p>
+  <div class="btns"><a class="btn" href="play/">Play it in your browser</a><a class="btn alt" href="install/">Install on your FM-1</a><a class="btn alt" href="guide/">Read the guide</a></div>
+</section>
+
+<div class="two">
+  <div>
+    <h2>What is NightClaw?</h2>
+    <p>The M-VAVE FM-1 is a small synthesizer with 27 touch keys, eight knobs, fourteen buttons and a colour screen.
+      NightClaw is replacement firmware for it. You install it over USB from a web page in Chrome or Edge, and you can put
+      M-VAVE's own firmware back the same way.</p>
+    <p>Pick a scene with PRESETS and it starts playing: a drone, a sequence and a second, lower sequence, a lead, an
+      atmosphere, the <b>Skin</b> track of recorded taiko drums and the <b>Calls</b> track of creature voices. Every
+      track has its own instrument, chosen with ALGORITHM, and its level, filter, movement and reverb on the four right-hand
+      knobs. The white keys play the Lead in the scene's scale; the black keys play effects while you hold them.</p>
+    <p>The browser version runs the same firmware code compiled to WebAssembly: the same screen, sound engine and scenes.
+      Its saves stay in the browser.</p>
+  </div>
+  <figure><img class="screen" src="guide/img/home.png" width="480" height="480" alt="NightClaw's Home screen: the tracks Drone, Seq, Lead and Seq 2, each with four round gauges for Level, Filter, LFO and Reverb">
+    <figcaption>Home, as the firmware draws it: one track a row, its four knobs in bone, crimson, sulfur and violet.</figcaption></figure>
+</div>
+
+<h2>What's inside</h2>
+<div class="inside">
+  <div style="--c: var(--fg)"><b>20 scenes</b><span>RAPTOR NIGHT, six western scenes and thirteen more</span></div>
+  <div style="--c: var(--red)"><b>7 tracks</b><span>Drone, Sequence, Lead, Sequence 2, Atmosphere, Skin, Calls</span></div>
+  <div style="--c: var(--yellow)"><b>Instruments</b><span>36 drone, 43 sequence, 32 lead and 56 second-sequence voices, Cello and Sub Pad among them</span></div>
+  <div style="--c: var(--violet)"><b>14 taiko beats</b><span>GALOP, TRES, WAR, RAIN and ten more, on four recorded drums</span></div>
+  <div style="--c: var(--fg)"><b>8 creatures</b><span>Herd, Raptor, Hoot, Moan, Nest, Croak, Hadro, Snort, on the keys</span></div>
+  <div style="--c: var(--red)"><b>19 effects</b><span>16 on the effects grid (REC held); the black keys play eight of them plus Rise, Close and Transpose</span></div>
+</div>
+
+<section class="s" id="hear">
+  <h2>Hear it</h2>
+  <p>A minute of each of RAPTOR NIGHT and the six western scenes, from switch-on, with nothing touched. They were recorded
+    from the firmware itself (NightClaw @VERSION@, the build the installer installs) on a computer, not from the FM-1's
+    output, at the level the firmware gives with MASTER at half. In the six western scenes the Lead does not play by itself:
+    it is left for you to play on the keys, so these recordings have no lead.</p>
+  <div class="scenes">
+    <div class="scene"><h3>RAPTOR NIGHT</h3><p class="meta">D Phrygian · 68 BPM</p>
+      <p>Primeval drone, kalimba sequence, whistle lead, tar bass, raptor calls. Its reference sound has the Theremin on the Lead: on Home select Lead and turn ALGORITHM to Theremin.</p>
+      <audio controls preload="none" src="audio/raptor-night.mp3"></audio><a class="dl" href="audio/raptor-night.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>BONE RIDER</h3><p class="meta">F Phrygian · 124 BPM</p>
+      <p>Western gallop on the TRAIL beat, low cello drone, valley harp, sub bass; Theremin on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/bone-rider.mp3"></audio><a class="dl" href="audio/bone-rider.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>DUST TRAIL</h3><p class="meta">D pentatonic minor · 112 BPM</p>
+      <p>TRES pulse, fat bass pad, restrained harp; Cello on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/dust-trail.mp3"></audio><a class="dl" href="audio/dust-trail.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>RED MESA</h3><p class="meta">G Phrygian · 128 BPM</p>
+      <p>Displaced taiko accents on OUTRIDER, clean sub pad; Theremin on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/red-mesa.mp3"></audio><a class="dl" href="audio/red-mesa.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>FOSSIL PASS</h3><p class="meta">C pentatonic minor · 104 BPM</p>
+      <p>Answering war drums on WAR2, dark cello, sub bass; Theremin on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/fossil-pass.mp3"></audio><a class="dl" href="audio/fossil-pass.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>HIGH FRONTIER</h3><p class="meta">F Dorian · 116 BPM</p>
+      <p>GALOP, bowed cello support, valley harp; Cello Low on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/high-frontier.mp3"></audio><a class="dl" href="audio/high-frontier.mp3" download>Download the MP3</a></div>
+    <div class="scene"><h3>NIGHT RIDER</h3><p class="meta">D Phrygian · 136 BPM</p>
+      <p>Dense low ensemble on the HUNT beat, fat bass pad; Cello on the Lead for you to play.</p>
+      <audio controls preload="none" src="audio/night-rider.mp3"></audio><a class="dl" href="audio/night-rider.mp3" download>Download the MP3</a></div>
+  </div>
+  <p class="small">The recordings include the taiko samples, so they are under CC BY-SA 4.0 like them (<a href="TAIKO-ATTRIBUTION.txt">attribution</a>).</p>
+</section>
+
+<h2>Three ways in</h2>
+<div class="ways">
+  <div class="way" style="--c: var(--yellow)"><h3>Play</h3><p>The FM-1's panel in your browser, running NightClaw's own code: the knobs,
+    buttons, keys and screen. A MIDI keyboard can play the Lead, and you can record what you play to MP3, FLAC or WAV.</p><a class="btn" href="play/">Play</a></div>
+  <div class="way" style="--c: var(--red)"><h3>Install</h3><p>Connect the FM-1 by USB, open the installer in Chrome or Edge and press Install. The page
+    checks the file before it writes it and explains how to put M-VAVE's firmware back.</p><a class="btn alt" href="install/">Install</a></div>
+  <div class="way" style="--c: var(--violet)"><h3>Learn</h3><p>The guide covers every button, page and knob, with the screens as the
+    firmware draws them, and how saving, effects and Performance work.</p><a class="btn alt" href="guide/">Guide</a></div>
+</div>
+
+<footer>
+  <p>NightClaw @VERSION@ is free software under the GNU General Public License, version 3 only: <a href="LICENSE.txt">LICENSE</a>,
+    <a href="LICENSING.md">LICENSING.md</a>, <a href="source/nightclaw-@VERSION@-source.tar.gz">the complete source</a>. It is built on
+    <a href="https://github.com/FartyPants/fm1-nachtfahrt">NACHTFAHRT</a>, <a href="https://github.com/sbegueria/fm1-dub">DUB-1</a> and
+    <a href="https://github.com/charlesvestal/fm1-amb">AMB-1</a>, on Felucca by Leo Kuroshita, Hügelton Instruments, by way of X0X and FoMni,
+    with sounds from PALEOTONE.</p>
+  <p>Taiko samples: CC BY-SA 4.0 (<a href="TAIKO-ATTRIBUTION.txt">attribution</a>). Fonts: Clayborn by Frank Baranowski and Barlow Semi
+    Condensed, SIL OFL 1.1 (<a href="assets/Clayborn-LICENSE.txt">Clayborn</a>, <a href="assets/Barlow-OFL.txt">Barlow</a>). The browser version's recording encoders: <a href="play/licenses/README.txt">their licences</a>.</p>
+  <p>M-VAVE and FM-1 are trademarks of their respective owners. NightClaw is not affiliated with or endorsed by M-VAVE.
+    Custom firmware is used at your own risk.</p>
+</footer>
+</main>
+</body>
+</html>

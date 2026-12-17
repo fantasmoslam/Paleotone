@@ -1,0 +1,85 @@
+# NightClaw's site: the guide's screens, drawn by the firmware on the host (host/amb_host.c), RAPTOR NIGHT playing.
+# web/nightclaw/site/make_assets.py runs it at the commit the site installs and makes them 2x PNGs in guide/.
+splash 0
+shot title.png
+wait 6000
+turn PRESET 2
+wait 6000
+shot home.png
+turn SELECT 2
+wait 600
+shot home-lead.png
+turn SELECT 3
+wait 600
+shot home-skin.png
+turn SELECT 1
+wait 600
+shot home-calls.png
+turn SELECT 3
+wait 600
+tap HOME
+wait 600
+shot motion.png
+tap HOME
+wait 600
+shot key.png
+tap ENV
+wait 600
+shot drone.png
+tap ARP
+wait 600
+shot seq.png
+tap LFO
+wait 600
+shot lead.png
+tap LFO
+wait 600
+shot lead-sound.png
+tap SEQ
+wait 600
+shot seq2.png
+tap SEQ
+wait 600
+tap SEQ
+wait 600
+shot pattern.png
+tap FX
+wait 600
+shot space.png
+tap SAVE
+wait 600
+shot atmos.png
+tap SAVE
+wait 600
+tap SAVE
+wait 600
+tap SAVE
+wait 600
+shot skin.png
+tap SAVE
+wait 600
+shot calls.png
+tap GLO
+wait 600
+shot setup.png
+tap GLO
+wait 600
+shot arc.png
+tap EDIT
+wait 600
+shot chords.png
+tap SEL
+wait 600
+shot perform.png
+tap HOME
+wait 600
+press REC
+wait 800
+shot effects.png
+release REC
+wait 300
+tap REC
+wait 1500
+shot hold.png
+tap REC
+wait 300

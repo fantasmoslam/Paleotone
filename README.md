@@ -8,9 +8,7 @@ A generative dinosaur synth with resonant taiko drums, western/tribal scenes, se
 
 ## Play in your browser
 
-The [NightClaw browser player](https://fantasmoslam.github.io/Paleotone/nightclaw/) is a clickable physical FM-1 panel, following Paleotone’s emulator: knobs, buttons, touch keys and the live firmware screen. Its [separate visual guide](https://fantasmoslam.github.io/Paleotone/nightclaw/guide.html) covers the instrument in nine illustrated chapters. See [browser build and validation](docs/NIGHTCLAW-BROWSER.md). The project page is published on GitHub Pages.
-
-The [tablet / fullscreen view](https://fantasmoslam.github.io/Paleotone/nightclaw/?view=tablet) fills the viewport with larger controls and the live screen, without the FM-1 casing.
+[NightClaw's site](https://fantasmoslam.github.io/NIghtClaw-FM1-Installer/) has the browser version (`play/`: the FM-1 panel running this firmware, with MIDI in and recording; `?view=tablet` for the tablet view), the guide (`guide/`), a minute of seven scenes, and the web installer (`install/`). All of it is built from the installed commit by `tools/make_nightclaw_site.py`. See [the site and the browser version](docs/NIGHTCLAW-BROWSER.md).
 
 ## Play
 
