@@ -1,11 +1,7 @@
 # Building SLOOP Pro (and SLOOP)
 
-SLOOP Pro is SLOOP's SMK-37 build. On Windows, `INSTALL-SLOOP-PRO.bat` builds the three SLOOP Pro packages in WSL
-(`build-sloop-pro.ps1`: `SLOOP_WSL_DISTRO`, `SLOOP_TOOLCHAIN`, `SLOOP_SDK`, defaults as SLOOP's own script; the SDK
-files are taken from `build\deps\ac79` here or in a `sloop-fm1` folder next to this one), writes them with their
-SHA-256 to `build\release\`, and opens the installer on <http://localhost:8767/webapp/installer/>. On Linux or
-WSL: `tools/build_pro.sh` (the three packages, the site in `build/sloop-pro-site/`, then the FM-1 reference build
-for the tests).
+SLOOP Pro is SLOOP's SMK-37 build. On Linux or WSL: `tools/build_pro.sh` (the three packages, the site in
+`build/sloop-pro-site/`, then the FM-1 reference build for the tests).
 
 | Package | Model | Identity |
 | --- | --- | --- |
@@ -22,14 +18,6 @@ The build makes three files in `build/`:
 | `felucca.bin` | the firmware app |
 | `loader/ota.bin` | the update loader |
 | `felucca.fwsc` | the installable package (app + loader) |
-
-## Windows (WSL)
-
-`INSTALL-SLOOP.bat` builds in a WSL distribution and opens the installer on
-`http://localhost:8766/webapp/installer/`. It needs Python 3 with Pillow on Windows, a WSL
-distribution with the JieLi toolchain, and the three SDK files (below) in `build/deps/ac79`.
-Set `SLOOP_WSL_DISTRO` (default `Ubuntu`) and `SLOOP_TOOLCHAIN` (a Linux path, default
-`/root/.jieli/toolchain`) if yours differ.
 
 ## Prerequisites (macOS)
 
@@ -142,8 +130,7 @@ The standalone downloaded HTML editor does not include the WASM asset.
 
 ## Install
 
-SLOOP Pro on Windows: `INSTALL-SLOOP-PRO.bat` builds and opens the web installer (Chrome or Edge). The `.fwsc` of
-each release is on the GitHub releases page. SLOOP Pro's site: `python3 web/make_site.py --pro X.Y OUT
+The `.fwsc` of each release is on the GitHub releases page. SLOOP Pro's site: `python3 web/make_site.py --pro X.Y OUT
 sloop-pro.fwsc sloop-pro-elite.fwsc sloop-pro-mke.fwsc`.
 
 From the command line (needs `pip3 install mido python-rtmidi`):
