@@ -344,7 +344,7 @@ UI_SMALL static void layer_key(uint32_t layer, uint32_t k, uint32_t down)
     }
     switch (layer) {
     case LY_STEP:
-        if (w < 0 && is_drum(TSEL)) {                   /* (2.7.1) the drum track: a black key picks the sound, unheard */
+        if (w < 0 && is_drum(TSEL)) {                   /* (2.7.1) the drum track: a black key picks the sound, heard */
             int32_t b = drum_black_of(k);
             if (b >= 0)
                 drum_black_pick((uint32_t)b);
@@ -1084,13 +1084,16 @@ UI_SMALL static void layer_screen_draw(void)
     }
 }
 
-/* HOLD to confirm: a ring fills while REC (clear the track) or SAVE (save the project) is held */
+/* HOLD to confirm: a ring fills while REC (clear the track) or SAVE (save the project) is held; (2.8.5) REC held on
+ * after the track: a second fill clears every track */
 #define HOLD_CLEAR_MS 1300u                             /* after the 0.7 s that make REC a hold */
+#define HOLD_ALL_MS 1500u                               /* (2.8.5) after the track: every track */
 #define HOLD_SAVE_MS 1000u
 UI_SMALL static void hold_screen_draw(void)
 {
     static uint32_t cache;
-    uint32_t span = ui.hold_kind == 1u ? HOLD_CLEAR_MS : HOLD_SAVE_MS, el = fm1_ms - ui.hold_t0;
+    uint32_t clr = ui.hold_kind == 1u || ui.hold_kind == 3u, all = ui.hold_kind == 3u;
+    uint32_t span = all ? HOLD_ALL_MS : clr ? HOLD_CLEAR_MS : HOLD_SAVE_MS, el = fm1_ms - ui.hold_t0;
     int32_t ratio = el >= span ? 1000 : (int32_t)(el * 1000u / span);
     uint32_t sig = ui.hold_kind * 7u + (uint32_t)ratio / 20u + ui.hold_trk * 131u;
     char b[24];
@@ -1104,15 +1107,15 @@ UI_SMALL static void hold_screen_draw(void)
     cache = sig;
     cv_begin(240, 124, C_BLACK);
     {
-        const char *hk = ui.hold_kind == 1u ? "clear" : "save";
+        const char *hk = all ? "clear all" : clr ? "clear" : "save";
         int32_t hw = text_w(&FONT_L, hk) + 24;
-        st_tab(120 - hw / 2, 2, hw, 30, hk, &FONT_L, ui.hold_kind == 1u ? TE_RED : C_WHITE, C_BLACK);
+        st_tab(120 - hw / 2, 2, hw, 30, hk, &FONT_L, clr ? TE_RED : C_WHITE, C_BLACK);
     }
     {   /* PALEOTONE STRATA: ten layers of rock laid down from the bottom up as the hold goes on (each a little
          * wider or narrower than the one under it) */
         static const uint8_t LW[10] = {150, 134, 144, 126, 138, 118, 130, 112, 122, 104};
         int32_t q, lit = ratio * 10 / 1000;
-        uint16_t c = ui.hold_kind == 1u ? TE_RED : C_WHITE;
+        uint16_t c = clr ? TE_RED : C_WHITE;
         for (q = 0; q < 10; q++) {
             int32_t w = LW[q], y = 112 - q * 8;
             cv_slab(120 - w / 2, y, w, 6, 2, q < lit ? c : TE_G2);
@@ -1122,7 +1125,10 @@ UI_SMALL static void hold_screen_draw(void)
     }
     cv_blit(0, 20);
     cv_begin(240, 60, C_BLACK);
-    if (ui.hold_kind == 1u) {
+    if (all) {
+        str_cpy(b, "track 1 cleared", sizeof b);
+        b[6] = (char)('1' + ui.hold_trk);
+    } else if (clr) {
         str_cpy(b, "track 1", sizeof b);
         b[6] = (char)('1' + ui.hold_trk);
     } else {
@@ -1130,6 +1136,6 @@ UI_SMALL static void hold_screen_draw(void)
         b[8] = (char)('A' - 1 + clamp(song.g[G_SLOT], 1, 4));
     }
     te_text_cw(120, 6, b, TE_G4, 236);
-    te_text_cw(120, 34, "keep holding", TE_G3, 236);
+    te_text_cw(120, 34, all ? "hold on: every track" : "keep holding", TE_G3, 236);
     cv_blit(0, 160);
 }

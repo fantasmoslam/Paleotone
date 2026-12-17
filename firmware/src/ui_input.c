@@ -279,7 +279,7 @@ UI_SMALL static void ui_leds(void)
     led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !song.rec && ft_on) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
     led_put(nl, panel.btn[B_REC], song.rec != 0u || ft_on || (rec_wait && ((fm1_ms / 125u) & 1u)) ||
-                                     (ui.hold_kind == 1u && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
+                                     ((ui.hold_kind & 1u) && ((fm1_ms / 60u) & 1u)));   /* blinks: armed; fast: clearing */
     if (ui.layer == LY_FX) {                       /* FX: OCT- / OCT+ lit while REV / ECHO THROW (2.6) */
         led_put(nl, panel.btn[B_OCTDN], ((thr_req | thr_ed) & 1u) != 0u);
         led_put(nl, panel.btn[B_OCTUP], ((thr_req | thr_ed) & 2u) != 0u);
@@ -1239,6 +1239,11 @@ UI_SMALL static void layer_tap(uint32_t layer)
         break;
     case LY_ERASE:
     case LY_STEP:
+        if (on_drum_page() && layer == LY_STEP && drum_page == 2u) {
+            drum_pattern_open();                          /* (2.8.5) SEQ: GRID -> KIT -> SOUND -> PATTERN (the loop's
+                                                           * length) -> GRID */
+            break;
+        }
         if (on_drum_page()) {                             /* DRUMS: GRID -> KIT -> SOUND (2.7) */
             drum_page = (uint8_t)((drum_page + 1u) % 3u);
             ui.force = 1;
@@ -1481,6 +1486,8 @@ UI_SMALL static void rec_knobs(void)
 
 /* REC: acts on the press (no lag). Held 0.7 s the press is undone and a ring fills: held on to the
  * end, the selected track is cleared (EDIT + OCT- brings it back); let go before, nothing happens.
+ * (2.8.5) Held on after that, a second fill: every track's pattern is cleared, the sounds stay (a blank song to start
+ * from; TOOLS > NEW also sets the sounds back). Let go before: only the track.
  * (SAVE is the SONG layer: ui_layers.c; tapped, layer_tap) */
 UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
 {
@@ -1519,11 +1526,31 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
         fm1_irq_on();
         b[0] = (char)('1' + ui.hold_trk);
         ui_say("TRACK ", b);
+        ui.hold_kind = 3;                                 /* (2.8.5) held on: every track */
+        ui.hold_t0 = now_ms;
+        ui.force = 1;
+    }
+    if (ui.hold_kind == 3u && rec_down && now_ms - ui.hold_t0 >= HOLD_ALL_MS) {
+        uint32_t i;
+        for (i = 0; i < NTRK; i++) {
+            track_t *t = &trk[i];
+            undo_mark(t, (undo_sess += 4u) | 3u);
+            fm1_irq_off();
+            track_defaults_steps(t);
+            t->nheld = 0;
+            t->arp_phys = 0;
+            fm1_irq_on();
+        }
+        ui_message("ALL TRACKS CLEARED");
         ui.hold_kind = 0;
         rec_on = 0;                                       /* (until REC is up: nothing more) */
         ui.force = 1;
     }
     if (!rec_down) {
+        if (ui.hold_kind == 3u) {
+            ui.hold_kind = 0;                             /* let go after the track: only the track */
+            ui.force = 1;
+        }
         if (ui.hold_kind == 1u) {
             ui.hold_kind = 0;                             /* let go before the end: nothing */
             ui.force = 1;
@@ -1872,7 +1899,13 @@ UI_SMALL static void ui_input(void)
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
-    if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
+    if ((s = panel_enc(EN_SELECT)) < 0 && !rec_wait && !ft_on && on_drum_pattern()) {   /* (2.8.5) the drums' PATTERN:
+                                                     * SELECT back is their SOUND page (NOTES is the synths') */
+        studio_open(SC_DRUM);
+        drum_page = 2;
+        s = 0;
+    }
+    if (s != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */

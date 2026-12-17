@@ -9,8 +9,9 @@
 static uint8_t drum_page, drum_cursor;   /* drum_page: 0 GRID, 1 KIT, 2 SOUND (2.7: a sound's TUNE, DECAY) */
 #define drum_lane pen_lane                 /* (2.7.1) one drum sound picked everywhere: the GRID, SOUND, the SEQ layer, a pad
                                             * played (seq.c pen_lane) */
-/* (2.7.1) the black keys pick the drum sound on the GRID page and in the SEQ layer (the pages: OCT- / OCT+), never heard;
- * the same key again: the other sound of its pair. F#3 .. F#5: KICK / KICK 2, SNARE / SNARE 2, RIM, CLAP, HAT / PEDAL,
+/* (2.7.1) the black keys pick the drum sound on the GRID page and in the SEQ layer (the pages: OCT- / OCT+); 2.8.5: heard
+ * as it is picked (KICK, KICK 2, SNARE 2: which is which, by ear; before, silent); the same key again: the other sound of
+ * its pair. F#3 .. F#5: KICK / KICK 2, SNARE / SNARE 2, RIM, CLAP, HAT / PEDAL,
  * OPEN HAT, LOW TOM / HI TOM, CRASH, RIDE, SHAKER / CONGA, COWBELL */
 static const uint8_t DRUM_BLACK[11][2] = {{0, 1}, {2, 8}, {7, 7}, {3, 3}, {4, 6}, {5, 5}, {9, 10}, {11, 11}, {12, 12},
                                           {13, 14}, {15, 15}};
@@ -34,6 +35,7 @@ UI_SMALL static void drum_black_pick(uint32_t b)          /* black key b: its so
 {
     const uint8_t *g = DRUM_BLACK[b % 11u];
     pen_lane = pen_lane == g[0] && g[1] != g[0] ? g[1] : g[0];
+    audition_lane(pen_lane);                              /* (a key pressed: heard, whatever DRUM PREVIEW says) */
     ui_say("SOUND ", LANE_NAME[pen_lane]);
     ui.force = 1;
 }
@@ -188,6 +190,29 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
         }
     }
     cv_blit(0, (uint32_t)y0);
+}
+
+/* (2.8.5) SEQ after SOUND: the PATTERN page (LENGTH, DIV, SWING, GATE), the drums' loop length. Before, SEQ only went
+ * round GRID, KIT, SOUND on the drum track and PATTERN was reached by ALGO from a synth track. SEQ there: the GRID again */
+UI_SMALL static void drum_pattern_open(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == FAM_SEQ && PAGES[i].graph == GR_STEPS) {
+            drum_page = 0;                              /* (back from it: the GRID) */
+            ui.sheet = 0;
+            ui.msg_t = 0;
+            ui.home = 0;
+            ui.page = (uint8_t)i;
+            ui.fam_last[FAM_SEQ] = (uint8_t)i;
+            page_entered();
+            ui.force = 1;
+            return;
+        }
+}
+UI_SMALL static int on_drum_pattern(void)
+{
+    return !ui.home && is_drum(TSEL) && cur_page()->fam == FAM_SEQ && cur_page()->graph == GR_STEPS;
 }
 
 UI_SMALL static void studio_open(uint32_t scope)
@@ -740,6 +765,9 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             if (ft_owns_press()) ;
             else if (!song.playing && arrangement_enabled && !arr_valid(&arrangement, arrangement_ready())) ui_message("EMPTY SECTION: REC");
             else transport_req = song.playing ? 2 : 1;
+        } else if (b == B_SEQ && drum_page == 2u) {
+            drum_pattern_open();                          /* (2.8.5) SOUND -> PATTERN */
+            return;
         } else if (b == B_SEQ || b == B_EDIT) {
             drum_page = (uint8_t)((drum_page + 1u) % 3u);   /* GRID -> KIT -> SOUND (2.7) */
             ui.msg_t = 0;
@@ -749,7 +777,11 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_SELECT)) && (uint32_t)clamp((int32_t)drum_page + s, 0, 2) != drum_page) {   /* SELECT: grid <-
+    if ((s = panel_enc(EN_SELECT)) && drum_page == 2u && s > 0) {   /* (2.8.5) SELECT on past SOUND: PATTERN */
+        drum_pattern_open();
+        return;
+    }
+    if (s && (uint32_t)clamp((int32_t)drum_page + s, 0, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
         drum_page = (uint8_t)clamp((int32_t)drum_page + s, 0, 2);
         ui.msg_t = 0;
