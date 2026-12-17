@@ -82,54 +82,49 @@ UI_SMALL static void draw_head(void)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_TOP, C_BLACK);
-    /* RAPTOR (the owner: everything larger): the header's text twice as big, in H_TOP rows */
-    if (ui.msg_t) {                                   /* a message: 2x if it fits, else as before */
-        if (text_w(&FONT_L, ui.msg) <= 232)          /* (FONT_L: the 2x font, Clayborn on the FM-1) */
-            text_k(4, -2, ui.msg, C_HI, 2u);
-#ifdef PALEO_CLAYBORN
-        else if (text_w(&FONT_M, ui.msg) <= 232)
-            cv_text(4, 1, &FONT_M, ui.msg, C_HI);
-#endif
-        else
-            cv_text(4, 6, &FONT_S, ui.msg, C_HI);
+    /* PALEOTONE STRATA: the track's tab at the left (its number on a slab of its colour), the BPM large in bone, the
+     * transport, the octave; the battery as three segments at the right; a survey rule under it. A message: an ochre
+     * slab over the whole bar, its text as big as it fits */
+    if (ui.msg_t) {
+        cv_slab(0, 1, 240, H_TOP - 3, 6, C_HI);
+        text_big_c(120, H_TOP / 2 - 1, ui.msg, C_BLACK, 228);
         cv_blit(0, Y_HEAD);
         return;
     }
-    if (song.playing) {                               /* > play, square stop: 16 px */
-        for (i = 0; i < 8u; i++)
-            cv_rect(4 + (int32_t)i * 2, 6 + (int32_t)i, 2, 16 - 2 * (int32_t)i, C_WHITE);
-    } else {
-        cv_rect(4, 7, 14, 14, C_HI);
-    }
-    if (rec)                                          /* recording armed: red = this track, gray = another */
-        te_disc(28, 14, 6, rec == 2u ? TE_RED : C_GRAY);
+    b[0] = (char)('1' + song.sel);                    /* the selected track: its number on its colour */
+    b[1] = 0;
+    st_tab(2, 1, 30, H_TOP - 4, b, &FONT_L, TE_COL[TSLOT(song.sel)], C_BLACK);
     fmt_int(b, song.g[G_BPM]);
-    x = text_k(40, -2, b, ui.bpm_t ? C_WHITE : C_HI, 2u);   /* the BPM (white while SELECT turns it) */
+    x = st_text_m(40, 12, &FONT_L, b, ui.bpm_t ? C_WHITE : C_AMB);   /* the BPM (the accent while SELECT turns it) */
+    cv_text(x + 3, 9, &FONT_S, "BPM", C_GRAY);
+    x += 3 + text_w(&FONT_S, "BPM") + 8;
+    if (song.playing) {                               /* > play, a square stop */
+        for (i = 0; i < 7u; i++)
+            cv_rect(x + (int32_t)i * 2, 6 + (int32_t)i, 2, 14 - 2 * (int32_t)i, C_WHITE);
+    } else {
+        cv_slab(x, 7, 12, 12, 3, C_DIM);
+    }
+    x += 18;
+    if (rec)                                          /* recording armed: red = this track, gray = another */
+        te_disc(x + 6, 13, 6, rec == 2u ? TE_RED : C_GRAY), x += 18;
     if (mlu.on) {                                     /* MIDI LEARN on (2.6, GLO + F#3): in the octave's place */
-        cv_text(x + 8, 6, &FONT_S, "LEARN", C_AMB);
+        cv_text(x, 6, &FONT_S, "LEARN", C_HI);
     } else if (song.octave) {
         str_cpy(b, song.octave > 0 ? "+" : "", 4);
         fmt_int(b + str_len(b), song.octave);
-        cv_text(x + 8, 9, &FONT_S, "OCT", C_GRAY);
-        text_k(x + 36, -2, b, C_HI, 2u);
+        cv_text(x, 9, &FONT_S, "OCT", C_GRAY);
+        st_text_m(x + text_w(&FONT_S, "OCT") + 3, 12, &FONT_L, b, C_HI);
     }
-    b[0] = (char)('1' + song.sel);                    /* the selected track: its number in its colour */
-    b[1] = 0;
-    cv_rect(170, 2, 24, 24, TE_COL[TSLOT(song.sel)]);
-    text_k(174, -2, b, C_BLACK, 2u);
-    {   /* battery, 3 bars, 2x; USB when a host is there: a dot */
-        int32_t lvl = batt_shown(), k;
-        int32_t bx = 236 - 30;
-        cv_rect(bx, 7, 27, 2, C_GRAY);
-        cv_rect(bx, 19, 27, 2, C_GRAY);
-        cv_rect(bx, 7, 2, 14, C_GRAY);
-        cv_rect(bx + 25, 7, 2, 14, C_GRAY);
-        cv_rect(bx + 27, 11, 3, 6, C_GRAY);
-        for (k = 0; k < lvl; k++)
-            cv_rect(bx + 4 + k * 7, 11, 5, 6, lvl == 1 && batt_level() <= 1 ? C_WHITE : C_HI);
+    {   /* battery: three segments in a cut frame; USB when a host is there: a diamond */
+        int32_t lvl = batt_shown(), k, bx = 206;
+        cv_slab_edge(bx, 6, 32, 15, 3, C_DIM);
+        for (k = 0; k < 3; k++)
+            cv_rect(bx + 4 + k * 8, 9, 6, 9, k < lvl ? (lvl == 1 && batt_level() <= 1 ? TE_RED : C_HI) : C_LINE);
         if (usb.config && !usb.suspended)
-            cv_rect(bx - 8, 12, 4, 4, C_DIM);
+            for (k = 0; k < 4; k++)
+                cv_rect(bx - 10 + 3 - k, 10 + k, 1 + 2 * k, 1, C_GRAY), cv_rect(bx - 10 + 3 - k, 17 - k, 1 + 2 * k, 1, C_GRAY);
     }
+    cv_dots(0, H_TOP - 1, 240, C_DIM);
     cv_blit(0, Y_HEAD);
 }
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only
@@ -142,10 +137,9 @@ UI_SMALL static void draw_frame(void)
     lcd_fill(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH, C_BLACK);
     for (i = 0; i < 4u; i++)                            /* left inset of each column */
         lcd_fill(i * 60u, Y_LABEL, 4, Y_SEP_END - Y_LABEL, C_BLACK);
-    lcd_fill(0, H_TOP, 240, 1, C_LINE);
-    lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
-    for (i = 1; i < 4u; i++)
-        lcd_fill(i * 60u - 1u, H_TOP + 4, 1, Y_SEP_END - H_TOP - 4, C_LINE);
+    for (i = 1; i < 4u; i++)                            /* PALEOTONE STRATA: the columns' seams, dotted */
+        for (uint32_t y = H_TOP + 6; y < Y_SEP_END; y += 2)
+            lcd_fill(i * 60u - 1u, y, 1, 1, C_LINE);
 }
 
 /* one column: [icon] LABEL / value unit / gauge, redrawn only when it changed.
@@ -214,13 +208,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
         cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     }
-    if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
-        int32_t gy = Y_GAUGE - Y_LABEL;
-        fx = ratio * gw / 1000;
-        cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : KN_DIM[c & 3u]);
-        cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
-    }
+    (void)fx;
+    if (ratio >= 0)                                     /* PALEOTONE STRATA: the gauge in segments */
+        st_gauge(0, Y_GAUGE - Y_LABEL - 1, gw + 2, 5, ratio, vc == C_DIM ? C_DIM : vc, C_LINE);
     cv_blit(c * 60u + 4u, Y_LABEL);
 }
 
@@ -282,16 +272,17 @@ UI_SMALL static void graph_steps(const track_t *t, uint16_t c)
         const step_t *st = &t->step[i];
         if (i >= len)
             continue;
+        /* PALEOTONE STRATA: a note a slab, a TIE a low one, an empty step a seam; an accent a cap in bone */
         if (step_on(st))
-            cv_rect(x, y, 1, 14, c);
+            cv_slab(x - 4, y, 10, 14, 2, c);
         else if (st->time == ST_TIE)
-            cv_rect(x, y + 6, 1, 8, C_DIM);
+            cv_rect(x - 4, y + 8, 10, 6, C_DIM);
         else
-            cv_rect(x, y + 13, 1, 1, C_DIM);
+            cv_rect(x - 4, y + 12, 10, 2, C_LINE);
         if (st->flags & SF_ACCENT)
-            cv_rect(x - 1, y - 2, 3, 1, c);
+            cv_rect(x - 4, y - 3, 10, 2, C_AMB);
         if ((song.playing && i == t->seq_idx) || i == ui.cursor)
-            cv_rect(x - 1, y + 16, 3, 3, C_WHITE);
+            cv_rect(x - 4, y + 16, 10, 3, C_WHITE);
     }
 }
 /* STEP page: the cursor's 16-step bank as a little piano roll */
@@ -526,12 +517,14 @@ UI_SMALL static void graph_browse(void)
             str_cpy(tag, preset_kind(n), sizeof tag);
             str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
         }
-        if (sel) {
-            cv_text(4, y + 12, &FONT_S, tag, C_GRAY);
-            text_k(44, y, nm, C_WHITE, 2u);
+        if (sel) {                                       /* PALEOTONE STRATA: on a band, its kind on a tab */
+            cv_slab(0, y - 3, 240, 36, 7, TE_G1);
+            cv_rect(0, y + 4, 2, 22, C_WHITE);
+            st_tab(5, y + 7, 38, 17, tag, &FONT_S, C_HI, C_BLACK);
+            st_text_m(50, y + 15, &FONT_L, nm, C_WHITE);
             continue;
         }
-        cv_text(14, y, &FONT_S, tag, C_DIM);
+        cv_text(10, y, &FONT_S, tag, C_DIM);
         cv_text(54, y, &FONT_S, nm, C_GRAY);
     }
 }
@@ -776,70 +769,59 @@ UI_SMALL static void graph_scope(uint16_t c)
 #define TEXT_KW(s, k) (text_w(&FONT_S, (s)) * (int32_t)(k))
 #endif
 
-/* RAPTOR: a page's four values large, a 2 x 2 grid from under the header to the footer (the owner: as big as the
- * screen takes). A cell: the label (2x, the knob's colour), the value (3x where it fits with its unit, else 2x, else
- * 1x), the unit beside it, a 12 px gauge. One value alone: 4x in the middle */
+/* PALEOTONE STRATA: a page's four values as four bands of rock, one a knob, top to bottom as KNOB 1..4 (the bands
+ * alternate dark and darker): the knob's number on a chip, its name, its gauge in segments under the name, and the
+ * value as large as it fits (4x, 3x, 2x), right-aligned with its unit. The knob just turned: its chip and name in the
+ * accent, a bar down its left edge. One value alone: its name on a tab, the value 4x in the middle, a wide gauge */
+#define ST_ROW (H_BIG / 4)
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
     for (c = 0; c < 4u; c++)
         n += ui.big_l[c][0] != 0;
-    if (n > 1u) {
-        cv_rect(119, 2, 2, H_BIG - 4, C_LINE);
-        cv_rect(2, H_BIG / 2 - 1, 236, 2, C_LINE);
-    }
     for (c = 0; c < 4u; c++) {
-        const int32_t CW = 110;                         /* a cell's width for text */
-        int32_t x0 = c & 1u ? 126 : 4, y0 = c & 2u ? (int32_t)H_BIG / 2 + 2 : 0, x, r = ui.big_r[c];
-        int32_t uw = ui.big_u[c][0] ? text_w(&FONT_S, ui.big_u[c]) + 3 : 0, lk, vk, vh;
-        uint16_t vc = ui.big_c[c] == C_DIM ? C_DIM : C_BIGV, kc = KN_COL[c & 3u];
+        int32_t y0 = (int32_t)c * ST_ROW, x, r = ui.big_r[c], vk, xv, gw;
+        int32_t uw = ui.big_u[c][0] ? text_w(&FONT_S, ui.big_u[c]) + 3 : 0;
+        int hot = ui.big_c[c] == C_WHITE;
+        uint16_t vc = ui.big_c[c] == C_DIM ? C_DIM : C_BIGV, kc = hot ? C_WHITE : KN_COL[c & 3u];
         const char *v = ui.big_v[c];
-        if (!ui.big_l[c][0])
-            continue;
-        if (n == 1u) {                                  /* one value: in the middle, 4x (or less) */
-            for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > 228; vk--)
-                ;
-            lk = TEXT_KW(ui.big_l[c], 2) <= 228 ? 2 : 1;
-#ifdef PALEO_CLAYBORN
-            if (TEXT_KW(ui.big_l[c], 3) <= 228)
-                lk = 3;                                 /* PALEOTONE: the label bigger too */
-#endif
-            x0 = (240 - TEXT_KW(ui.big_l[c], lk)) / 2;
-            text_k(x0, (int32_t)H_BIG / 2 - 16 * vk / 2 - 16 * lk - 2, ui.big_l[c], kc, (uint32_t)lk);
-            x0 = (240 - TEXT_KW(v, vk) - uw) / 2;
-            x = text_k(x0, (int32_t)H_BIG / 2 - 16 * vk / 2, v, vc, (uint32_t)vk);
-            if (uw)
-                cv_text(x + 3, (int32_t)H_BIG / 2 + 16 * vk / 2 - 16 - 2 * vk, &FONT_S, ui.big_u[c], C_GRAY);
-            if (r >= 0) {
-                cv_rect(20, (int32_t)H_BIG / 2 + 16 * vk / 2 + 4, 200, 12, TE_G1);
-                cv_rect(20, (int32_t)H_BIG / 2 + 16 * vk / 2 + 4, (r > 1000 ? 1000 : r) * 200 / 1000, 12,
-                        vc == C_DIM ? TE_G3 : kc);
+        char kn[2] = {(char)('1' + c), 0};
+        if (n == 1u) {
+            if (!ui.big_l[c][0])
+                continue;
+            {   /* one value: in the middle, 4x (or less) */
+                int32_t lw = text_w(&FONT_M, ui.big_l[c]) + 34, cy = (int32_t)H_BIG / 2 + 10;
+                st_tab(120 - lw / 2, 14, lw, 26, ui.big_l[c], &FONT_M, kc, C_BLACK);
+                for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > 228; vk--)
+                    ;
+                x = text_k((240 - TEXT_KW(v, vk) - uw) / 2, cy + 18 - 12 * vk, v, vc, (uint32_t)vk);
+                if (uw)
+                    cv_text(x + 3, cy + 18 - 12, &FONT_S, ui.big_u[c], C_GRAY);
+                st_gauge(20, cy + 28, 202, 10, r, vc == C_DIM ? C_DIM : kc, TE_G2);
             }
             continue;
         }
-#ifdef PALEO_CLAYBORN
-        /* PALEOTONE (bigger): the label at 3x where it fits, the value at 4x; Clayborn's capitals sit on row 12k of
-         * the 16k cell, 9k tall: the label's from row 2 of the cell, the value's ending on row 70, over the gauge */
-        lk = TEXT_KW(ui.big_l[c], 3) <= CW ? 3 : TEXT_KW(ui.big_l[c], 2) <= CW ? 2 : 1;
-        text_k(x0, y0 + 2 - 3 * lk, ui.big_l[c], kc, (uint32_t)lk);
-        for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > CW; vk--)
-            ;
-        (void)vh;
-        x = text_k(x0, y0 + 70 - 12 * vk, v, vc, (uint32_t)vk);
-#else
-        lk = TEXT_KW(ui.big_l[c], 2) <= CW ? 2 : 1;
-        text_k(x0, y0 + (lk == 2 ? -3 : 4), ui.big_l[c], kc, (uint32_t)lk);   /* (the capitals' top rows: 2..) */
-        for (vk = 3; vk > 1 && TEXT_KW(v, vk) + uw > CW; vk--)
-            ;
-        vh = 16 * vk;                                   /* the value's cell: its capitals end ~3/4 down */
-        x = text_k(x0, y0 + 70 - 2 - vh * 13 / 16, v, vc, (uint32_t)vk);
-#endif
-        if (uw && x + uw <= x0 + CW + 4)
-            cv_text(x + 3, y0 + 70 - 2 - 13, &FONT_S, ui.big_u[c], C_GRAY);
-        if (r >= 0) {                                   /* the gauge: 12 px, the knob's colour */
-            cv_rect(x0, y0 + 72, CW, 12, TE_G1);
-            cv_rect(x0, y0 + 72, (r > 1000 ? 1000 : r) * CW / 1000, 12, vc == C_DIM ? TE_G3 : kc);
+        if (c & 1u)
+            cv_rect(0, y0, 240, ST_ROW, TE_G1);         /* the darker bands */
+        if (!ui.big_l[c][0]) {
+            cv_dots(26, y0 + ST_ROW / 2, 80, C_LINE);
+            continue;
         }
+        if (hot)
+            cv_rect(0, y0 + 2, 2, ST_ROW - 4, C_WHITE);
+        st_tab(5, y0 + 4, 17, 17, kn, &FONT_S, kc, C_BLACK);
+        st_text_m(28, y0 + 13, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
+        for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > 136; vk--)
+            ;
+        xv = 236 - TEXT_KW(v, vk) - uw;
+        x = text_k(xv, y0 + ST_ROW - 3 - 12 * vk, v, vc, (uint32_t)vk);
+        if (uw)
+            cv_text(x + 3, y0 + ST_ROW - 3 - 12, &FONT_S, ui.big_u[c], C_GRAY);
+        gw = xv - 18;
+        if (gw > 102)
+            gw = 102;
+        if (r >= 0 && gw >= 22)                         /* the gauge, segments */
+            st_gauge(5, y0 + ST_ROW - 11, gw, 6, r, vc == C_DIM ? C_DIM : kc, c & 1u ? TE_G2 : C_LINE);
     }
 }
 #undef TEXT_KW
@@ -956,10 +938,11 @@ UI_SMALL static void draw_foot(void)
 {
     char s[48], pn[16], en[10], ti[20];
     const track_t *t = TSEL;
-    uint32_t sig;
+    uint32_t sig, pk = 0, pnn = 0;
     const page_t *pg = cur_page();
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const char *ename = is_drum(t) ? "DRUM" : e->name;
+    uint16_t tc = TE_COL[TSLOT(song.sel)];
     int32_t x;
     pn[0] = 0;
     if (is_drum(t))
@@ -972,16 +955,10 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     } else if (mac_on) {
         str_cpy(ti, "MACROS", sizeof ti);               /* RAPTOR: KNOB BANK */
-    } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
-        uint32_t n, k = page_pos(&n);
+    } else {                                           /* the page's title, its place in its family as pips */
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
+        pk = page_pos(&pnn);
         str_cpy(ti, pt ? pt : pg->title, 10);
-        if (n > 1) {
-            str_cpy(ti + str_len(ti), " ", 4);
-            fmt_int(ti + str_len(ti), (int32_t)k);
-            str_cpy(ti + str_len(ti), "/", 4);
-            fmt_int(ti + str_len(ti), (int32_t)n);
-        }
     }
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
@@ -991,28 +968,36 @@ UI_SMALL static void draw_foot(void)
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
         uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u + pk * 1000003u + pnn * 7919u;
     }
     if (!ui.force && sig == ui.foot_sig)
         return;
     ui.foot_sig = sig;
     cv_begin(240, H_FOOT, C_BLACK);
-    /* RAPTOR (the owner: everything larger): row 1 the engine (icon, name) and the page, small; row 2 the sound's
-     * name twice as big, as wide as the screen. (SLOOP's 16 step bars went: the SEQ pages show the steps) */
-    x = 4;
+    /* PALEOTONE STRATA: a slab of the track's colour, dark, its top edge lit: the engine (its icon, its name in the
+     * track's colour) and the page's title with its pips (the page's place in its family) on the first row, the sound's
+     * name large on the second */
+    cv_slab(0, 0, 240, H_FOOT, 9, rgb565_scale(tc, 1u, 4u));
+    cv_rect(9, 0, 231, 2, tc);
+    x = 12;
     if (FELUCCA_ICONS) {
-        cv_icon(x, 1, engine_icon(ename), C_GRAY);
+        cv_icon(x, 5, engine_icon(ename), tc);
         x += 14;
     }
-    fit(en, ename, &FONT_S, 230 - text_w(&FONT_S, ti) - x);
-    cv_text(x, 0, &FONT_S, en, C_GRAY);
-    cv_text(236 - text_w(&FONT_S, ti), 0, &FONT_S, ti, C_HI);
+    {
+        int32_t pw = pnn > 1u ? (int32_t)pnn * 7 + 4 : 0, tw = text_w(&FONT_S, ti), k;
+        fit(en, ename, &FONT_S, 226 - pw - tw - x);
+        cv_text(x, 4, &FONT_S, en, tc);
+        cv_text(236 - pw - tw, 4, &FONT_S, ti, C_AMB);
+        for (k = 0; k < (int32_t)pnn && pnn > 1u; k++)  /* the pips: this page lit */
+            cv_slab(236 - pw + 4 + k * 7, 7, 5, 9, 2, k + 1 == (int32_t)pk ? C_AMB : rgb565_scale(tc, 1u, 2u));
+    }
     {
         char pf[16];
         str_cpy(pf, pn[0] ? pn : ename, sizeof pf);
-        while (pf[0] && text_w(&FONT_L, pf) > 232)     /* (FONT_L: the 2x font, Clayborn on the FM-1) */
+        while (pf[0] && text_w(&FONT_L, pf) > 226)     /* (FONT_L: the 2x font, Clayborn on the FM-1) */
             pf[str_len(pf) - 1u] = 0;
-        text_k(4, 9, pf, C_AMB, 2u);
+        st_text_m(10, 27, &FONT_L, pf, C_AMB);
     }
     cv_blit(0, Y_FOOT);
 }

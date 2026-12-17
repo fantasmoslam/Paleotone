@@ -68,10 +68,10 @@ UI_SMALL static void sloop_splash(void)
         const char *pv = FELUCCA_VERSION;
         if (pv[0] == 'P' && pv[1] == 'A' && pv[9] == ' ')
             pv += 10;                                   /* "PALEOTONE 2.8.4" -> "2.8.4" */
-        cv_begin(240, 36, C_BLACK);
-        cv_text(120 - text_w(&FONT_S, pv) / 2, 0, &FONT_S, pv, C_AMB);
-        cv_text(120 - text_w(&FONT_S, "on sloop + felucca") / 2, 18, &FONT_S, "on sloop + felucca", C_GRAY);
-        cv_blit(0, 198);
+        cv_begin(140, 32, C_BLACK);                     /* (STRATA: on the slab cut into the layers, x 42..198) */
+        cv_text(70 - text_w(&FONT_S, pv) / 2, 0, &FONT_S, pv, C_AMB);
+        cv_text(70 - text_w(&FONT_S, "on sloop + felucca") / 2, 16, &FONT_S, "on sloop + felucca", C_GRAY);
+        cv_blit(50, 204);
     }
     return;
 #endif

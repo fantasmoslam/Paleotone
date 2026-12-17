@@ -609,9 +609,13 @@ UI_SMALL static void tiles_draw(const tile_t *tl, uint32_t *cache)
             const tile_t *t = &tl[r * 4u + c];
             int32_t x = 2 + (int32_t)c * 60;
             uint32_t m;
-            cv_rect(x, 2, 56, 32, t->bg);
-            if (t->top)
-                cv_rect(x, 2, 56, 3, t->top);
+            /* PALEOTONE STRATA: a slab; what was its top band is a tag cut into its top right corner */
+            cv_slab(x, 2, 56, 32, 6, t->bg);
+            if (t->top) {
+                int32_t q;
+                for (q = 0; q < 11; q++)
+                    cv_rect(x + 45 + q, 2 + q, 11 - q, 1, t->top);
+            }
             te_text_cw(x + 28, 9, t->lab, t->fg, mw);
             for (m = 0; m < t->marks; m++)
                 cv_rect(x + 22 + (int32_t)m * 5, 27, 3, 3, t->fg);
@@ -651,9 +655,12 @@ UI_SMALL static void punch_tiles_draw(const tile_t *tl, uint32_t *cache)
         for (c = 0; c < 4u; c++) {                      /* the white keys */
             const tile_t *t = &tl[r * 4u + c];
             int32_t x = 2 + (int32_t)c * 60;
-            cv_rect(x, 19, 56, 17, t->bg);
-            if (t->top)
-                cv_rect(x, 19, 56, 2, t->top);
+            cv_slab(x, 19, 56, 17, 4, t->bg);
+            if (t->top) {
+                int32_t q;
+                for (q = 0; q < 7; q++)
+                    cv_rect(x + 49 + q, 19 + q, 7 - q, 1, t->top);
+            }
             te_text_c(x + 28, 20, t->lab, t->fg);
         }
         for (i = 16u; i < PUNCH_NFX; i++) {             /* the black keys of this row */
@@ -662,9 +669,9 @@ UI_SMALL static void punch_tiles_draw(const tile_t *tl, uint32_t *cache)
             if ((uint32_t)w / 4u != r)
                 continue;
             x = w % 4 < 3 ? 60 * (w % 4 + 1) - PT_BW / 2 : 238 - PT_BW;
+            cv_slab(x, 0, PT_BW, 17, 4, t->bg);
             if (t->bg == C_BLACK)
-                cv_rect(x, 0, PT_BW, 17, TE_G2);         /* an outline: a black key on the black screen */
-            cv_rect(x + 1, 1, PT_BW - 2, 15, t->bg);
+                cv_slab_edge(x, 0, PT_BW, 17, 4, TE_G2);   /* an outline: a black key on the black screen */
             te_text_c(x + PT_BW / 2, 1, t->lab, t->fg);
         }
         cv_blit(0, 40 + r * 36);
@@ -681,21 +688,24 @@ UI_SMALL static void layer_title(const char *name, const char *sub, uint16_t col
         return;
     *cache = sig;
     cv_begin(240, 40, C_BLACK);
-    cv_text(4, 2, &FONT_L, name, col);
+    /* PALEOTONE STRATA: the layer's name on a tab of its colour, what it does beside it; LOCK on an accent tab */
+    {
+        int32_t nw = text_w(&FONT_L, name) + 18, x = nw + 10, room = 234 - x - (locked ? 52 : 0);
+        const char *sb = ui.msg_t ? ui.msg : sub;
+        st_tab(2, 4, nw, 30, name, &FONT_L, col, C_BLACK);
 #ifdef PALEO_CLAYBORN
-    if (text_w(&FONT_M, ui.msg_t ? ui.msg : sub) <= 226 - text_w(&FONT_L, name) - (locked ? 40 : 0))
-        cv_text(4 + text_w(&FONT_L, name) + 10, 8, &FONT_M, ui.msg_t ? ui.msg : sub, ui.msg_t ? C_WHITE : TE_G3);
-    else
+        if (text_w(&FONT_M, sb) <= room)
+            st_text_m(x, 19, &FONT_M, sb, ui.msg_t ? C_WHITE : TE_G4);
+        else
 #endif
-    cv_text(4 + text_w(&FONT_L, name) + 10, 18, &FONT_S, ui.msg_t ? ui.msg : sub, ui.msg_t ? C_WHITE : TE_G3);
-    if (locked) {                                         /* locked open (HOME): any button lets it go */
-        int32_t w = (int32_t)text_w(&FONT_S, "LOCK") + 8;
-        cv_rect(236 - w, 4, w, 15, C_WHITE);
-        cv_text(240 - w, 4, &FONT_S, "LOCK", C_BLACK);
-    } else if (hdr_r[0]) {                                /* (2.7.2) a right-aligned readout (FX: the fade), like a knob's */
-        cv_text(236 - text_w(&FONT_S, hdr_r), 4, &FONT_S, hdr_r, TE_G3);
+        st_text_m(x, 19, &FONT_S, sb, ui.msg_t ? C_WHITE : TE_G4);
     }
-    cv_rect(0, 38, 240, 1, TE_G1);
+    if (locked) {                                         /* locked open (HOME): any button lets it go */
+        st_tab(186, 7, 50, 24, "LOCK", &FONT_S, C_WHITE, C_BLACK);
+    } else if (hdr_r[0]) {                                /* (2.7.2) a right-aligned readout (FX: the fade), like a knob's */
+        cv_text(236 - text_w(&FONT_S, hdr_r), 2, &FONT_S, hdr_r, TE_G3);
+    }
+    cv_dots(0, 39, 240, C_DIM);
     cv_blit(0, 0);
 }
 
@@ -1093,15 +1103,21 @@ UI_SMALL static void hold_screen_draw(void)
         return;
     cache = sig;
     cv_begin(240, 124, C_BLACK);
-    cv_text(120 - text_w(&FONT_L, ui.hold_kind == 1u ? "clear" : "save") / 2, 4, &FONT_L,
-            ui.hold_kind == 1u ? "clear" : "save", ui.hold_kind == 1u ? TE_RED : C_WHITE);
-    {   /* the ring: 36 px, 7 thick, filling clockwise from the top */
-        int32_t a, rr, end = ratio * 1024 / 1000;
-        for (a = 0; a < 1024; a += 2) {
-            int32_t co = SINE[((uint32_t)a + 768u) & 1023u], si = SINE[(uint32_t)a & 1023u];   /* from 12 o'clock */
-            uint16_t c = a <= end ? (ui.hold_kind == 1u ? TE_RED : C_WHITE) : TE_G2;
-            for (rr = 30; rr <= 36; rr++)
-                cv_pset(120 + ((si * rr) >> 15), 80 + ((co * rr) >> 15), c);
+    {
+        const char *hk = ui.hold_kind == 1u ? "clear" : "save";
+        int32_t hw = text_w(&FONT_L, hk) + 24;
+        st_tab(120 - hw / 2, 2, hw, 30, hk, &FONT_L, ui.hold_kind == 1u ? TE_RED : C_WHITE, C_BLACK);
+    }
+    {   /* PALEOTONE STRATA: ten layers of rock laid down from the bottom up as the hold goes on (each a little
+         * wider or narrower than the one under it) */
+        static const uint8_t LW[10] = {150, 134, 144, 126, 138, 118, 130, 112, 122, 104};
+        int32_t q, lit = ratio * 10 / 1000;
+        uint16_t c = ui.hold_kind == 1u ? TE_RED : C_WHITE;
+        for (q = 0; q < 10; q++) {
+            int32_t w = LW[q], y = 112 - q * 8;
+            cv_slab(120 - w / 2, y, w, 6, 2, q < lit ? c : TE_G2);
+            if (q == lit && ratio < 1000)
+                cv_slab(120 - w / 2, y, w * (ratio * 10 % 1000) / 1000, 6, 2, c);
         }
     }
     cv_blit(0, 20);

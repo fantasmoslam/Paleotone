@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """The PALEOTONE boot splash (the FM-1 build): Paleotone's boot artwork (assets/logo/paleotone-splash-art.png, the
-FM-1 Paleotone's boot screen at 2x: the Dilophosaurus skull, the PALEOTONE title in terminal pixels, PREHISTORIC
-SYNTH): the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
+FM-1 Paleotone's boot screen at 2x: its Dilophosaurus skull), recomposed for STRATA: the skull large in bone, the
+PALEOTONE title in ochre Clayborn, PREHISTORIC SYNTH, the layers of rock under them: the whole 240 x 240 screen, in the format splash.c reads (SLOOP's names, SLOOP_SPLASH_*): 16 colours
 (RGB565), RLE runs of (run - 1) << 4 | colour. The dark background is left unpainted, so the palette's background
-(TERMINAL's near-black green) shows through; splash.c writes the version under it.
+shows through; splash.c writes the version on the slab cut into the layers.
 
   tools/gen_paleotone_splash.py OUT.h            firmware boot splash
   tools/gen_paleotone_splash.py --png OUT.png    a preview of what the screen shows (2x)
@@ -17,31 +17,66 @@ from PIL import Image, ImageDraw, ImageFont
 ART = Path(__file__).resolve().parent.parent / "assets" / "logo" / "paleotone-splash-art.png"
 W = H = 240
 FLOOR = 60                                        # a pixel whose brightest channel is under this: black
-# the title and the line under it in Clayborn (the screens' typeface: gen_font.py), over the art's own lettering
 CLAYBORN = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Clayborn.ttf"
-TEXT = [("PALEOTONE", 42, 116, (65, 234, 115)), ("PREHISTORIC SYNTH", 18, 166, (139, 178, 148))]
+# STRATA (the redesign): the skull from the art at twice its size, in bone; the title in Clayborn, ochre, and the line
+# under it in sandstone; under them the layers of rock the fossil came out of, with a dark slab cut into them for the
+# version (splash.c writes it there, on the palette's background: colour 0)
+SKULL = (66, 49, 173, 95)                         # the skull in the art (at 240 x 240)
+SKULL_Y = 8
+BONE = [(14, 12, 10), (96, 80, 62), (172, 154, 128), (242, 232, 212)]
+TEXT = [("PALEOTONE", 44, 112, (246, 172, 62)), ("PREHISTORIC SYNTH", 18, 156, (172, 154, 128))]
+STRATA_Y = 184                                    # the first layer's top
+LAYERS = [(246, 172, 62), (122, 74, 42), (176, 122, 60), (84, 64, 48), (150, 128, 98), (60, 48, 38)]
+TAB = (42, 200, 198, 238)                         # the version's slab (x0, y0, x1, y1), its corners cut
 
 
 def lettering(im):
-    """clear the art's title rows (110..185) and draw TEXT centred, 1-bit (threshold 128)"""
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 110, W - 1, 185), fill=(0, 0, 0))
     for text, size, top, col in TEXT:
         font = ImageFont.truetype(str(CLAYBORN), size)
         x0, y0, x1, y1 = font.getbbox(text)
         m = Image.new("L", (W, H), 0)
         ImageDraw.Draw(m).text(((W - (x1 - x0)) // 2 - x0, top - y0), text, font=font, fill=255)
         im.paste(col, (0, 0), m.point(lambda v: 255 if v >= 128 else 0))
+    return d
+
+
+def strata(im):
+    """the layers: wavy tops (two sines a layer), the first a thin ochre seam; the version's slab cut into them"""
+    import math
+    px = im.load()
+    tops = [STRATA_Y, STRATA_Y + 4, STRATA_Y + 14, STRATA_Y + 25, STRATA_Y + 37, STRATA_Y + 47]
+    for x in range(W):
+        for k, (base, col) in enumerate(zip(tops, LAYERS)):
+            y0 = base + round(2.2 * math.sin(x / 21 + k * 1.9) + 1.3 * math.sin(x / 7.5 + k * 0.7)) if k else base
+            y1 = H
+            for y in range(max(0, y0), y1):
+                px[x, y] = col
+    x0, y0, x1, y1 = TAB
+    k = 7
+    for y in range(y0, y1 + 1):
+        a = k - (y - y0) if y - y0 < k else 0
+        b = k - (y1 - y) if y1 - y < k else 0
+        for x in range(x0 + a, x1 + 1 - b):
+            px[x, y] = (0, 0, 0)
 
 
 def quantized():
-    im = Image.open(ART).convert("RGB").resize((W, H), Image.NEAREST)   # (pixel art at 2x)
-    px = im.load()
-    for y in range(H):
-        for x in range(W):
-            if max(px[x, y]) < FLOOR:
-                px[x, y] = (0, 0, 0)
+    art = Image.open(ART).convert("RGB").resize((W, H), Image.NEAREST)   # (pixel art at 2x)
+    sk = art.crop(SKULL)
+    sk = sk.resize((sk.width * 2, sk.height * 2), Image.NEAREST)
+    im = Image.new("RGB", (W, H), (0, 0, 0))
+    spx, ipx = sk.load(), im.load()
+    ox = (W - sk.width) // 2
+    for y in range(sk.height):
+        for x in range(sk.width):
+            r, g, b = spx[x, y]
+            if max(r, g, b) < FLOOR:
+                continue
+            lum = (r * 299 + g * 587 + b * 114) / 1000 / 255
+            ipx[ox + x, SKULL_Y + y] = BONE[min(3, max(1, round(lum * 3)))]
     lettering(im)
+    strata(im)
     return im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
@@ -52,7 +87,7 @@ def rgb565(c):
 
 def splash_header(path):
     q = quantized()
-    pal = q.getpalette()[:48]
+    pal = (q.getpalette() + [0] * 48)[:48]
     cols = [tuple(pal[i:i + 3]) for i in range(0, 48, 3)]
     cols += [(0, 0, 0)] * (16 - len(cols))
     px = list(q.tobytes())
