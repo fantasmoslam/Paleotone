@@ -111,13 +111,14 @@ UI_SMALL static void te_text_cw(int32_t cx, int32_t y, const char *s, uint16_t c
 }
 
 /* RAPTOR (the owner): a knob as a pie, a full disc at the top of its range that loses a wedge from the top, both
- * sides at once (a Pac-Man dying), down to nothing at the bottom; a dim ring shows its size. ratio 0..1000, -1 = a
- * full disc (no range). A pixel is lit when its angle from straight up is past the wedge's half-angle:
- * cos(angle) = -dy / d <= cos(half), in Q8 (squares: no square root) */
-UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, uint16_t c, uint16_t dim)
+ * sides at once (a Pac-Man dying), down to nothing at the bottom. PALEOTONE STRATA (the owner): the pie in the
+ * knob's colour, the wedge gone showing the dial's dark face, and all round it a ring 2 px thick in bone, so the
+ * dial keeps its size at any value. ratio 0..1000, -1 = a full disc (no range). A pixel is lit when its angle from
+ * straight up is past the wedge's half-angle: cos(angle) = -dy / d <= cos(half), in Q8 (squares: no square root) */
+UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, uint16_t c, uint16_t rim, uint16_t face)
 {
-    int32_t dx, dy, cq = 256;
-    uint8_t ci = (uint8_t)cv_ci(c), di = (uint8_t)cv_ci(dim);
+    int32_t dx, dy, cq = 256, ri = r - 2;
+    uint8_t ci = (uint8_t)cv_ci(c), rc = (uint8_t)cv_ci(rim), fc = (uint8_t)cv_ci(face);
     if (ratio >= 0) {
         uint32_t half = (uint32_t)(1000 - (ratio > 1000 ? 1000 : ratio)) * 512u / 1000u;   /* 0..512 = 0..180 deg */
         cq = SINE[(half + 256u) & 1023u] >> 7;           /* cos(half), Q8 */
@@ -127,6 +128,10 @@ UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, ui
             int32_t d2 = dx * dx + dy * dy, n = -dy, on;
             if (d2 > r * r + r)
                 continue;
+            if (d2 > ri * ri + ri) {                     /* the ring */
+                cv_pseti(cx + dx, cy + dy, rc);
+                continue;
+            }
             if (ratio < 0 || ratio >= 1000)
                 on = 1;
             else if (ratio <= 0)
@@ -135,10 +140,7 @@ UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, ui
                 on = n <= 0 || n * n * 65536 <= d2 * cq * cq;
             else
                 on = n < 0 && n * n * 65536 >= d2 * cq * cq;
-            if (on)
-                cv_pseti(cx + dx, cy + dy, ci);
-            else if (d2 >= (r - 1) * (r - 1))
-                cv_pseti(cx + dx, cy + dy, di);          /* (the rim of what is gone) */
+            cv_pseti(cx + dx, cy + dy, on ? ci : fc);
         }
 }
 
@@ -163,8 +165,8 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
         cv_blit(0, (uint32_t)y0);
         return;
     }
-    /* PALEOTONE STRATA: a survey rule, then KNOB 1..4: each a row of teeth rising to the right, lit up to the value,
-     * and its name under it (the knob just turned: its name on an accent tab) */
+    /* PALEOTONE STRATA: a survey rule, then KNOB 1..4: each a pie in a bone ring (the knob just turned: the pie in
+     * the accent), and its name under it (the knob just turned: its name on an accent tab) */
     cv_dots(0, 0, 240, C_LINE);
     {   /* the names in M when all four fit their column (one size across the row), else FONT_S */
         int32_t mw = 58;
@@ -179,7 +181,7 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
                 cv_dots(cx - 20, 22, 40, C_LINE);
                 continue;
             }
-            st_teeth(cx - 22, 5, 45, 24, ratio[k], hot ? C_WHITE : KN_COL[k], TE_G2);
+            te_pie(cx, 17, 16, ratio[k], hot ? C_WHITE : KN_COL[k], C_AMB, TE_G1);
             if (hot)
                 cv_slab(cx - 29, 33, 58, 21, 4, C_WHITE);
             te_text_cw(cx, 39, lab[k], hot ? C_BLACK : TE_G4, mw);
