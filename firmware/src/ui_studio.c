@@ -80,7 +80,7 @@ UI_SMALL static void te_play_icon(int32_t x, int32_t y, int playing)
         for (i = 0; i < 12; i++)
             cv_rect(x + i, y + i / 2, 1, 14 - i, C_WHITE);   /* a triangle */
     else
-        cv_rect(x, y + 1, 12, 12, TE_G3);
+        cv_slab(x, y + 1, 12, 12, 3, TE_G3);
 }
 UI_SMALL static uint32_t studio_hash(uint32_t h, const char *p)
 { while (*p) h = h * 31u + (uint8_t)*p++; return h; }
@@ -157,13 +157,16 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
         return;
     *cache = sig;
     cv_begin(240, 240u - (uint32_t)y0, C_BLACK);
-    if (ui.msg_t) {                                     /* a message: a white bar */
-        cv_rect(0, 6, 240, 40, C_WHITE);
-        text_big_c(120, 26, ui.msg, C_BLACK, 234);       /* (PALEOTONE: as big as it fits) */
+    if (ui.msg_t) {                                     /* a message: an ochre slab */
+        cv_slab(0, 6, 240, 42, 8, C_HI);
+        text_big_c(120, 27, ui.msg, C_BLACK, 228);
         cv_blit(0, (uint32_t)y0);
         return;
     }
-    {   /* PALEOTONE: the labels in M when all four fit their column (one size across the row), else Terminus */
+    /* PALEOTONE STRATA: a survey rule, then KNOB 1..4: each a row of teeth rising to the right, lit up to the value,
+     * and its name under it (the knob just turned: its name on an accent tab) */
+    cv_dots(0, 0, 240, C_LINE);
+    {   /* the names in M when all four fit their column (one size across the row), else FONT_S */
         int32_t mw = 58;
 #ifdef PALEO_CLAYBORN
         for (k = 0; k < 4u; k++)
@@ -171,11 +174,15 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
                 mw = 0;
 #endif
         for (k = 0; k < 4u; k++) {
-            int32_t cx = 30 + 60 * (int32_t)k;
-            if (!lab[k][0])
+            int32_t cx = 30 + 60 * (int32_t)k, hot = ui.hot_t && ui.hot_col == k;
+            if (!lab[k][0]) {
+                cv_dots(cx - 20, 22, 40, C_LINE);
                 continue;
-            te_pie(cx, 19, 18, ratio[k], KN_COL[k], TE_G3);
-            te_text_cw(cx, 39, lab[k], ui.hot_t && ui.hot_col == k ? C_WHITE : TE_G4, mw);   /* (white while turned) */
+            }
+            st_teeth(cx - 22, 5, 45, 24, ratio[k], hot ? C_WHITE : KN_COL[k], TE_G2);
+            if (hot)
+                cv_slab(cx - 29, 33, 58, 21, 4, C_WHITE);
+            te_text_cw(cx, 39, lab[k], hot ? C_BLACK : TE_G4, mw);
         }
     }
     cv_blit(0, (uint32_t)y0);
@@ -241,36 +248,38 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache, 
         return;
     *cache = sig;
     cv_begin(240, 40, C_BLACK);
+    /* PALEOTONE STRATA: the BPM large in bone, the transport and where the loop is, the four beats as small slabs
+     * under it; at the right the screen's name on a tab of its colour (REC: a red one), the section playing beside it */
     fmt_int(b, song.g[G_BPM]);
-    cv_text(4, 4, &FONT_L, b, ui.bpm_t ? C_WHITE : TE_G4);
-    cv_text(4 + text_w(&FONT_L, b) + 4, 20, &FONT_S, "bpm", TE_G3);
-    te_play_icon(104, 6, (int)playing);
+    k = (uint32_t)st_text_m(6, 16, &FONT_L, b, ui.bpm_t ? C_WHITE : C_AMB);
+    cv_text((int32_t)k + 3, 9, &FONT_S, "bpm", TE_G3);
+    te_play_icon(82, 9, (int)playing);
     if (playing) {                                     /* bar.beat in the selected track's loop */
         loop_pos(TSEL, b);
-        cv_text(122, 5, &FONT_S, b, C_WHITE);
+        cv_text(98, 9, &FONT_S, b, C_WHITE);
     } else {
-        cv_text(122, 5, &FONT_S, arrangement_enabled ? "song" : "loop", TE_G3);
+        cv_text(98, 9, &FONT_S, arrangement_enabled ? "song" : "loop", TE_G3);
     }
     for (k = 0; k < 4u; k++)                           /* the four beats of the bar */
-        cv_rect(104 + (int32_t)k * 9, 26, 7, 7, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
+        cv_slab(82 + (int32_t)k * 11, 28, 9, 6, 2, playing && beat % 4u == k ? (k ? C_WHITE : TE_RED) : TE_G2);
     if (song.rec) {
-        te_disc(224, 12, 8, TE_RED);
-        cv_text(176, 4, &FONT_S, "rec", TE_RED);
+        st_tab(184, 5, 52, 23, "rec", &FONT_M, TE_RED, C_BLACK);
         if (song.g[G_CLOCK] != 0)                       /* the click is on */
-            cv_text(168, 22, &FONT_S, "click", TE_G3);
+            cv_text(236 - text_w(&FONT_S, "click"), 28, &FONT_S, "click", TE_G3);
     } else {
-        int32_t tx = 240 - text_w(&FONT_S, title) - 4;
-        cv_text(tx, 5, &FONT_S, title, tc);
+        int32_t room = sect >= 0 ? 80 : 104, tw = text_w(&FONT_M, title) + 16, tx;
+        if (tw > room)
+            tw = text_w(&FONT_S, title) + 12 > room ? room : text_w(&FONT_S, title) + 12;
+        tx = 236 - tw;
+        st_tab(tx, 5, tw, 23, title, &FONT_M, tc, C_BLACK);
         if (sect >= 0) {                               /* (2.7.2) which section (A..D) is playing, SONG-layer colours */
             char sb[2] = {(char)('A' + (sect & 3)), 0};
-            int32_t bw = text_w(&FONT_S, sb) + 8, bx = tx - bw - 6;
-            cv_rect(bx, 3, bw, 14, playing ? TE_COL[sect & 3] : TE_DIM[sect & 3]);
-            cv_text(bx + 4, 5, &FONT_S, sb, C_BLACK);
+            st_tab(tx - 23, 5, 20, 23, sb, &FONT_M, playing ? TE_COL[sect & 3] : TE_DIM[sect & 3], C_BLACK);
         }
         if (song.solo)
-            cv_text(236 - text_w(&FONT_S, "solo"), 22, &FONT_S, "solo", C_WHITE);
+            cv_text(236 - text_w(&FONT_S, "solo"), 28, &FONT_S, "solo", C_WHITE);
     }
-    cv_rect(0, 39, 240, 1, TE_G1);
+    cv_dots(0, 39, 240, C_DIM);
     cv_blit(0, 0);
 }
 
@@ -287,7 +296,7 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
-    te_header("tracks", TE_G3, &head, sect);
+    te_header("tracks", C_AMB, &head, sect);
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         char b[24], e[16];
@@ -309,46 +318,49 @@ UI_SMALL static void studio_tracks_draw(void)
         for (j = 0; j < len; j++) h = h * 31u + (uint32_t)trk_step_on(t, j);
         if (!ui.force && h == rows[i]) continue;
         rows[i] = h;
-        cv_begin(240, ST_RH, C_BLACK);                 /* (RAPTOR: six rows of 24 px; SLOOP's four: 36) */
-        /* RAPTOR (the owner: readability first): the number and the sound's name in the large font (its capitals
-         * fill the row: drawn 3 px up, the cell's empty top clipped), the 16 steps as ticks under the name,
-         * the level or REC / SOLO / MUTE on the right; the engine's name is left out */
-        cv_rect(2, 1, 26, ST_RH - 2, selected ? col : dim);   /* the track tile */
+        cv_begin(240, ST_RH, C_BLACK);
+        /* PALEOTONE STRATA: a track a band. The selected one: a slab of its colour across the screen, its number and
+         * name dark on it. The others: the number on a small tab of the track's colour, the name in bone (grey when
+         * silent). At the right: the 16 steps in view, two rows of eight, and the level in segments under them (or
+         * REC, SOLO on a tab, OFF) */
         {
+            uint16_t on_c = selected ? C_BLACK : silent ? TE_G3 : col, off_c = selected ? TE_MID[TSLOT(i)] : TE_G1;
             char n[2] = {(char)('1' + i), 0};
-            cv_text(7, -4, &FONT_L, n, selected ? C_BLACK : col);
-        }
-        while (b[0] && text_w(&FONT_L, b) > 176)          /* the name: as much as fits before the right column */
-            b[str_len(b) - 1u] = 0;
-        cv_text(34, -4, &FONT_L, b, selected ? C_WHITE : silent ? TE_G3 : TE_G4);
-        if (rec) {
-            cv_rect(211, 1, 27, 16, TE_RED);
-            cv_text(213, 1, &FONT_S, "rec", C_WHITE);
-        } else if (solo) {
-            cv_rect(211, 1, 27, 16, C_WHITE);
-            cv_text(213, 1, &FONT_S, "sol", C_BLACK);
-        } else if (silent) {
-            cv_text(213, 1, &FONT_S, "off", TE_G3);
-        } else {                                        /* the level, a thick bar */
-            cv_rect(212, 5, 24, 8, TE_G1);
-            cv_rect(212, 5, (int32_t)level * 24 / 127, 8, selected ? col : TE_G3);
-        }
-        for (j = 0; j < 16u; j++) {                    /* the 16 steps in view: ticks under the name */
-            uint32_t p = bank * 16u + j, on = 0;
-            if (len <= 16u) {
-                if (p < len) on = trk_step_on(t, p) ? 2u : 1u;
-            } else {                                    /* > 16 and stopped: the whole pattern, folded */
-                uint32_t a = j * len / 16u, z = (j + 1u) * len / 16u, k;
-                if (song.playing) {
-                    if (p < len) on = trk_step_on(t, p) ? 2u : 1u;
-                } else {
-                    on = 1;
-                    for (k = a; k < z; k++) if (trk_step_on(t, k)) on = 2;
-                }
+            if (selected) {
+                cv_slab(0, 1, 240, ST_RH - 2, 6, col);
+                st_text_m(8, ST_RH / 2, &FONT_M, n, C_BLACK);
+            } else {
+                st_tab(1, 2, 19, ST_RH - 4, n, &FONT_M, dim, col);
             }
-            if (on)
-                cv_rect(212 + (int32_t)(j % 8u) * 3, 17 + (int32_t)(j / 8u) * 3, 2, 2,
-                        song.playing && p == pos ? C_WHITE : on == 2u ? (silent ? TE_G3 : col) : TE_G1);
+            while (b[0] && text_w(&FONT_L, b) > 164)      /* the name: as much as fits before the right column */
+                b[str_len(b) - 1u] = 0;
+            st_text_m(26, ST_RH / 2, &FONT_L, b, selected ? C_BLACK : silent ? TE_G3 : TE_G4);
+            if (rec) {
+                st_tab(196, 3, 40, ST_RH - 6, "rec", &FONT_S, TE_RED, C_BLACK);
+            } else if (solo) {
+                st_tab(196, 3, 40, ST_RH - 6, "solo", &FONT_S, C_WHITE, C_BLACK);
+            } else if (silent) {
+                cv_text(236 - text_w(&FONT_S, "off"), 4, &FONT_S, "off", selected ? C_BLACK : TE_G3);
+            } else {
+                for (j = 0; j < 16u; j++) {            /* the 16 steps in view */
+                    uint32_t p = bank * 16u + j, on = 0;
+                    if (len <= 16u) {
+                        if (p < len) on = trk_step_on(t, p) ? 2u : 1u;
+                    } else {                            /* > 16 and stopped: the whole pattern, folded */
+                        uint32_t a = j * len / 16u, z = (j + 1u) * len / 16u, q;
+                        if (song.playing) {
+                            if (p < len) on = trk_step_on(t, p) ? 2u : 1u;
+                        } else {
+                            on = 1;
+                            for (q = a; q < z; q++) if (trk_step_on(t, q)) on = 2;
+                        }
+                    }
+                    if (on)
+                        cv_rect(197 + (int32_t)(j % 8u) * 5, 3 + (int32_t)(j / 8u) * 6, 4, 5,
+                                song.playing && p == pos ? C_WHITE : on == 2u ? on_c : off_c);
+                }
+                st_gauge(197, 16, 40, 4, (int32_t)level * 1000 / 127, selected ? C_BLACK : silent ? TE_G3 : TE_G4, off_c);
+            }
         }
         cv_blit(0, 40 + i * ST_RH);
     }
@@ -442,14 +454,27 @@ UI_SMALL static void drum_screen_draw(void)
         char b[8];
         title_sig = sig;
         cv_begin(240, 44, C_BLACK);
-        cv_rect(2, 4, 34, 34, TE_DRUM);
+        /* PALEOTONE STRATA: the kit's number on a tab of the drums' colour, its name in bone; the three pages as a
+         * stack of small tabs at the right, the one shown lit */
         fmt_int(b, (int32_t)kit + 1);
-        cv_text(19 - text_w(&FONT_L, b) / 2, 4, &FONT_L, b, C_BLACK);   /* (PALEOTONE: large) */
-        cv_text(44, 6, &FONT_L, DRUM_KIT_NAMES[kit], C_WHITE);
-        cv_text(190, 1, &FONT_S, "grid", drum_page == 0 ? C_WHITE : TE_G3);
-        cv_text(190, 15, &FONT_S, "kit", drum_page == 1 ? C_WHITE : TE_G3);
-        cv_text(190, 29, &FONT_S, "sound", drum_page == 2 ? C_WHITE : TE_G3);
-        cv_rect(184, 5 + (int32_t)drum_page * 14, 3, 9, TE_DRUM);
+        st_tab(2, 5, 36, 33, b, &FONT_L, TE_DRUM, C_BLACK);
+        {
+            char kn[16];
+            str_cpy(kn, DRUM_KIT_NAMES[kit], sizeof kn);
+            while (kn[0] && text_w(&FONT_L, kn) > 128)
+                kn[str_len(kn) - 1u] = 0;
+            st_text_m(46, 21, &FONT_L, kn, C_AMB);
+        }
+        {
+            static const char *const PG[3] = {"grid", "kit", "sound"};
+            uint32_t q;
+            for (q = 0; q < 3u; q++) {
+                if (q == drum_page)
+                    st_tab(180, 1 + (int32_t)q * 14, 56, 13, PG[q], &FONT_S, TE_DRUM, C_BLACK);
+                else
+                    st_text_m(208 - text_w(&FONT_S, PG[q]) / 2, 7 + (int32_t)q * 14, &FONT_S, PG[q], TE_G3);
+            }
+        }
         cv_blit(0, 40);
     }
     sig = drum_page + drum_lane * 7u + drum_cursor * 101u + song.playing * 71u + len * 3u + ui.sheet * 7919u +
@@ -470,23 +495,25 @@ UI_SMALL static void drum_screen_draw(void)
             int32_t lp = ui.sheet ? 5 : 6, ch = lp - 1;   /* (2.8.1) the lanes squeeze up to free the bottom for the sheet bar */
             for (i = 0; i < DRUM_LANES; i++) {
                 int32_t y = (int32_t)i * lp + 2;
-                cv_rect(2, y, 6, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_DRUM : TE_G2);
+                /* PALEOTONE STRATA: the steps in four groups of four (the beats), a lane's sound a notch at the left */
+                cv_rect(2, y, i == drum_lane ? 7 : 4, ch, pad_lit[i] ? C_WHITE : i == drum_lane ? TE_DRUM : TE_G2);
                 for (j = 0; j < 16u; j++) {
                     uint32_t p = bank * 16u + j;
                     const dstep_t *s = &TDRUM->dstep[p < NSTEP ? p : 0];
                     uint16_t c;
+                    int32_t cx = 13 + (int32_t)j * 13 + (int32_t)(j / 4u) * 4;
                     if (p >= len) continue;
                     c = dstep_has(s, i) ? lvl_col(dstep_lvl(s, i)) : i == drum_lane ? TE_G2 : TE_G1;
                     if (song.playing && p == TDRUM->seq_idx && c == TE_G1) c = TE_G2;
-                    cv_rect(12 + (int32_t)j * 14, y, 12, ch, c);
+                    cv_rect(cx, y, 11, ch, c);
                     if (dstep_has(s, i) && dstep_rat(s, i)) {   /* a ratchet: a notch per extra hit */
                         uint32_t r;
                         for (r = 0; r < dstep_rat(s, i); r++)
-                            cv_rect(13 + (int32_t)j * 14 + (int32_t)r * 3, y + 1, 2, 1, C_BLACK);
+                            cv_rect(cx + 1 + (int32_t)r * 3, y + 1, 2, 1, C_BLACK);
                     }
                     if (p == drum_cursor && i == drum_lane) {
-                        cv_rect(11 + (int32_t)j * 14, y - 1, 14, 1, C_WHITE);
-                        cv_rect(11 + (int32_t)j * 14, y + ch, 14, 1, C_WHITE);
+                        cv_rect(cx - 1, y - 1, 13, 1, C_WHITE);
+                        cv_rect(cx - 1, y + ch, 13, 1, C_WHITE);
                     }
                 }
             }
@@ -506,11 +533,9 @@ UI_SMALL static void drum_screen_draw(void)
                                                         * framed, a tuned or shortened / lengthened one marked */
             for (i = 0; i < DRUM_LANES; i++) {
                 int32_t x = 2 + (int32_t)(i % 4u) * 60, y = (int32_t)(i / 4u) * 25;
-                cv_rect(x, y, 56, 23, pad_lit[i] ? TE_DRUM : TE_G1);
-                if (drum_page == 2u && i == drum_lane) {
-                    cv_rect(x, y, 56, 1, C_WHITE), cv_rect(x, y + 22, 56, 1, C_WHITE);
-                    cv_rect(x, y, 1, 23, C_WHITE), cv_rect(x + 55, y, 1, 23, C_WHITE);
-                }
+                cv_slab(x, y, 56, 23, 5, pad_lit[i] ? TE_DRUM : TE_G1);
+                if (drum_page == 2u && i == drum_lane)
+                    cv_slab_edge(x, y, 56, 23, 5, C_WHITE);
                 if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
                     cv_rect(x + 3, y + 3, 4, 4, TE_DRUM);
                 te_text_cw(x + 28, y + 4, LANE_SHORT[i], pad_lit[i] ? C_BLACK : i == drum_lane ? C_WHITE : TE_G3, 56);
@@ -839,8 +864,8 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
         int32_t y = (int32_t)(i % 3u) * 19, x = (int32_t)(i / 3u) * 120;
         uint16_t col = TE_COL[TSLOT(i)], dim = TE_DIM[TSLOT(i)];
         char b[16];
-        if (armed) cv_rect(x, y, 120, 18, TE_RED), cv_rect(x + 1, y + 1, 118, 16, C_BLACK);
-        cv_rect(x + 4, y + 3, 12, 12, armed ? col : dim);
+        if (armed) cv_slab_edge(x, y, 120, 18, 4, TE_RED);
+        cv_slab(x + 4, y + 3, 12, 12, 3, armed ? col : dim);
         if (i == TRK_DRUM) str_cpy(b, DRUM_KIT_NAMES[drum_kit()], sizeof b);
         else trk_short_name(i, b);
         b[10] = 0;
