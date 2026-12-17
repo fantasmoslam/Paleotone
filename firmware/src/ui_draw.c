@@ -483,6 +483,8 @@ UI_SMALL static uint32_t graph_signature(void)
         uint32_t q;
         for (q = 0; q < FAV_N; q++) h = h * 31u + fav[q];
     }
+    if (is_drum(t) && !page_for_drum(pg))           /* the drum track's scene: the dino's step */
+        h ^= (song.playing && (clk_beat & 1u)) * 7919u + 1u;
     if (pg->graph == GR_ADSR) {                      /* ENV: the marker of the voice playing (ui_draw.c graph_env) */
         uint32_t st = 0;
         int32_t lv = ev_live(t, &st);
@@ -921,6 +923,20 @@ UI_SMALL static void graph_env_page(const track_t *t)
     }
 }
 
+#ifdef PALEO_CLAYBORN
+/* PALEOTONE: a page the drum track has no use for (ENV, LFO, the sound's pages): what it is and where the drums' pages
+ * are, over the layers of rock: the Dilophosaurus walking on them (a step a beat while the song plays), its fossil in
+ * them */
+UI_SMALL static void graph_drum_note(void)
+{
+    uint32_t f = song.playing && (clk_beat & 1u) ? DINO_WALK_B : DINO_WALK_A;
+    text_big_c(120, 18, "DRUM TRACK", C_HI, 228);
+    text_big_c(120, 48, "SEQ  TRACKS  GLO DRUMS", C_GRAY, 228);
+    st_strata(126, H_BIG);
+    cv_dino(28, 126 - (int32_t)DINO_H + 2, f, RGB(110, 64, 34), RGB(246, 172, 62), RGB(242, 232, 212));
+    cv_dino(140, 131, DINO_WALK_B, RGB(96, 80, 62), RGB(242, 232, 212), RGB(172, 154, 128));
+}
+#endif
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
@@ -992,6 +1008,20 @@ UI_SMALL static void draw_graph(void)
     if (!ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
+#ifdef PALEO_CLAYBORN
+    if (drum_note) {                                  /* PALEOTONE: the drum track on a page it has no use for */
+        uint32_t half;
+        for (half = 0; half < 2u; half++) {
+            cv_begin(240, H_BIG / 2, C_BLACK);
+            cv_oy = -(int32_t)(half * (H_BIG / 2));
+            graph_drum_note();
+            cv_oy = 0;
+            cv_blit(0, Y_BIG + half * (H_BIG / 2));
+        }
+        ui.graph_top = 1;
+        return;
+    }
+#endif
     if (!ui.home && !drum_note && big_page(pg)) {     /* RAPTOR: the values once, large, from under the header */
         uint32_t half;
         for (half = 0; half < 2u; half++) {           /* (in two bands: the canvas holds 120 rows) */
@@ -1167,8 +1197,13 @@ UI_SMALL static void draw_columns(void)
         return;
     }
     if (is_drum(TSEL) && !page_for_drum(cur_page())) {   /* "DRUM TRACK" (the graph says so) */
+#ifdef PALEO_CLAYBORN
+        for (c = 0; c < 4u; c++)                         /* (PALEOTONE: the graph's scene covers the strip) */
+            ui.col[c][0] = 0;
+#else
         for (c = 0; c < 4u; c++)
             draw_column(c, "", "", "", C_HI, -1, ICON_AUTO);
+#endif
         return;
     }
     if (cur_page()->scope == SC_TRK) {                 /* TRACK LEVEL LEN PAN of the selected track */

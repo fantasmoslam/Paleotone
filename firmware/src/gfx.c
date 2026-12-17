@@ -423,6 +423,44 @@ static void st_gauge(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, 
             cv_rect(sx, y, part, h, c);
     }
 }
+#ifdef PALEO_CLAYBORN
+/* PALEOTONE: the Dilophosaurus (tools/gen_dino_art.py), an 8-bit console sprite: frame f at x, y, its three colours
+ * (outline, body, highlight) given, so a screen swaps the palette as the cartridges did */
+#include "paleo_dino.h"
+static void cv_dino(int32_t x, int32_t y, uint32_t f, uint16_t c1, uint16_t c2, uint16_t c3)
+{
+    const uint8_t *d = DINO_ART[f % DINO_FRAMES];
+    uint8_t ci[4];
+    int32_t px, py;
+    ci[1] = (uint8_t)cv_ci(c1);
+    ci[2] = (uint8_t)cv_ci(c2);
+    ci[3] = (uint8_t)cv_ci(c3);
+    for (py = 0; py < (int32_t)DINO_H; py++)
+        for (px = 0; px < (int32_t)DINO_W; px++) {
+            uint32_t v = (d[py * (int32_t)DINO_BPR + px / 4] >> (6 - 2 * (px & 3))) & 3u;
+            if (v)
+                cv_pseti(x + px, y + py, ci[v]);
+        }
+}
+/* the layers of rock the fossils come out of (as the boot screen's): from row y0 down to y1, each layer drawn from its
+ * wavy top down over the one before */
+static void st_strata(int32_t y0, int32_t y1)
+{
+    static const uint16_t LAY[6] = {RGB(246, 172, 62), RGB(122, 74, 42), RGB(176, 122, 60), RGB(84, 64, 48),
+                                    RGB(150, 128, 98), RGB(60, 48, 38)};
+    static const uint8_t TOP[6] = {0, 4, 12, 21, 31, 40};
+    int32_t x, k;
+    for (x = 0; x < 240; x++)
+        for (k = 0; k < 6; k++) {
+            int32_t t = y0 + TOP[k];
+            if (k)
+                t += (SINE[((uint32_t)x * 1024u / 132u + (uint32_t)k * 311u) & 1023u] * 2 +
+                      SINE[((uint32_t)x * 1024u / 47u + (uint32_t)k * 114u) & 1023u]) >> 15;
+            if (y1 > t)
+                cv_rect(x, t, 1, y1 - t, LAY[k]);
+        }
+}
+#endif
 /* glyph index of a character: the screen shows capitals only (SLOOP 2.6: bold capitals read better on the
  * small screen), so lower case folds to upper case, Latin-1 too (\xfc -> \xdc; not the division sign, nor sharp
  * s and y diaeresis, which have none); anything missing (and C1 controls) draws as '?' */

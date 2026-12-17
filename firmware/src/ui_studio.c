@@ -144,6 +144,21 @@ UI_SMALL static void te_pie(int32_t cx, int32_t cy, int32_t r, int32_t ratio, ui
         }
 }
 
+#ifdef PALEO_CLAYBORN
+/* a message of something kept or brought back (SAVED .., LOADED .., SONG SAVED): the dino shows with it */
+UI_SMALL static int msg_stored(const char *m)
+{
+    const char *p;
+    if (m[0] == 'N' && m[1] == 'O' && m[2] == 'T')     /* (NOT SAVED: an error) */
+        return 0;
+    if (m[0] == 'L' && m[1] == 'O' && m[2] == 'A' && m[3] == 'D' && m[4] == 'E' && m[5] == 'D')
+        return 1;
+    for (p = m; *p; p++)
+        if (p[0] == 'S' && p[1] == 'A' && p[2] == 'V' && p[3] == 'E' && p[4] == 'D')
+            return 1;
+    return 0;
+}
+#endif
 /* the dial strip: KNOB 1..4, a pie each and its label under it (RAPTOR: no values, the pie says it; a dial with no
  * label: an empty column); a message replaces it */
 UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *const val[4], const int32_t ratio[4],
@@ -161,6 +176,15 @@ UI_SMALL static void te_dials(int32_t y0, const char *const lab[4], const char *
     cv_begin(240, 240u - (uint32_t)y0, C_BLACK);
     if (ui.msg_t) {                                     /* a message: an ochre slab */
         cv_slab(0, 6, 240, 42, 8, C_HI);
+#ifdef PALEO_CLAYBORN
+        if (msg_stored(ui.msg)) {                       /* saved, loaded: the Dilophosaurus roars on it, its palette
+                                                         * swapped for the slab (the slab's colour darker, bone) */
+            cv_dino(4, 10, DINO_ROAR, C_BLACK, rgb565_scale(C_HI, 1u, 2u), C_AMB);
+            text_big_c(146, 27, ui.msg, C_BLACK, 176);
+            cv_blit(0, (uint32_t)y0);
+            return;
+        }
+#endif
         text_big_c(120, 27, ui.msg, C_BLACK, 228);
         cv_blit(0, (uint32_t)y0);
         return;
