@@ -8,7 +8,7 @@ A generative dinosaur synth with resonant taiko drums, western/tribal scenes, se
 
 ## Play in your browser
 
-[NightClaw's site](https://fantasmoslam.github.io/NIghtClaw-FM1-Installer/) has the browser version (`play/`: the FM-1 panel running this firmware, with MIDI in and recording; `?view=tablet` for the tablet view), the guide (`guide/`), a minute of seven scenes, and the web installer (`install/`). All of it is built from the installed commit by `tools/make_nightclaw_site.py`. See [the site and the browser version](docs/NIGHTCLAW-BROWSER.md).
+[NightClaw's site](https://fantasmoslam.github.io/NIghtClaw-FM1-Installer/) has the browser version (`play/`: the FM-1 panel running this firmware, with MIDI in and recording; `?view=tablet` for the tablet view), the guide (`guide/`) and the web installer (`install/`). All of it is built from the installed commit by `tools/make_nightclaw_site.py`. See [the site and the browser version](docs/NIGHTCLAW-BROWSER.md).
 
 ## Play
 

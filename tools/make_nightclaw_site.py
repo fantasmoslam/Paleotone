@@ -3,8 +3,7 @@
 """Make NightClaw's site (a GitHub Pages site in its own public repository), all of it from one firmware commit, the
 commit of the package the installer installs:
 
-  index.html                  the landing page (web/nightclaw/site/index.html): what NightClaw is, a minute of seven
-                              scenes, the three ways in
+  index.html                  the landing page (web/nightclaw/site/index.html): what NightClaw is, the three ways in
   guide/index.html, guide/img/   the guide (web/nightclaw/site/guide.html); its knob tables are the firmware's own
                               labels and help lines (COMMIT's firmware/src/app/ui.c), its instrument lists the
                               firmware's own (COMMIT's build), its screens drawn by the firmware (site/make_assets.py)
@@ -12,7 +11,7 @@ commit of the package the installer installs:
                               (web/nightclaw/build.sh), with Web MIDI, recording and saved-scene export
   install/index.html          the web installer (web/nightclaw_install.html, with fm1pkg.js, fm1ota.js and the
                               package's metadata inlined; Chrome or Edge, Web MIDI)
-  audio/*.mp3, art/           the landing page's recordings and title art (site/make_assets.py)
+  art/                        the landing page's title art (site/make_assets.py)
   firmware/nightclaw-FM-1_942-SHORT.fwsc   the package the installer writes; also the download
   firmware/SHA256SUMS         its SHA-256
   source/nightclaw-SHORT-source.tar.gz     the complete corresponding source of the package (git archive of COMMIT),
@@ -27,7 +26,7 @@ PACKAGE must be the build of COMMIT (the RESULT on the output branch says which 
 be present in this checkout (git fetch --depth 1 origin COMMIT). Everything in OUT_DIR except .git is replaced:
 OUT_DIR is a checkout of the installer repository, which holds only this generated site. The pages, the player's
 adapter and recorder, and this script come from this checkout; the firmware, its screens, sounds and texts from
-COMMIT. Needs Emscripten, a C compiler, Node, ffmpeg, Python with Pillow and fontTools. About a minute.
+COMMIT. Needs Emscripten, a C compiler, Node, Python with Pillow and fontTools. About a minute.
 Check the result with: node tests/host/nightclaw_site_test.mjs OUT_DIR
 """
 import hashlib
@@ -61,10 +60,10 @@ This repository holds only the generated site. It is made by `tools/make_nightcl
 source, all of it from one firmware commit; it is replaced as a whole each time.
 
 - Firmware: `firmware/__PKG__` (product __PRODUCT__), built from source commit `__COMMIT__`.
-  SHA-256 `__SHA__`. The browser version, the guide's screens and the recordings are the same commit.
+  SHA-256 `__SHA__`. The browser version and the guide's screens are the same commit.
 - Complete corresponding source: `source/__TAR__`.
 - NightClaw is free software under the GNU General Public License, version 3 only: `LICENSE.txt`, `LICENSING.md`.
-  Taiko samples, and the recordings in `audio/`, which include them: CC BY-SA 4.0, `TAIKO-ATTRIBUTION.txt`.
+  Taiko samples: CC BY-SA 4.0, `TAIKO-ATTRIBUTION.txt`.
   Fonts: SIL OFL 1.1, `assets/`. The browser version's MP3 and FLAC encoders: `play/licenses/`.
 """
 
@@ -195,8 +194,7 @@ def main(pkg, commit, out):
     if problems:
         raise SystemExit("\n".join(problems))
     print(f"site for {short}: {out}: firmware/{name} ({len(raw)} B, {product}, {sha}), source/{tar} "
-          f"({(out / 'source' / tar).stat().st_size} B), play/, guide/ ({len(made['screens'])} screens), "
-          f"{len(made['scenes'])} recordings")
+          f"({(out / 'source' / tar).stat().st_size} B), play/, guide/ ({len(made['screens'])} screens)")
 
 
 if __name__ == "__main__":

@@ -26,13 +26,6 @@
   .inside div { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--fg)); border-radius: 0 0 6px 6px; padding: 12px 14px; }
   .inside b { display: block; font: 26px/1.1 Clayborn, Barlow, sans-serif; letter-spacing: .03em; color: var(--c, var(--fg)); }
   .inside span { font-size: 15px; color: var(--dim); }
-  .scenes { display: grid; gap: 12px; margin: 0 0 14px; }
-  .scene { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px 10px; }
-  .scene h3 { margin: 0; color: var(--fg); font-size: 22px; }
-  .scene .meta { font-size: 15px; color: var(--yellow); margin: 0 0 4px; }
-  .scene p { font-size: 16px; color: var(--dim); margin: 0 0 6px; }
-  .scene audio { width: 100%; height: 40px; }
-  .scene .dl { font-size: 14px; }
   .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 34px; }
   @media (max-width: 780px) { .ways { grid-template-columns: 1fr; } }
   .way { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 0 0 6px 6px; padding: 16px 18px; display: flex; flex-direction: column; }
@@ -82,38 +75,6 @@
   <div style="--c: var(--fg)"><b>8 creatures</b><span>Herd, Raptor, Hoot, Moan, Nest, Croak, Hadro, Snort, on the keys</span></div>
   <div style="--c: var(--red)"><b>19 effects</b><span>16 on the effects grid (REC held); the black keys play eight of them plus Rise, Close and Transpose</span></div>
 </div>
-
-<section class="s" id="hear">
-  <h2>Hear it</h2>
-  <p>A minute of each of RAPTOR NIGHT and the six western scenes, from switch-on, with nothing touched. They were recorded
-    from the firmware itself (NightClaw @VERSION@, the build the installer installs) on a computer, not from the FM-1's
-    output, at the level the firmware gives with MASTER at half. In the six western scenes the Lead does not play by itself:
-    it is left for you to play on the keys, so these recordings have no lead.</p>
-  <div class="scenes">
-    <div class="scene"><h3>RAPTOR NIGHT</h3><p class="meta">D Phrygian · 68 BPM</p>
-      <p>Primeval drone, kalimba sequence, whistle lead, tar bass, raptor calls. Its reference sound has the Theremin on the Lead: on Home select Lead and turn ALGORITHM to Theremin.</p>
-      <audio controls preload="none" src="audio/raptor-night.mp3"></audio><a class="dl" href="audio/raptor-night.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>BONE RIDER</h3><p class="meta">F Phrygian · 124 BPM</p>
-      <p>Western gallop on the TRAIL beat, low cello drone, valley harp, sub bass; Theremin on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/bone-rider.mp3"></audio><a class="dl" href="audio/bone-rider.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>DUST TRAIL</h3><p class="meta">D pentatonic minor · 112 BPM</p>
-      <p>TRES pulse, fat bass pad, restrained harp; Cello on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/dust-trail.mp3"></audio><a class="dl" href="audio/dust-trail.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>RED MESA</h3><p class="meta">G Phrygian · 128 BPM</p>
-      <p>Displaced taiko accents on OUTRIDER, clean sub pad; Theremin on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/red-mesa.mp3"></audio><a class="dl" href="audio/red-mesa.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>FOSSIL PASS</h3><p class="meta">C pentatonic minor · 104 BPM</p>
-      <p>Answering war drums on WAR2, dark cello, sub bass; Theremin on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/fossil-pass.mp3"></audio><a class="dl" href="audio/fossil-pass.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>HIGH FRONTIER</h3><p class="meta">F Dorian · 116 BPM</p>
-      <p>GALOP, bowed cello support, valley harp; Cello Low on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/high-frontier.mp3"></audio><a class="dl" href="audio/high-frontier.mp3" download>Download the MP3</a></div>
-    <div class="scene"><h3>NIGHT RIDER</h3><p class="meta">D Phrygian · 136 BPM</p>
-      <p>Dense low ensemble on the HUNT beat, fat bass pad; Cello on the Lead for you to play.</p>
-      <audio controls preload="none" src="audio/night-rider.mp3"></audio><a class="dl" href="audio/night-rider.mp3" download>Download the MP3</a></div>
-  </div>
-  <p class="small">The recordings include the taiko samples, so they are under CC BY-SA 4.0 like them (<a href="TAIKO-ATTRIBUTION.txt">attribution</a>).</p>
-</section>
 
 <h2>Three ways in</h2>
 <div class="ways">

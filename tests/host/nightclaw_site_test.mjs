@@ -2,7 +2,7 @@
 // Check a site made by tools/make_nightclaw_site.py, reporting every problem in one pass:
 //  - files: the package matches the installer's metadata and parses as an FM-1 update; SHA256SUMS; the source archive
 //    holds the build's commit; every local link, image, script and style in every page resolves, and every #anchor
-//    exists; the guide's knob tables and instrument lists were filled; the recordings are MP3s
+//    exists; the guide's knob tables and instrument lists were filled; no audio/ (the scene recordings were taken out)
 //  - browser (where Playwright is installed; headless Chromium over HTTP, no FM-1 attached): the installer reaches
 //    "Ready to install"; the landing page, the guide and the player load without errors and fit phone, tablet and
 //    desktop widths; the player switches on, makes sound, and records an MP3 and a FLAC
@@ -104,14 +104,7 @@ for (const name of ["Organ", "Wind", "Tundra"]) check(guide.includes(name), `gui
 for (const img of guide.matchAll(/<img\b[^>]*>/g))
   check(/\bwidth="\d+"/.test(img[0]) && /\bheight="\d+"/.test(img[0]) && /\balt="/.test(img[0]), `guide: image without size or alt: ${img[0]}`);
 
-// the recordings: MP3 with an ID3 tag, about a minute at 160 kbit/s
-const audio = fs.existsSync(path.join(root, "audio")) ? fs.readdirSync(path.join(root, "audio")) : [];
-check(audio.length === 7, `audio/: ${audio.length} recordings, expected 7`);
-for (const a of audio) {
-  const b = fs.readFileSync(path.join(root, "audio", a));
-  check(a.endsWith(".mp3") && b.subarray(0, 3).toString() === "ID3" && b.length > 1_000_000 && b.length < 1_400_000,
-    `audio/${a}: not a one-minute MP3 (${b.length} bytes)`);
-}
+check(!fs.existsSync(path.join(root, "audio")), "audio/: the site has no scene recordings any more");
 
 // ------------------------------------------------------------------ in a browser
 let browser = "skipped (Playwright not installed)";

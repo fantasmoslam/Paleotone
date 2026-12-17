@@ -5,7 +5,7 @@ holds only the generated site)
 
 | Path | What it is | Made from |
 | --- | --- | --- |
-| `/` | Landing page: what NightClaw is, a minute of seven scenes, the three ways in | `web/nightclaw/site/index.html` |
+| `/` | Landing page: what NightClaw is, the three ways in | `web/nightclaw/site/index.html` |
 | `guide/` | The guide, eighteen chapters, every button, page and knob | `web/nightclaw/site/guide.html` |
 | `play/` | The browser version (`?view=tablet`: the tablet view) | `web/nightclaw/` (`build.sh`) |
 | `install/` | The web installer, and the way back to M-VAVE's firmware | `web/nightclaw_install.html` |
@@ -13,8 +13,7 @@ holds only the generated site)
 
 All of it is one firmware commit, the commit of the package the installer installs (f9b11d6 at present): the
 browser version plays that firmware, the guide's screens are drawn by it, its knob tables are that commit's own knob
-labels and help lines (`firmware/src/app/ui.c`), its instrument lists are read from that build, and the recordings
-are rendered by it. The pages, the browser adapter and the recorder come from the checkout that runs the generator.
+labels and help lines (`firmware/src/app/ui.c`), and its instrument lists are read from that build. The pages, the browser adapter and the recorder come from the checkout that runs the generator.
 
 ## Making the site
 
@@ -25,15 +24,14 @@ node tests/host/nightclaw_site_test.mjs OUT_DIR                               # 
 ```
 
 `OUT_DIR` is a checkout of the site repository; everything in it except `.git` is replaced. Needs Emscripten, a C
-compiler, Node, ffmpeg, Python with Pillow and fontTools; the check uses Playwright's Chromium where installed.
+compiler, Node, Python with Pillow and fontTools; the check uses Playwright's Chromium where installed.
 
 - `web/nightclaw/site/shots.amb` is the script the host simulator (`host/amb_host.c`) follows to draw the guide's
-  screens; `make_assets.py` runs it and renders the recordings (a minute of each scene from switch-on, MASTER at half,
-  no level change, MP3 160 kbit/s). `voices.mjs` reads the instrument lists from the build.
+  screens; `make_assets.py` runs it. `voices.mjs` reads the instrument lists from the build.
 - The generator fails, listing every case, if a placeholder is left (`@VERSION@`, `@VOICES:TRACK@`,
   `<!--knobs:Page name-->`) or names a page or track the firmware does not have.
 - The site check reports every problem in one pass: the package against the installer's metadata, the source
-  archive's commit, every local link and #anchor in every page, the 27 knob tables, the recordings; then in headless
+  archive's commit, every local link and #anchor in every page, the 27 knob tables; then in headless
   Chromium the installer reaching "Ready to install", every page at 390, 820 and 1280 px (no errors, nothing wider
   than the window, fonts and images loaded), and the player switching on and recording an MP3 and a FLAC that are not
   silent.
@@ -80,4 +78,4 @@ listening.
 
 FM-1 panel adapted from Paleotone main 6f027f0, after charlesvestal's X0X and Felucca; recorder from Paleotone main.
 Original copyright and GPL notices are kept in the files. Clayborn (Frank Baranowski) and Barlow Semi Condensed:
-SIL OFL 1.1. Taiko samples, and the site's recordings, which include them: CC BY-SA 4.0.
+SIL OFL 1.1. Taiko samples: CC BY-SA 4.0.
