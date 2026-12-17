@@ -975,10 +975,10 @@ int main(int argc, char **argv)
             open_family(FAM_SEQ); frame();            /* (round to STEP again: SEQ opens there, as before) */
             go_home(); frame();
             open_family(FAM_GLO); frame();
-            (void)page_pos(&n);                       /* GLO: its nine pages */
+            (void)page_pos(&n);                       /* GLO: its pages */
             go_home(); frame();
             ui.menu = (uint8_t)menu0, ui.menu_sel = (uint8_t)sel0, ui.force = 1; frame();
-            ok &= k1 == 1u && n1 == 2u && k2 == 2u && n2 == 2u && k3 == 3u && n3 == 3u && n == (RAPTOR_SLOOP_PAGES ? 9u : 5u);   /* (RAPTOR: MASTER, MIDI 3, TEXTURE 1-2 cut) */
+            ok &= k1 == 1u && n1 == 2u && k2 == 2u && n2 == 2u && k3 == 3u && n3 == 3u && n == (RAPTOR_SLOOP_PAGES ? 10u : 6u);   /* (RAPTOR: MASTER, MIDI 3, TEXTURE 1-2 cut; PALEOTONE: MIDI SFX) */
             if (!ok)
                 printf("ui:   counter: STEP %u/%u PATTERN %u/%u SONG %u/%u GLO /%u\n", k1, n1, k2, n2, k3, n3, n);
             check(ok, "page counter (2.7): as SELECT walks them: STEP 1/2, PATTERN 2/2 (SONG, its own screen, not counted)");
@@ -1820,16 +1820,35 @@ int main(int argc, char **argv)
                 check(m->id[0] == G_CH1 && m->id[1] == G_CH2 && m->id[2] == G_CH3 && m->id[3] == G_DRCH && !strcmp(m2->title, "MIDI 2") &&
                       m2->id[0] == G_ROUTE && m2->id[1] == G_CHOTH && (RAPTOR_SLOOP_PAGES ? m2->id[2] == G_MIDI && m2->id[3] == G_BEND :
                       m2->id[2] == G_BEND && m2->id[3] == G_CLKOUT) &&
-                      !strcmp(GP[G_DRCH].label, "CH4") && !strcmp(vv, "OFF"),
-                      "GLO > MIDI: CH1 CH2 CH3 CH4 (the drums); MIDI 2: IN OTHER OUT BEND; CH4 0 reads OFF");
+                      !strcmp(GP[G_DRCH].label, "DRCH") && !strcmp(vv, "OFF"),
+                      "GLO > MIDI: CH1 CH2 CH3 DRCH (the drums); MIDI 2: IN OTHER OUT BEND; DRCH 0 reads OFF");
                 song.g[G_CH2] = 2, frame();
-                K(EN_K2, 1);                              /* CH2 2 -> 3: track 3's: on to 4 */
-                check(song.g[G_CH2] == 4 && !strcmp(ui.msg, "CH 3 = TRACK 3"), "GLO > MIDI: CH2 turned onto track 3's channel: on to 4, \"CH 3 = TRACK 3\"");
+                K(EN_K2, 1);                              /* CH2 2 -> 3: track 3's: on past SFX's 4 and CALLS' 5 to 6 */
+                check(song.g[G_CH2] == 6 && !strcmp(ui.msg, "CH 3 = TRACK 3"), "GLO > MIDI: CH2 turned onto track 3's channel: on past SFX (4) and CALLS (5) to 6, \"CH 3 = TRACK 3\"");
                 K(EN_K2, -1);                             /* back: 3 taken, on to 2 */
                 check(song.g[G_CH2] == 2, "  turned back: over 3 again, to 2");
                 K(EN_K4, -7);                             /* DR CH 10 -> 3: track 3's, then 2, 1 (taken): OFF */
                 check(song.g[G_DRCH] == 0, "  the drums turned down onto 3, 2, 1 (all taken): OFF");
                 song.g[G_DRCH] = 10, frame();
+                {   /* PALEOTONE: SFX and CALLS have their channels (GLO > MIDI SFX), 4 and 5 at first, kept apart as the others */
+                    uint32_t q;
+                    int sfx_page = 0;
+                    for (q = 0; q < NPAGES; q++)
+                        sfx_page |= !strcmp(PAGES[q].title, "MIDI SFX") && PAGES[q].id[0] == G_CHSFX && PAGES[q].id[1] == G_CHCALL;
+                    check(sfx_page && GP[G_CHSFX].def == 4 && GP[G_CHCALL].def == 5 && midi_own(3) == &trk[3] && midi_own(4) == &trk[4] &&
+                          trk_midi_ch(3) == 3u && trk_midi_ch(4) == 4u, "GLO > MIDI SFX: SFX on 4, CALLS on 5 (in and out)");
+                    for (q = 0; q < NPAGES && strcmp(PAGES[q].title, "MIDI SFX"); q++)
+                        ;
+                    ui.page = (uint8_t)q; ui.force = 1; frame(); ppm("page-midi-sfx");
+                    song.g[G_CHSFX] = 9, frame();
+                    song.g[G_CHCALL] = 0, frame();
+                    check(midi_own(8) == &trk[3] && midi_own(3) == 0 && midi_own(4) == 0 && trk_midi_ch(4) == 0xFFu,
+                          "  SFX moved to 9: channel 9 plays it; CALLS OFF: nothing in, nothing out");
+                    song.g[G_CHSFX] = 1, frame();         /* onto track 1's: on to the next free one */
+                    check(song.g[G_CHSFX] != 1 && !strcmp(ui.msg, "CH 1 = TRACK 1"), "  SFX turned onto track 1's channel: moved on, \"CH 1 = TRACK 1\"");
+                    song.g[G_CHSFX] = 4, frame();
+                    song.g[G_CHCALL] = 5, frame();
+                }
                 song.g[G_ROUTE] = 6;                      /* IN = CH 5 */
                 go_home(); frame();
                 open_family(FAM_GLO); frame();

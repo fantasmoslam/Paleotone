@@ -1149,6 +1149,9 @@ async function editorDsyn() {
       && E.bkFwAtLeast("SLOOP 2.6", [2, 5, 1]) && E.bkFwAtLeast("SLOOP 2.6", [2, 5, 1]) && !E.bkFwAtLeast("SLOOP 2.5", [2, 5, 1])
       && !E.bkFwAtLeast("FELUCCA SLOOP 2.0 (MOCK)", [2, 5, 1]),
       "backup: the project format of an object, what a device reads (INFO), the firmware compared");
+    ok(E.bkProjFormat(Uint8Array.of(0x37, 0x4E, 0x55, 0x46)) === 7 && E.bkDevFormat({ pcount: 80, ntrk: 6 }) === 7
+      && E.bkDevFormat({ pcount: 71, ntrk: 4 }) === 6,
+      "backup: PALEOTONE (six tracks) reads its own FUN7 projects back; a four-track SLOOP does not");
     let err = null, writes = 0;
     const rq25 = async (r, o) => {                    /* a 2.5 FM-1 (INFO: 61 parameters); anything else counts as a write */
       if (r[0] === C.INFO) return { info25: { ...E.parse[C.INFO](await rq(r, o)), pcount: 61, pe0: 53 } };

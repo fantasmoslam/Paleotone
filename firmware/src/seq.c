@@ -75,9 +75,9 @@ static volatile uint8_t arp_keep_req;    /* (2.7) bit per track: a sound loaded 
 
 static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 
-/* RAPTOR: part i's channel setting (0 OFF, 1..16): GLO > MIDI > CH1..3 for SLOOP's three, channels 4 and 5 for SFX
- * and CALLS (no setting yet) */
-static int32_t part_ch(uint32_t i) { return i < 3u ? song.g[G_CH1 + i] : (int32_t)i + 1; }
+/* RAPTOR: part i's channel setting (0 OFF, 1..16): GLO > MIDI > CH1..3 for SLOOP's three; PALEOTONE: GLO > MIDI SFX > SFX
+ * and CALLS for tracks 4 and 5 (4 and 5 unless set) */
+static int32_t part_ch(uint32_t i) { return i < 3u ? song.g[G_CH1 + i] : song.g[i == 3u ? G_CHSFX : G_CHCALL]; }
 static uint32_t trk_midi_ch(uint32_t i)    /* MIDI channel 0..15 of track i (keys -> MIDI out); 2.6: GLO > MIDI */
 {                                          /* (2.6: OFF is OFF, in and out: 0xFF, nothing sent) */
     int32_t c = i < NPART ? part_ch(i) : song.g[G_DRCH];
