@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """RAPTOR: Paleotone's sample sets and its generator (this file is Paleotone's, its header written in the
-form RAPTOR's eng_sample.c reads: no retired aliases, the sets numbered 0..6, the presets as Paleotone has them).
+form RAPTOR's eng_sample.c reads: no retired aliases but STEPS (retired: STONE's zones, the kit is SFX ENCOUNTER now), the sets numbered 0..6, the presets as Paleotone has them).
 
 Build the SAMPLER engine's sample sets from WAV files into a C header.
 
@@ -76,14 +76,17 @@ TR = 22050                                   # stored sample rate
 CC0_SETS = [("PIANO", "oneshot"), ("FLUTE", "sus"), ("SAX", "sus"),
             # DINOBOX's own synthesized material (tools/gen_dino_samples.py, CC0): a night jungle, an encounter kit,
             # a lithophone, a tropical storm
-            ("JUNGLE", "loop"), ("STEPS", "kit"), ("STONE", "oneshot"), ("STORM", "loop")]
+            ("JUNGLE", "loop"), ("STEPS", "retired:STONE"), ("STONE", "oneshot"), ("STORM", "loop")]
+# PALEOTONE: STEPS (the encounter kit, 48 KB) is synthesised now (eng_sfx.c SOUND ENCNTR, the SFX preset ENCOUNTER):
+# "retired:NAME" keeps its SET index (the USR slots after the sets keep their SET values) with no data of its own,
+# playing NAME's zones, and no SAMPLE preset (project.c turns a stored SAMPLE STEPS track into SFX ENCOUNTER)
 USR_V0 = 5                                   # eng_sample.c SMP_USR_V0: the SET value of USR1 (1.0's, fixed)
 NUSR = 3                                     # the user slots USR1..3
 PRESET_NAME = {"JUNGLE": "JUNGLE NIGHT", "STEPS": "ENCOUNTER", "STONE": "LITHOPHONE", "STORM": "TROPIC STORM"}   # DINOBOX
 # DINOBOX: sets written ready to use by tools/gen_dino_samples.py: kept at the file's own rate, whole, at the
 # file's own level (a kit's far footstep stays quieter than its near one), the C3 = 60 names; "loop" files loop
 # end to start seamlessly (rendered on a circle)
-DINO_SETS = ("JUNGLE", "STEPS", "STONE", "STORM")
+DINO_SETS = ("JUNGLE", "STONE", "STORM")
 GB_FX = "FX(0, 20, 15, 95)"                  # GHOULBOX presets' sends (the HALL)
 PERC_SLOT = 4                                # core.h SMP_SET_PERC: SAMPLE's factory presets end before it
 MEASURED_TUNING = ()                         # sets whose recordings are not at A440 (was TRANH, ~+35 ct)
@@ -320,6 +323,7 @@ class Builder:
     def __init__(self):
         self.zones, self.sets, self.blob, self.kinds = [], [], bytearray(), {}
         self.alias = {}                         # set index -> the set index it aliases
+        self.retired = {}                       # set index -> the set whose zones it plays (named later in CC0_SETS)
         self.brk = None
         self.pno = None
 
@@ -380,6 +384,16 @@ class Builder:
         self.alias[len(self.sets)] = orig
         self.sets.append(self.sets[orig])
 
+    def retired_set(self, name, plays):
+        """a retired set's index, named as before, playing the zones of `plays` (resolve_retired, after every set)"""
+        self.retired[len(self.sets)] = plays
+        self.sets.append((name, 0, 0))
+
+    def resolve_retired(self):
+        for i, plays in self.retired.items():
+            _, z0, nz = next(st for st in self.sets if st[0] == plays)
+            self.sets[i] = (self.sets[i][0], z0, nz)
+
     def cc0_set(self, name, kind):
         entries = []
         found = cc0_entries(name, kind)
@@ -436,6 +450,8 @@ class Builder:
         L.append("/* Paleotone's SAMPLE presets, a set each (SET: RAPTOR's numbering, 0..6) */")
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
         for i, (name, _, _) in enumerate(named):
+            if i in self.retired:                       # (no preset: its sound is another engine's now)
+                continue
             k = self.kinds.get(name, "wave")
             a, d, s_, r = ENV[k]
             loop = 0 if k == "kit" else 1
@@ -486,8 +502,9 @@ class Builder:
 
 
 def slice_on():
-    """the SLICE engine is built (src/core.h: on unless FELUCCA_SLICE=0)"""
-    return os.environ.get("FELUCCA_SLICE", "1") != "0"
+    """the SLICE engine is built (src/core.h: off unless FELUCCA_SLICE=1). Paleotone does not build it, so its
+    BREAK (a sampled drum loop, 22 KB of flash) is left out unless the compile asks for the engine"""
+    return os.environ.get("FELUCCA_SLICE", "0") not in ("", "0")
 
 
 def input_key(have_cc0):
@@ -525,10 +542,13 @@ def main(out):
         for name, kind in CC0_SETS:
             if kind == "alias":
                 b.alias_set(name)
+            elif kind.startswith("retired:"):
+                b.retired_set(name, kind.split(":", 1)[1])
             elif name in CC0_LO:
                 b.lo_set(name, kind, CC0_LO[name])
             else:
                 b.cc0_set(name, kind)
+        b.resolve_retired()
     if slice_on():                                  # SLICE's BREAK: only when that engine is built
         b.slice_break()                             # last: the sets' offsets stay as they were
     text = b.header()

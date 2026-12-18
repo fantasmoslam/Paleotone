@@ -527,6 +527,22 @@ int main(void)
          step_fill(&trk[1], 4) == FC_FILL && step_fill(&trk[1], 5) == FC_NOFILL && trk[1].fill[1] == 0x09;
     bad += check("apply: INSERT 200 -> the last type, a lock on LEN / step 64 / param 200 is freed, LEVEL 999 -> 127, condition 3 -> normal", ok);
 
+    /* PALEOTONE: SAMPLE's STEPS set (the encounter kit) is retired: a track that played it loads as SFX ENCOUNTER,
+     * its steps and sends kept, its locks on SAMPLE's values dropped; another SAMPLE set stays SAMPLE */
+    q.t[2].engine = ENGI_SAMPLE;
+    pt_set(&q.t[2], P_E0, SMP_SET_STEPS);
+    pt_set(&q.t[2], P_REV, 41);
+    q.t[2].lock[0].step = 3, q.t[2].lock[0].param = P_E1, q.t[2].lock[0].val = 5;
+    q.t[2].lock[1].step = 3, q.t[2].lock[1].param = P_DIST, q.t[2].lock[1].val = 9;
+    q.t[1].engine = ENGI_SAMPLE;
+    pt_set(&q.t[1], P_E0, 5);
+    proj_apply(&q, 1);
+    ok = trk[2].eng_req == ENGI_SFX && trk[2].preset == SFX_PRESET_ENC && trk[2].p[P_E0] == SFX_ENC &&
+         str_eq(SFX_PRESETS[SFX_PRESET_ENC].name, "ENCOUNTER") && trk[2].p[P_REV] == 41 &&
+         !memcmp(trk[2].step, q.t[2].step, sizeof trk[2].step) && trk[2].lock[0].step == LOCK_FREE &&
+         trk[2].lock[1].step == 3 && trk[1].eng_req == ENGI_SAMPLE && trk[1].p[P_E0] == 5;
+    bad += check("apply: a SAMPLE STEPS track (the retired encounter kit) loads as SFX ENCOUNTER, steps and sends kept", ok);
+
     q2 = q;
     bad += check("2.6 SAVE > PROJECT > ERASE: an object of no bytes is no project (an empty slot, older SLOOP too)",
                  !proj_import(&q2, &q, 0));

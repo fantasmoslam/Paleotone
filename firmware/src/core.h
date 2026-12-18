@@ -45,6 +45,8 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_SAURUS 12u          /* the dino groovebox: SAURUS, the creature voice (eng_saurus.c, from PALEOTONE). No SLOOP
                                   * build had SLICE, so its number was stored nowhere and it moves up after SAURUS */
 #define ENGI_SFX 13u             /* the dino groovebox: SFX, the world's sounds (eng_sfx.c) */
+#define ENGI_SAMPLE 4u           /* SAMPLE (eng_sample.c) */
+#define SMP_SET_STEPS 4          /* PALEOTONE: SAMPLE's retired set STEPS (the encounter kit, now SFX ENCNTR: project.c) */
 #define ENGI_ROAR 14u            /* RAPTOR: ROAR, Paleotone's drones and jungle rhythms (eng_gurdy.c) */
 #define ENGI_DRUM 15u            /* RAPTOR: DRUM, Paleotone's kits (eng_drum.c, drum_voice.c) */
 #define ENGI_SLICE 16u           /* with FELUCCA_SLICE: after DRUM */

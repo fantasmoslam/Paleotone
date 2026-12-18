@@ -113,6 +113,7 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &EN
 #endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
+_Static_assert(ENGI_SAMPLE == 4u, "ENGINES[ENGI_SAMPLE] is SAMPLE");
 _Static_assert(ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_SAURUS == 12u && ENGI_SFX == 13u && ENGI_ROAR == 14u && ENGI_DRUM == 15u && ENGI_SLICE == 16u, "ENGINES[] order");
 
 /* every factory sound as loud as the others: a level trim per preset, 1/2 dB, measured on a phrase

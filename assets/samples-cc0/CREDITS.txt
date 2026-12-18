@@ -17,3 +17,4 @@ SAX/02_BrettTenor_NV_Main_A#3_vl2_rr1.wav  <-  sgossner/VCSL: Aerophones/Reed Ae
 DINOBOX's own material (JUNGLE, STEPS, STONE, STORM: SAMPLE sets 5..8, which held GHOULBOX's PSALTERY, RENORGAN,
 RECORDER and FOLKHARP recordings): no recordings, synthesized by tools/gen_dino_samples.py, dedicated to the public
 domain under CC0 1.0 like the rest of this folder.
+PALEOTONE: STEPS (the encounter kit) is no longer a sample set: the firmware synthesises it (SFX ENCOUNTER).

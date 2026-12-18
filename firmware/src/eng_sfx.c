@@ -3,7 +3,10 @@
 /* SFX: the prehistoric world's sounds, sixteen of them: thunder, wind, rain, a volcano, lava, a quake, a footstep, wings,
  * insects, a far roar, a river, fire, a rockfall, a tar pit, a squawk. SOUND KEYS plays one sound a key (C, C#, D .. up to
  * D# an octave and a half above, then again: a sound kit on the keys); SOUND 1..16 plays that one sound on every key,
- * key-tracked.
+ * key-tracked. ENCNTR (PALEOTONE) is a second kit on the keys: the encounter, thirteen hits from F3 (a giant's
+ * footfall near and far, a mud stomp, a claw tap, a branch snapping, a tree falling, a splash, a rockfall, leaves, bones
+ * clacking, a ground ripple, a thunderclap, a huff), the same recipes; until now the SAMPLE engine's STEPS set (48 KB of
+ * flash), now no samples at all (project.c turns a stored SAMPLE STEPS track into this).
  *
  * Each sound is a recipe for eng_noise.c's source and filter (its MODE, COLR, FREQ, RES, DENS, DRFT, CRSH: noise_core
  * renders it, bit for bit NOISE's own render), plus what makes it move:
@@ -17,10 +20,13 @@
  * Voice state: v->s[], v->ph[] are NOISE's (noise_core); the rest in the part's arena (sfx_part_t): the envelope, the
  * sweep, the LFO, the thump. */
 
-enum { SFX_NSND = 16, SFX_GAIN = 4 };
-static const char *const N_SFX_SOUND[SFX_NSND + 2] = {"KEYS", "THUNDER", "RUMBLE", "WIND", "RAIN", "VOLCANO", "LAVA",
+enum { SFX_NSND = 16, SFX_NENC = 13, SFX_ENC = SFX_NSND + 1, SFX_GAIN = 4 };   /* SFX_ENC: SOUND = ENCNTR */
+enum { SFX_ENC_KEY = 53 };   /* F3, the FM-1's lowest key: the encounter's first hit (as the STEPS set had it) */
+static const char *const N_SFX_SOUND[SFX_NSND + 3] = {"KEYS", "THUNDER", "RUMBLE", "WIND", "RAIN", "VOLCANO", "LAVA",
                                                       "QUAKE", "FOOTSTEP", "WINGS", "INSECTS", "FAR ROAR", "RIVER",
-                                                      "FIRE", "ROCKFALL", "TAR PIT", "SQUAWK", 0};
+                                                      "FIRE", "ROCKFALL", "TAR PIT", "SQUAWK", "ENCNTR", 0};
+/* one sound on every key (SOUND 1..16), or a kit on the keys (KEYS, ENCNTR) */
+static int sfx_single(const int16_t *p) { return p[P_E0] > 0 && p[P_E0] <= SFX_NSND; }
 /* times: 0..127 = 1 ms .. 10 s (ENV_LIN's), freq: the filter's 0..127 (30 Hz .. 16 kHz) */
 typedef struct {
     int8_t nz[7];        /* NOISE's MODE, COLR, FREQ, RES, DENS, DRFT, CRSH (TRK: 0, or 64 with one SOUND) */
@@ -32,7 +38,7 @@ typedef struct {
     uint8_t th0, th1;    /* the thump, Hz: from, to (0 = none) */
     uint8_t thdec, thlvl;
 } sfx_recipe_t;
-static const sfx_recipe_t SFX_R[SFX_NSND] = {
+static const sfx_recipe_t SFX_R[SFX_NSND + SFX_NENC] = {
     /*  MODE COLR FREQ RES DENS DRFT CRSH   CENV CT   LFO LCUT LAMP  ATT DEC SUS REL   TH0 TH1 THD THL */
     {{NZ_ANLG, 0, 93, 30, 90, 0, 0}, -55, 100, 0, 0, 0, 5, 105, 0, 90, 60, 35, 95, 100},       /* THUNDER: a crack, darkening */
     {{NZ_ANLG, 127, 40, 10, 0, 110, 0}, 0, 0, 6, 10, 90, 60, 120, 0, 100, 0, 0, 0, 0},         /* RUMBLE: thunder rolling away */
@@ -50,6 +56,20 @@ static const sfx_recipe_t SFX_R[SFX_NSND] = {
     {{NZ_DUST, 80, 70, 30, 100, 60, 0}, -20, 110, 0, 0, 0, 5, 110, 0, 95, 50, 35, 95, 60},     /* ROCKFALL */
     {{NZ_DUST, 50, 38, 125, 40, 90, 0}, 0, 0, 0, 0, 0, 60, 0, 127, 100, 0, 0, 0, 0},           /* TAR PIT: slow gloops */
     {{NZ_ANLG, 0, 79, 125, 0, 0, 0}, 18, 70, 120, 12, 0, 0, 84, 0, 70, 0, 0, 0, 0},            /* SQUAWK: a bird's cry */
+    /* ENCNTR, F3 up (after tools/gen_dino_samples.py's STEPS, the sampled kit it replaces) */
+    {{NZ_ANLG, 100, 42, 20, 25, 0, 0}, 35, 50, 0, 0, 0, 0, 92, 0, 92, 62, 30, 92, 127},         /* GIANT STEP: a near footfall */
+    {{NZ_ANLG, 127, 14, 10, 0, 20, 0}, 5, 70, 0, 0, 0, 12, 90, 0, 90, 48, 28, 90, 45},          /* FAR STEP: one far off */
+    {{NZ_ANLG, 60, 40, 70, 0, 0, 0}, -15, 79, 250, 0, 60, 5, 82, 0, 82, 110, 55, 70, 127},      /* MUD STOMP: a squelch */
+    {{NZ_ANLG, 0, 94, 115, 0, 0, 0}, 10, 32, 0, 0, 0, 0, 50, 0, 50, 0, 0, 0, 0},                /* CLAW TAP */
+    {{NZ_DUST, 0, 80, 90, 110, 0, 0}, 15, 40, 0, 0, 0, 0, 66, 0, 66, 0, 0, 0, 0},               /* BRANCH SNAP: splinters */
+    {{NZ_ANLG, 80, 62, 60, 60, 90, 0}, -30, 84, 70, 10, 40, 32, 95, 0, 95, 75, 35, 92, 110},    /* TREE FALL: a creak, the crash */
+    {{NZ_ANLG, 30, 84, 40, 60, 0, 0}, 20, 60, 0, 0, 0, 0, 76, 0, 76, 140, 80, 55, 60},          /* SPLASH */
+    {{NZ_DUST, 20, 78, 105, 65, 30, 0}, 0, 0, 0, 0, 0, 0, 88, 0, 88, 0, 0, 0, 0},               /* ROCK FALL: stones bouncing */
+    {{NZ_ANLG, 10, 92, 40, 60, 40, 0}, 0, 0, 180, 20, 120, 60, 84, 0, 84, 0, 0, 0, 0},          /* LEAVES: a rustle */
+    {{NZ_DUST, 0, 69, 115, 70, 0, 0}, 0, 0, 0, 0, 0, 0, 76, 0, 76, 0, 0, 0, 0},                 /* BONE CLACK */
+    {{NZ_ANLG, 127, 34, 125, 0, 0, 0}, 0, 0, 0, 0, 0, 20, 82, 0, 82, 45, 32, 82, 127},          /* RIPPLE: a far impact, felt */
+    {{NZ_ANLG, 110, 60, 20, 40, 90, 0}, 45, 60, 80, 10, 60, 5, 102, 0, 102, 55, 35, 95, 40},    /* THUNDERCLAP */
+    {{NZ_ANLG, 20, 55, 80, 0, 0, 0}, 10, 64, 250, 0, 90, 47, 80, 0, 80, 0, 0, 0, 0},            /* HUFF: a big animal's snort */
 };
 
 typedef struct {
@@ -87,7 +107,10 @@ static void sfx_note_on(track_t *t, voice_t *v)
     noise_note_on(t, v);
     if (!s)
         return;
-    s->snd = (uint8_t)(t->p[P_E0] ? (t->p[P_E0] - 1) % SFX_NSND : (v->note + 128u - 36u) % SFX_NSND);
+    if (t->p[P_E0] == SFX_ENC)                     /* the encounter: F3 the first hit, round again after 13 keys */
+        s->snd = (uint8_t)(SFX_NSND + (v->note + 13u * 10u - SFX_ENC_KEY) % SFX_NENC);
+    else
+        s->snd = (uint8_t)(t->p[P_E0] ? (t->p[P_E0] - 1) % SFX_NSND : (v->note + 128u - 36u) % SFX_NSND);
     s->rnd = (uint8_t)((uint32_t)v->s[2] >> 25);   /* (NOISE's seed: the note's) */
     s->env = 0;
     s->stage = 0;
@@ -180,7 +203,7 @@ static void sfx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     e[1] = r->nz[1];
     e[2] = (int16_t)clamp(r->nz[2] - (size >> 1) + ((p[P_E3] - 64) >> 1) + w, 0, 127);   /* SIZE, TONE */
     e[3] = r->nz[3];
-    e[4] = p[P_E0] ? 64 : 0;                          /* one SOUND: the keys move it; KEYS: each key its sound */
+    e[4] = sfx_single(p) ? 64 : 0;                    /* one SOUND: the keys move it; KEYS, ENCNTR: each key its sound */
     e[5] = (int16_t)clamp((r->nz[4] * p[P_E5]) >> 6, 0, 127);   /* DENS: 64 = the recipe */
     e[6] = (int16_t)clamp((r->nz[5] * p[P_E4]) >> 6, 0, 127);   /* MOVE: the drift too */
     e[7] = r->nz[6];
@@ -188,7 +211,7 @@ static void sfx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     sw = s->sweep >= 1 << 24 ? 0 : (1 << 12) - (s->sweep >> 12);
     cut = ((r->cenv * ((sw * sw) >> 12)) >> 4) + (((r->lcut * p[P_E4]) >> 6) * s->lfo_v >> 7);
     mm.cutoff = m->cutoff + cut;
-    if (!p[P_E0])                                     /* KEYS: the sound at its own pitch (C4) */
+    if (!sfx_single(p))                               /* KEYS, ENCNTR: the sound at its own pitch (C4) */
         mm.pitch16 = 60 * 16;
     {   /* the noise, then SFX_GAIN: the recipes' filters take most of the noise's level (NOISE's own makeup is for
          * its presets); in blocks of CTL (a stack buffer), saturating */
@@ -216,7 +239,7 @@ static void sfx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         int32_t f = r->th1 + (int32_t)(((int64_t)(r->th0 - r->th1) * s->thenv) >> 24), g, x;
         uint32_t inc;
         f = (f * (128 - (size >> 1))) >> 7;           /* SIZE: bigger is lower */
-        if (p[P_E0])
+        if (sfx_single(p))
             f = (int32_t)(((int64_t)f * fmt_ratio((m->pitch16 - 60 * 16) >> 1)) >> 16);   /* half the key's moves */
         inc = (uint32_t)clamp(f, 10, 400) * 97391u;
         g = (((s->thenv >> 9) * r->thlvl) >> 7) * p[P_E6] >> 6;   /* Q15, THMP 64 = the recipe */
@@ -249,13 +272,17 @@ static const preset_t SFX_PRESETS[] = {
     {"ROCKFALL", SFXP(14, 60)},
     {"TAR PIT", SFXP(15, 40)},
     {"SQUAWK", SFXP(16, 60)},
+    /* the encounter kit with a beat (Paleotone's PATTERNS[11] BEAT) and the HALL, as the SAMPLE preset it replaces */
+    {"ENCOUNTER", {SFX_ENC, 64, 64, 64, 64, 64, 64, 20}, {0, 64, 127, 64}, 0, 0, FX(0, 20, 15, 95), PAT(12)},
 };
 
+enum { SFX_PRESET_ENC = 17 };                     /* ENCOUNTER (project.c: a stored SAMPLE STEPS track loads as it) */
+_Static_assert(NELEM(SFX_PRESETS) == SFX_PRESET_ENC + 1u, "ENCOUNTER: SFX's last preset");
 static const engine_t ENG_SFX = {
     .name = "SFX",
     .page_title = {"SOUND", "SHAPE"},
     .edit = {
-        {"SOUND", F_ENUM, 0, SFX_NSND, 0, N_SFX_SOUND, 0},
+        {"SOUND", F_ENUM, 0, SFX_ENC, 0, N_SFX_SOUND, 0},
         {"SIZE", F_INT, 0, 127, 64, 0, 0},
         {"LEN", F_INT, 0, 127, 64, 0, 0},
         {"TONE", F_INT, 0, 127, 64, 0, 0},
@@ -265,7 +292,7 @@ static const engine_t ENG_SFX = {
         {"WILD", F_PCT, 0, 127, 30, 0, 0},
     },
     .presets = SFX_PRESETS,
-    .npresets = NELEM(SFX_PRESETS),
+    .npresets = NELEM(SFX_PRESETS),   /* (SFX_PRESET_ENC the last) */
     .note_on = sfx_note_on,
     .render = sfx_render,
     .fil_page = -1,
