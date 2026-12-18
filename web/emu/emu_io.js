@@ -151,3 +151,36 @@ export function readEmulatorState(file) {
   }
   return { file, sectors, runtime: readObject(file.runtime, 3840) };
 }
+
+/* Web MIDI inputs: which ones to listen to, and what to tell the player. `inputs` is
+ * [{ id, name, state, connection }] (MIDIInput's own fields); `choice` is an input id or "" for all of them.
+ * An FM-1 (its USB name has "FM-1" in it, as the installer and the editor look for) is named first. */
+export const isFm1Port = (name) => /FM-?1/i.test(name || "");
+
+export function midiListenSet(inputs, choice) {
+  const live = (inputs || []).filter((p) => p.state !== "disconnected");
+  if (choice && live.some((p) => p.id === choice)) return live.filter((p) => p.id === choice);
+  return live;
+}
+
+export function midiReport(inputs, choice, busy, switchedOn) {
+  const listen = midiListenSet(inputs, choice);
+  const busyNames = listen.filter((p) => busy && busy.has(p.id)).map((p) => p.name || "a MIDI device");
+  const ok = listen.filter((p) => !(busy && busy.has(p.id)));
+  const fm1 = ok.find((p) => isFm1Port(p.name)), fm1Busy = busyNames.find(isFm1Port);
+  const live = (inputs || []).filter((p) => p.state !== "disconnected");
+  let text;
+  if (!live.length)
+    text = "No MIDI device found. Plug the FM-1 in with a USB data cable (and switch it on); it shows up here by itself.";
+  else if (!ok.length)
+    text = `${busyNames.join(", ")} is busy: another program or tab has it open (the editor, the installer, a DAW). Close that, then press Reconnect.`;
+  else {
+    const names = [...(fm1 ? [fm1] : []), ...ok.filter((p) => p !== fm1)].map((p) => p.name || "a MIDI device");
+    text = `Listening to ${names.join(", ")}.` + (fm1 ? " Play the FM-1's keys." : "");
+    if (fm1Busy) text += ` ${fm1Busy} is busy (open in another program or tab).`;
+    else if (busyNames.length) text += ` Busy: ${busyNames.join(", ")}.`;
+    if (!fm1 && !fm1Busy && !live.some((p) => isFm1Port(p.name))) text += " (No FM-1 seen: is its USB cable a data cable?)";
+  }
+  if (ok.length && !switchedOn) text += " Switch on to hear it.";
+  return { text, listening: ok.length > 0, fm1: !!fm1 };
+}

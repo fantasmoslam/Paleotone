@@ -48,6 +48,7 @@ jobs:
         run: |
           sh web/emu/build.sh
           node web/emu/emu_test.mjs build/emu/paleotone.wasm
+          node web/emu/emu_io_test.mjs
 
       - name: The package from the FM-1 build
         run: |
