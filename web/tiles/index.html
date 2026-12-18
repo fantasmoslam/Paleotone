@@ -11,6 +11,7 @@
   .tile { width: 100%; height: 100%; image-rendering: pixelated; outline: 2px solid transparent; outline-offset: -1px;
           touch-action: none; cursor: pointer; }
   .tile.focus { outline-color: #f5a623; }
+  .tile.empty { cursor: default; opacity: 0.25; }
   #start { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center;
            justify-content: center; background: #000; z-index: 2; }
   #start[hidden] { display: none; }

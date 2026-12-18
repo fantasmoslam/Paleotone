@@ -32,7 +32,8 @@ run(2500);
 check("the state copy is the same size in both", dev.web_state_end() - dev.web_state_base() === mir.web_state_end() - mir.web_state_base());
 for (const play of [0, 1]) {
   if (play) { dev.web_buttons(1 << 10); run(60); dev.web_buttons(0); run(500); }
-  for (const order of [FM1_TILES, [...FM1_TILES].reverse()]) for (const t of order) {
+  const pages = FM1_TILES.filter((t) => t.fam !== null);
+  for (const order of [pages, [...pages].reverse()]) for (const t of order) {
     if (dev.web_cur_fam() === t.fam) continue;            // the live tile: the device's own screen is shown
     copy();
     mir.web_tile_draw(t.fam);
@@ -45,11 +46,11 @@ for (const play of [0, 1]) {
     check(`${play ? "playing" : "stopped"}: ${t.name} touched opens its family`, dev.web_cur_fam() === t.fam);
   }
 }
-const fam = dev.web_cur_fam(), other = FM1_TILES.find((t) => t.fam !== fam).fam;
+const fam = dev.web_cur_fam(), other = FM1_TILES.find((t) => t.fam !== null && t.fam !== fam).fam;
 dev.web_buttons(1 << 0); run(400);                         // FX held: its layer screen
 check("a touch while a button is held does nothing", dev.web_open_family(other) === 0 && dev.web_cur_fam() === fam);
 dev.web_buttons(0); run(400);
-const g = bestGrid(10, 1366, 768);
-check("10 tiles on 1366 x 768: 5 x 2, bigger than the FM-1's 240", g.cols === 5 && g.rows === 2 && g.size > 240, JSON.stringify(g));
+const g = bestGrid(FM1_TILES.length, 1366, 768, 4, 6);
+check("the FM-1's 12 places on 1366 x 768: 6 x 2, about the FM-1's own size", g.cols === 6 && g.rows === 2 && g.size >= 220, JSON.stringify(g));
 console.log(failed ? `tiles: ${failed} FAILED` : "tiles: all ok");
 process.exit(failed ? 1 : 0);

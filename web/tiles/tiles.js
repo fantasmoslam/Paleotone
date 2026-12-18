@@ -14,19 +14,21 @@
 import { wasiStubs } from "./wasi_stubs.js";
 import { panelCcAction } from "./emu_io.js";
 
-// The FM-1's screen buttons and the page family each opens (params.c FAM_*; HOME opens TRACKS in this build), in
-// the order the tiles are laid out.
+// The FM-1's two rows of six buttons, where they sit on the panel (as web/emu draws it), and the page family each
+// opens (params.c FAM_*; HOME opens TRACKS in this build). PLAY and REC open no page: their places stay dark.
 export const FM1_TILES = [
-  { name: "HOME", fam: 10 }, { name: "ENV", fam: 1 }, { name: "LFO", fam: 2 }, { name: "FX", fam: 3 },
-  { name: "SCL", fam: 4 }, { name: "EDIT", fam: 5 }, { name: "GLO", fam: 6 }, { name: "ARP", fam: 8 },
-  { name: "SEQ", fam: 9 }, { name: "SAVE", fam: 7 },
+  { name: "FX", fam: 3 }, { name: "SCL", fam: 4 }, { name: "ENV", fam: 1 }, { name: "LFO", fam: 2 },
+  { name: "EDIT", fam: 5 }, { name: "GLO", fam: 6 },
+  { name: "HOME", fam: 10 }, { name: "SAVE", fam: 7 }, { name: "ARP", fam: 8 }, { name: "SEQ", fam: 9 },
+  { name: "PLAY", fam: null }, { name: "REC", fam: null },
 ];
+export const FM1_COLS = 6;
 const W = 240, PX = W * W, STATE_BUFFERS = 2;
 
-// The columns that give the biggest square tiles for n tiles in a w x h area.
-export function bestGrid(n, w, h, gap = 4) {
+// The biggest square tiles for n tiles in a w x h area: in cols columns, or in the columns that give the biggest.
+export function bestGrid(n, w, h, gap = 4, cols0 = 0) {
   let best = { cols: 1, rows: n, size: 0 };
-  for (let cols = 1; cols <= n; cols++) {
+  for (let cols = cols0 || 1; cols <= (cols0 || n); cols++) {
     const rows = Math.ceil(n / cols);
     const size = Math.floor(Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows));
     if (size > best.size) best = { cols, rows, size };
@@ -43,7 +45,8 @@ for (let i = 0; i < 65536; i++) {
 }
 
 export class Tiles {
-  constructor(root, tiles = FM1_TILES) {
+  constructor(root, tiles = FM1_TILES, cols = FM1_COLS) {
+    this.cols = cols;
     this.root = root;
     this.tiles = tiles.map((t) => {
       const el = document.createElement("canvas");
@@ -57,18 +60,19 @@ export class Tiles {
     });
     this.node = null;
     this.mirror = null;
-    this.focus = 0;             // the tile showing the device's live screen
+    this.focus = this.tiles.findIndex((t) => t.fam === 10);   // the tile showing the device's live screen (HOME first)
     this.live = null;           // the device's last screen
     this.stats = { states: 0, ms: 0 };
     this.layout();
     addEventListener("resize", () => this.layout());
     for (const [i, t] of this.tiles.entries())
-      t.el.addEventListener("pointerdown", (e) => { e.preventDefault(); this.tap(i); });
+      if (t.fam !== null) t.el.addEventListener("pointerdown", (e) => { e.preventDefault(); this.tap(i); });
+      else { t.el.classList.add("empty"); t.ctx.fillRect(0, 0, W, W); }
   }
 
   layout() {
     const r = this.root.getBoundingClientRect();
-    const g = bestGrid(this.tiles.length, r.width, r.height);
+    const g = bestGrid(this.tiles.length, r.width, r.height, 4, this.cols);
     this.root.style.gridTemplateColumns = `repeat(${g.cols}, ${g.size}px)`;
     this.root.style.gridAutoRows = `${g.size}px`;
   }
@@ -128,7 +132,7 @@ export class Tiles {
     const mem = () => new Uint8Array(ex.memory.buffer, base, this.stateSize);
     const src = new Uint8Array(state);
     for (const [i, t] of this.tiles.entries()) {
-      if (i === this.focus) continue;
+      if (i === this.focus || t.fam === null) continue;
       mem().set(src);                              // each tile from the device's state, not the last tile's
       if (!ex.web_tile_draw(t.fam)) { t.last = null; t.ctx.fillRect(0, 0, W, W); continue; }   // (no page: the drum track)
       t.last = new Uint16Array(ex.memory.buffer, ex.web_screen(), PX).slice();
