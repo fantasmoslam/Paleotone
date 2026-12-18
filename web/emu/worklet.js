@@ -54,6 +54,7 @@ if (typeof registerProcessor === "function") {
       this.queue = [];                                // button / key changes, each held >= HOLD_MS of device time
       this.nextOk = 0;
       this.recorder = new Pcm24Recorder();
+      this.stateBufs = [];                            // web/tiles only: empty buffers the page gave back for the state
       this.port.onmessage = (e) => this.onMessage(e.data);
     }
 
@@ -112,6 +113,8 @@ if (typeof registerProcessor === "function") {
       else if (m.type === "master") ex.web_master(m.value | 0);
       else if (m.type === "midi") ex.web_midi(m.data[0] | 0, m.data[1] | 0, m.data[2] | 0);
       else if (m.type === "visible") this.period = m.on ? 1 / 30 : 1 / 4;
+      else if (m.type === "state-buffer" && ex.web_state_base) this.stateBufs.push(m.buffer);   // web/tiles: a buffer back
+      else if (m.type === "open-family" && ex.web_open_family) ex.web_open_family(m.fam >>> 0);   // web/tiles: a tile touched
     }
 
     sendRecordingChunk(chunk) {
@@ -158,7 +161,19 @@ if (typeof registerProcessor === "function") {
         this.sentWrites = writes;
         msg.sectors = storeSectors(new Uint8Array(mem, ex.web_nor(), ex.web_nor_size()));
       }
-      if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      // web/tiles (a build with web_state_base): a copy of the device's state for the page's mirror, which draws the
+      // pages not on the screen. Only into a buffer the page gave back, so nothing is allocated here; none free: none sent.
+      if (ex.web_state_base && this.stateBufs.length) {
+        const a = ex.web_state_base(), n = ex.web_state_end() - a, buf = this.stateBufs.pop();
+        if (buf.byteLength === n) {
+          new Uint8Array(buf).set(new Uint8Array(mem, a, n));
+          msg.state = buf;
+          msg.fam = ex.web_cur_fam();
+          msg.overlay = ex.web_overlay();
+          transfer.push(buf);
+        }
+      }
+      if (msg.leds || msg.fb || msg.sectors || msg.state || msg.load !== undefined) this.port.postMessage(msg, transfer);
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than
