@@ -1048,14 +1048,14 @@ static void sh_lfo_curve(const track_t *t, int16_t *ly, int32_t x0, int32_t x1, 
     int32_t x, w = x1 - x0 > 0 ? x1 - x0 : 1;
     uint32_t ph0 = (uint32_t)t->p[P_LPHASE] << 25;
     for (x = x0; x <= x1; x++) {
-        uint64_t q = (uint64_t)(x - x0) * cyc_q8 / (uint32_t)w;          /* cycles in, Q8 */
-        uint32_t ph = ph0 + (uint32_t)(q << 24);
-        int32_t v = sh_lfo_at(t, ph, (uint32_t)((((uint64_t)ph0 << 8) + (q << 32)) >> 40));
+        uint32_t q = (uint32_t)(x - x0) * cyc_q8 / (uint32_t)w;          /* cycles in, Q8 (32-bit: 228 x 2048) */
+        uint32_t ph = ph0 + (q << 24);
+        int32_t v = sh_lfo_at(t, ph, (q >> 8) + (ph0 + ((q & 255u) << 24) < ph0));   /* (the cycle it is in) */
         if (t->p[P_LPOL])
             v = (v + 32768) >> 1;
         if (fade && x - x0 < fade)
             v = v * (x - x0) / fade;
-        ly[x] = (int16_t)(axis - (int32_t)((int64_t)v * amp / 32768));
+        ly[x] = (int16_t)(axis - v * amp / 32768);
     }
 }
 /* the window's cycles, Q8: SYNC OFF two; SYNC a note value: one bar of them (at most eight shown) */
@@ -1101,7 +1101,7 @@ static void graph_lfo_shape(const track_t *t)
     sh_handle(x0, sh_y[x0], !lfo2 && hot == 2);
     if (t->p[P_LTRIG] || sh_sounding(t)) {           /* where the LFO is now, in its first cycle */
         uint32_t d = t->lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25);
-        int32_t lx = x0 + (int32_t)(((uint64_t)d * (uint32_t)w << 8) / cyc >> 32);
+        int32_t lx = x0 + (int32_t)((d >> 24) * (uint32_t)w / cyc);
         if (lx >= x0 && lx <= x1)
             sh_now(lx, sh_y[lx], top, bot);
     }
@@ -1150,6 +1150,7 @@ static void graph_dest_shape(const track_t *t, int lfo)
     int32_t n = lfo ? 4 : 3, hot = sh_hot(), sel, k, amt, axis, top = EV_TOP + 2, bot = EV_BOT, x1 = 156, full, x;
     uint16_t c = TE_COL[TSLOT(song.sel)];
     char b[20];
+    int32_t pc;
     sel = hot >= 0 && hot < n ? hot : (lfo ? 1 : 0);
     amt = t->p[id[sel]];
     if (lfo) {
@@ -1168,7 +1169,15 @@ static void graph_dest_shape(const track_t *t, int lfo)
     cv_rect(SH_X0 - 2, axis, x1 - SH_X0 + 3, 1, C_GRAY);
     sh_fill(sh_y, SH_X0, x1, axis, c);
     sh_line(sh_y, SH_X0, x1, amt ? c : C_DIM);
-    snprintf(b, sizeof b, "%s %+d%%", (lfo ? LFULL : EFULL)[sel], (int)(amt * 100 / 64));
+    str_cpy(b, (lfo ? LFULL : EFULL)[sel], 8);       /* "FILTER +62%" */
+    pc = amt * 100 / 64;
+    k = (int32_t)str_len(b);
+    b[k++] = ' ';
+    b[k++] = pc < 0 ? '-' : '+';
+    fmt_int(b + k, pc < 0 ? -pc : pc);
+    k = (int32_t)str_len(b);
+    b[k++] = '%';
+    b[k] = 0;
     sh_tag((SH_X0 + x1) / 2, b, 1);
     for (k = 0; k < n; k++) {                         /* each destination, small */
         int32_t rh = (bot - top + 16) / n, y0 = top - 4 + k * rh, d = t->p[id[k]], m, i;
