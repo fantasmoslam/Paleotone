@@ -486,8 +486,9 @@ class Builder:
 
 
 def slice_on():
-    """the SLICE engine is built (src/core.h: on unless FELUCCA_SLICE=0)"""
-    return os.environ.get("FELUCCA_SLICE", "1") != "0"
+    """the SLICE engine is built (src/core.h: off unless FELUCCA_SLICE=1). Paleotone does not build it, so its
+    BREAK (a sampled drum loop, 22 KB of flash) is left out unless the compile asks for the engine"""
+    return os.environ.get("FELUCCA_SLICE", "0") not in ("", "0")
 
 
 def input_key(have_cc0):
