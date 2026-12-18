@@ -53,12 +53,12 @@ _Static_assert(MI_LIGHTS - MI_COLOR <= 4 && MI_KEYS - MI_LIGHTS <= 4 && MI_LOWCU
                MI_CPU1 - MI_DMAP <= 4 && MI_COUNT - MI_CPU1 <= 4, "SMK-37: four rows a section (K5..K8)");
 #define MS_GAP 10                                  /* (ten tabs: those around this one that fit, < > for the rest) */
 #else
-enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB,
+enum { MI_COLOR, MI_ZOOM, MI_SHAPES, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB,
 #if FELUCCA_CDC
        MI_SERIAL,
 #endif
        MI_RATE, MI_FRESO, MI_ADV, MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "SHAPES", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO",
 #if FELUCCA_CDC
                                               "USB SERIAL",
@@ -119,6 +119,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
         }
         return PALETTES[settings.palette % NPALETTES].name;
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
+#if !BOARD_SMK37
+    case MI_SHAPES: return shapes_off ? "OFF" : "ON";   /* (2.8.6) the envelopes, waves and filters drawn */
+#endif
     case MI_ACCEL: return knob_accel_off ? "OFF" : "ON";   /* (2.7) the knobs speed up with a fast turn */
     case MI_LIGHTS: return LIGHTS_NAME[lights_lvl % LIGHTS_N];
     case MI_KEYS:
@@ -432,6 +435,12 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         ui.force = 1;
         break;
     }
+#if !BOARD_SMK37
+    case MI_SHAPES:                                    /* (2.8.6) right ON, left OFF; OCT+ toggles */
+        shapes_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !shapes_off);
+        ui.force = 1;
+        break;
+#endif
     case MI_ACCEL:                                     /* (2.7) right ON, left OFF; OCT+ toggles (ui_input.c accel) */
         knob_accel_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !knob_accel_off);
         break;
