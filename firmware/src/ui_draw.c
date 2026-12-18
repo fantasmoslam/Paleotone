@@ -831,7 +831,7 @@ UI_SMALL static void graph_scope(uint16_t c)
  * marker rides the line where its newest voice is. Under it the four values, 2 x 2, as large as they fit */
 #define EV_H (shapes_on() ? 116 : 82)               /* the shape's band, from Y_BIG (2.8.6 SHAPES: two thirds of it) */
 #define EV_TOP 6
-#define EV_BOT (EV_H - 18)                           /* the axis (the stages' names under it) */
+#define EV_BOT (EV_H - (shapes_on() ? 23 : 18))      /* the axis (the stages' names under it; SHAPES: in FONT_M) */
 #define EV_X0 6
 #define EV_X1 233
 static int32_t ev_live_now(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
@@ -933,11 +933,12 @@ UI_SMALL static void graph_env(const track_t *t)
     }
     for (i = 0; i < 4; i++) {
         int32_t cx = (bx[i] + bx[i + 1]) / 2, w = 15;
+        const felucca_font_t *f = shapes_on() ? &FONT_M : &FONT_S;   /* (2.8.6 SHAPES: the names larger) */
         if (bx[i + 1] - bx[i] < 12)                   /* a stage too short for its name: none */
             continue;
         if (i == hot)
-            cv_slab(cx - w / 2, EV_BOT + 4, w, 14, 3, C_WHITE);
-        cv_text(cx - text_w(&FONT_S, SN[i]) / 2, EV_BOT + 3, &FONT_S, SN[i], i == hot ? C_BLACK : C_GRAY);
+            cv_slab(cx - (w + 4 * shapes_on()) / 2, EV_BOT + 4, w + 4 * shapes_on(), shapes_on() ? 18 : 14, 3, C_WHITE);
+        cv_text(cx - text_w(f, SN[i]) / 2, EV_BOT + 3 - shapes_on(), f, SN[i], i == hot ? C_BLACK : C_GRAY);
     }
     /* the voice playing: a marker on the line */
     if (now >= 0) {
@@ -1029,10 +1030,10 @@ static void sh_now(int32_t x, int32_t y, int32_t top, int32_t bot)   /* what pla
 }
 static void sh_tag(int32_t cx, const char *s, int hot)   /* a name under the axis, centred on cx; lit: on a slab */
 {
-    int32_t w = text_w(&FONT_S, s), x = clamp(cx - w / 2, 3, 237 - w);
+    int32_t w = text_w(&FONT_M, s), x = clamp(cx - w / 2, 3, 237 - w);   /* (2.8.6: FONT_M, for reading at a distance) */
     if (hot)
-        cv_slab(x - 3, EV_BOT + 4, w + 6, 14, 3, C_WHITE);
-    cv_text(x, EV_BOT + 3, &FONT_S, s, hot ? C_BLACK : C_GRAY);
+        cv_slab(x - 3, EV_BOT + 4, w + 6, 18, 3, C_WHITE);
+    cv_text(x, EV_BOT + 2, &FONT_M, s, hot ? C_BLACK : C_GRAY);
 }
 static int32_t sh_hot(void) { return ui.hot_t ? (int32_t)ui.hot_col : -1; }
 
@@ -1054,13 +1055,13 @@ static void graph_values(void)
         if (!ui.big_l[c][0])
             continue;
         uw = ui.big_u[c][0] ? text_w(&FONT_S, ui.big_u[c]) + 2 : 0;
-        lw = text_w(&FONT_S, ui.big_l[c]);
+        lw = text_w(&FONT_M, ui.big_l[c]);
         if (TEXT_KW(v, 2) > 112 - 8 - lw - 6 - uw)
             vk = 1;
         vw = TEXT_KW(v, vk);
         if (hot)
             cv_rect(cx + 1, cy + 3, 2, SV_H - 6, C_WHITE);
-        cv_text(cx + 6, cy + SV_H - 18, &FONT_S, ui.big_l[c], hot ? C_WHITE : C_GRAY);
+        cv_text(cx + 6, cy + SV_H - 22, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
         text_k(cx + 114 - uw - vw, cy + SV_H - 2 - 12 * vk, v, hot ? C_WHITE : vc, (uint32_t)vk);
         if (uw)
             cv_text(cx + 116 - uw, cy + SV_H - 18, &FONT_S, ui.big_u[c], hot ? C_WHITE : C_DIM);
@@ -1140,8 +1141,8 @@ static void graph_lfo_shape(const track_t *t)
             sh_now(lx, sh_y[lx], top, bot);
     }
     if (lfo2) {
-        sh_tag(40, t->p[P_LSYNC] ? "1 BAR" : "RATE", hot == 0);
-        sh_tag(120, t->p[P_LTRIG] ? "FREE RUN" : "NOTE RESTART", hot == 1);
+        sh_tag(36, t->p[P_LSYNC] ? "1 BAR" : "RATE", hot == 0);
+        sh_tag(126, t->p[P_LTRIG] ? "FREE RUN" : "RESTARTS", hot == 1);
         sh_tag(212, uni ? "UNI" : "BI", hot == 2);
     } else {
         sh_tag(x0 + 14, "PHS", hot == 2);
@@ -1219,15 +1220,15 @@ static void graph_dest_shape(const track_t *t, int lfo)
             cv_slab(162, y0, 76, rh - 2, 3, TE_G1);
         if (lfo) {
             m = y0 + rh / 2;
-            sh_lfo_curve(t, sh_y2, 190, 234, m, (rh / 2 - 3) * d / 63, 2u << 8, 0);
+            sh_lfo_curve(t, sh_y2, 200, 234, m, (rh / 2 - 3) * d / 63, 2u << 8, 0);
         } else {
             m = d >= 0 ? y0 + rh - 5 : y0 + 3;
-            sh_env_curve(t, sh_y2, 190, 234, m, (rh - 8) * d / 63);
+            sh_env_curve(t, sh_y2, 200, 234, m, (rh - 8) * d / 63);
         }
-        cv_rect(190, m, 45, 1, C_LINE);
-        for (i = 191; i <= 234; i++)
+        cv_rect(200, m, 35, 1, C_LINE);
+        for (i = 201; i <= 234; i++)
             cv_line(i - 1, sh_y2[i - 1], i, sh_y2[i], d ? (k == sel ? C_WHITE : c) : C_DIM);
-        cv_text(165, y0 + rh / 2 - 8, &FONT_S, (lfo ? LNM : ENM)[k], k == sel ? C_WHITE : C_GRAY);
+        cv_text(165, y0 + rh / 2 - 11, &FONT_M, (lfo ? LNM : ENM)[k], k == sel ? C_WHITE : C_GRAY);
     }
 }
 
@@ -1304,19 +1305,19 @@ static void graph_tflt_shape(const track_t *t)
         sh_handle(xc, sh_y[xc], sh_hot() == 0);
     }
     cv_rect(SH_X0 - 2, bot + 1, SH_X1 - SH_X0 + 5, 2, C_GRAY);
-    cv_text(4, bot + 3, &FONT_S, "LOW", v < 0 ? C_WHITE : C_GRAY);
+    cv_text(4, bot + 2, &FONT_M, "LOW", v < 0 ? C_WHITE : C_GRAY);
     {
         const char *m = v < 0 ? "LOW-PASS" : v > 0 ? "HIGH-PASS" : "OPEN";
-        cv_text(120 - text_w(&FONT_S, m) / 2, bot + 3, &FONT_S, m, C_GRAY);
+        cv_text(120 - text_w(&FONT_M, m) / 2, bot + 2, &FONT_M, m, C_GRAY);
     }
-    cv_text(236 - text_w(&FONT_S, "HIGH"), bot + 3, &FONT_S, "HIGH", v > 0 ? C_WHITE : C_GRAY);
+    cv_text(236 - text_w(&FONT_M, "HIGH"), bot + 2, &FONT_M, "HIGH", v > 0 ? C_WHITE : C_GRAY);
     cv_dots(0, SV_Y + SV_H, 240, C_LINE);
     {   /* the value, one line */
         const char *s = ui.big_v[0];
         int32_t cy = SV_Y + SV_H + 1, hot = ui.big_c[0] == C_WHITE;
         if (hot)
             cv_rect(1, cy + 3, 2, SV_H - 6, C_WHITE);
-        cv_text(6, cy + SV_H - 18, &FONT_S, ui.big_l[0], hot ? C_WHITE : C_GRAY);
+        cv_text(6, cy + SV_H - 22, &FONT_M, ui.big_l[0], hot ? C_WHITE : C_GRAY);
         text_k(234 - TEXT_KW(s, 2), cy + SV_H - 2 - 24, s, hot ? C_WHITE : C_BIGV, 2u);
     }
 }
@@ -1398,10 +1399,15 @@ UI_SMALL static void graph_big(void)
         if (hot)
             cv_rect(0, y0 + 2, 2, ST_ROW - 4, C_WHITE);
         st_tab(5, y0 + 4, 17, 17, kn, &FONT_S, kc, C_BLACK);
-        st_text_m(28, y0 + 13, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
         for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > 136; vk--)
             ;
         xv = 236 - TEXT_KW(v, vk) - uw;
+#ifdef PALEO_CLAYBORN
+        if (text_w(&FONT_L, ui.big_l[c]) <= xv - 34)    /* (2.8.6) the name as large as it fits: FONT_L, else M */
+            st_text_m(28, y0 + 15, &FONT_L, ui.big_l[c], hot ? C_WHITE : C_GRAY);
+        else
+#endif
+            st_text_m(28, y0 + 13, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
         x = text_k(xv, y0 + ST_ROW - 3 - 12 * vk, v, vc, (uint32_t)vk);
         if (uw)
             cv_text(x + 3, y0 + ST_ROW - 3 - 12, &FONT_S, ui.big_u[c], C_GRAY);
@@ -1537,6 +1543,59 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     return k;
 }
 
+#ifdef PALEO_CLAYBORN
+/* (2.8.6) PALEOTONE: the page's place in its family as a roman numeral of bones: I a bone upright, V two leaning
+ * together, X two crossed, each bone a shaft with a knuckle at each end. bone_numeral draws n (1..39) at x, h px
+ * tall, and returns the x after it; c 0: only measures */
+static void knuckle(int32_t x, int32_t y, int32_t o, uint16_t c)   /* a bone's end: two round knobs, a notch between */
+{
+    cv_rect(x - 2, y, 6, 1, c);                          /* (x, x + 1: the shaft; o: -1 the top end, 1 the bottom) */
+    cv_rect(x - 3, y + o, 8, 1, c);
+    cv_rect(x - 3, y + 2 * o, 3, 1, c);
+    cv_rect(x + 2, y + 2 * o, 3, 1, c);
+}
+static void bone(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* a bone from end to end */
+{
+    cv_line(x0, y0, x1, y1, c);
+    cv_line(x0 + 1, y0, x1 + 1, y1, c);
+    knuckle(x0, y0, -1, c);
+    knuckle(x1, y1, 1, c);
+}
+static int32_t bone_numeral(int32_t x, int32_t y, int32_t h, uint32_t n, uint16_t c)
+{
+    int32_t w5 = h * 2 / 3;                              /* V and X: two thirds as wide as tall */
+    while (n) {
+        uint32_t g = n >= 10u ? 10u : n == 9u ? 9u : n >= 5u ? 5u : n == 4u ? 4u : 1u;
+        if (g == 9u || g == 4u) {                        /* IX, IV: I then X or V */
+            if (c)
+                bone(x + 3, y + 2, x + 3, y + h - 3, c);
+            x += 10;
+            g = g == 9u ? 10u : 5u;
+            n -= g - 1u;
+        } else {
+            n -= g;
+        }
+        if (g == 1u) {
+            if (c)
+                bone(x + 3, y + 2, x + 3, y + h - 3, c);
+            x += 10;
+        } else if (g == 5u) {
+            if (c) {
+                bone(x + 3, y + 2, x + w5 / 2 + 2, y + h - 3, c);
+                bone(x + w5 + 1, y + 2, x + w5 / 2 + 2, y + h - 3, c);
+            }
+            x += w5 + 8;
+        } else {                                         /* X */
+            if (c) {
+                bone(x + 3, y + 2, x + w5 + 1, y + h - 3, c);
+                bone(x + w5 + 1, y + 2, x + 3, y + h - 3, c);
+            }
+            x += w5 + 8;
+        }
+    }
+    return x;
+}
+#endif
 UI_SMALL static void draw_foot(void)
 {
     char s[48], pn[16], en[10], ti[20];
@@ -1587,6 +1646,21 @@ UI_SMALL static void draw_foot(void)
         cv_icon(x, 5, engine_icon(ename), tc);
         x += 14;
     }
+#ifdef PALEO_CLAYBORN
+    {   /* (2.8.6) the page's place: its numeral in bone, large, then how many in its family, small and dim */
+        int32_t pw = 0, tw = text_w(&FONT_S, ti);
+        if (pnn > 1u)
+            pw = bone_numeral(0, 0, 18, pk, 0) + 3 + bone_numeral(0, 0, 14, pnn, 0) + 2;
+        fit(en, ename, &FONT_S, 226 - pw - tw - x);
+        cv_text(x, 4, &FONT_S, en, tc);
+        cv_text(236 - pw - tw, 4, &FONT_S, ti, C_AMB);
+        if (pnn > 1u) {
+            int32_t bx = bone_numeral(238 - pw + 4, 3, 18, pk, RGB(242, 232, 212));
+            cv_rect(bx - 1, 13, 2, 2, C_GRAY);
+            bone_numeral(bx + 2, 7, 14, pnn, C_GRAY);
+        }
+    }
+#else
     {
         int32_t pw = pnn > 1u ? (int32_t)pnn * 7 + 4 : 0, tw = text_w(&FONT_S, ti), k;
         fit(en, ename, &FONT_S, 226 - pw - tw - x);
@@ -1595,6 +1669,7 @@ UI_SMALL static void draw_foot(void)
         for (k = 0; k < (int32_t)pnn && pnn > 1u; k++)  /* the pips: this page lit */
             cv_slab(236 - pw + 4 + k * 7, 7, 5, 9, 2, k + 1 == (int32_t)pk ? C_AMB : rgb565_scale(tc, 1u, 2u));
     }
+#endif
     {
         char pf[16];
         str_cpy(pf, pn[0] ? pn : ename, sizeof pf);

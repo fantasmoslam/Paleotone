@@ -356,13 +356,26 @@ UI_SMALL static void draw_menu(void)
                 if (cur)
                     cv_rect(0, y, 2, MI_DY - 6, C_WHITE);
                 st_tab(6, y, 26, 16, k, &FONT_S, cur ? C_WHITE : KN_COL[r & 3u], C_BLACK);
-                cv_text(38, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+#ifdef PALEO_CLAYBORN
+                if (text_w(&FONT_M, MI_NAME[i]) <= 236 - 38)   /* (2.8.6) the name in FONT_M where it fits */
+                    cv_text(38, y - 3, &FONT_M, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+                else
+#endif
+                    cv_text(38, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
                 if (v[0] && text_w(&FONT_L, v) <= 222) {
                     xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc == C_HI ? C_AMB : vc);
+#ifdef PALEO_CLAYBORN
+                } else if (v[0] && text_w(&FONT_M, v) <= 222) {   /* (2.8.6) too wide for the large type: FONT_M */
+                    xv = cv_text(14, y + 20, &FONT_M, v, cur && vc == C_HI ? C_WHITE : vc);
+#endif
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else {
+#ifdef PALEO_CLAYBORN
+                    xv = cv_text(14, y + 20, &FONT_M, "OCT+ OPENS", cur ? C_WHITE : C_DIM);
+#else
                     xv = cv_text(14, y + 24, &FONT_S, "OCT+ OPENS", cur ? C_WHITE : C_DIM);
+#endif
                 }
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;

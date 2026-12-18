@@ -597,13 +597,14 @@ UI_SMALL static void tiles_draw(const tile_t *tl, uint32_t *cache)
         return;
     *cache = sig;
     {
-    int32_t mw = 56;                                    /* PALEOTONE: the labels in M when all 16 fit (one size) */
-#ifdef PALEO_CLAYBORN
-    for (r = 0; r < 16u; r++)
-        if (text_w(&FONT_M, tl[r].lab) > 56)
-            mw = 0;
-#endif
+    int32_t mw;                                         /* PALEOTONE: the labels in M when a row's four fit (one size a row) */
     for (r = 0; r < 4u; r++) {
+        mw = 56;
+#ifdef PALEO_CLAYBORN
+        for (c = 0; c < 4u; c++)
+            if (text_w(&FONT_M, tl[r * 4u + c].lab) > 54)
+                mw = 0;
+#endif
         cv_begin(240, 36, C_BLACK);
         for (c = 0; c < 4u; c++) {
             const tile_t *t = &tl[r * 4u + c];
