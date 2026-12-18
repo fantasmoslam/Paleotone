@@ -217,6 +217,13 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
+/* a decay or release stage n px long: its step a px, Q15 (k^n = exp(-4.6), ~99 % of the way). (2.8.6) at most 4 px
+ * (a stage of a few ms) it was below 0: the line swung past the axis and through the values under it; 0: at once */
+static int32_t ev_k(int32_t n)
+{
+    int32_t k = 32768 - 150733 / (n > 0 ? n : 1);
+    return k > 0 ? k : 0;
+}
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
     int32_t a = 4 + t->p[P_ATK] * 50 / 127, d = 6 + t->p[P_DEC] * 50 / 127, r = 6 + t->p[P_REL] * 60 / 127;
@@ -229,7 +236,7 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
     py = top;
     for (i = 1; i <= d; i++) {                                          /* decay: exponential to SUS */
         int32_t lvl;
-        e = (e * (32768 - 150733 / d)) >> 15;           /* k^d = exp(-4.6) */
+        e = (e * ev_k(d)) >> 15;           /* k^d = exp(-4.6) */
         lvl = sus + ((1000 - sus) * e >> 15);
         cv_line(px, py, x1 + i, EGY(lvl), c);
         px = x1 + i;
@@ -240,7 +247,7 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
     py = EGY(sus);
     e = 32768;
     for (i = 1; i <= r; i++) {                                          /* release: exponential to 0 */
-        e = (e * (32768 - 150733 / r)) >> 15;
+        e = (e * ev_k(r)) >> 15;
         cv_line(px, py, x3 + i, EGY(sus * e >> 15), c);
         px = x3 + i;
         py = EGY(sus * e >> 15);
@@ -475,6 +482,14 @@ static int shapes_on(void)
     return 0;
 #endif
 }
+/* (2.8.6) what plays now, read once a redraw (live_take, draw_graph): the audio runs while a page draws (in two
+ * bands), so each band reading the voices for itself drew the marker in two places (the line broken in two, an arp
+ * held: all over the page). The ENV's newest voice: its level and stage; the LFO: its phase and value */
+static struct {
+    int32_t lv;                  /* 0..1000; -1: none sounding */
+    uint32_t stage, lfo_ph;
+    int32_t lfo_val;
+} g_live;
 static int32_t ev_live(const track_t *t, uint32_t *stage);
 UI_SMALL static uint32_t graph_signature(void)
 {
@@ -507,13 +522,13 @@ UI_SMALL static uint32_t graph_signature(void)
     if (shapes_on() && pg->graph == GR_LFO) {        /* the LFO's marker: where it is in its cycle (16 places) */
         uint32_t st = 0;
         if (t->p[P_LTRIG] || ev_live(t, &st) >= 0)
-            h ^= (((t->lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25)) >> 28) + 1u) * 2654435761u;
+            h ^= (((g_live.lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25)) >> 28) + 1u) * 2654435761u;
     }
     if (shapes_on() && pg->graph == GR_AFLT) {       /* FILTER: the cutoff now (a semitone) */
         uint32_t st = 0;
         int32_t lv = ev_live(t, &st);
         if (lv >= 0)
-            h ^= (uint32_t)(t->p[P_ED_FLT] * lv / 1000 + ((t->lfo_val * t->p[P_LD_FLT]) >> 15) + 300) * 40503u + 7u;
+            h ^= (uint32_t)(t->p[P_ED_FLT] * lv / 1000 + ((g_live.lfo_val * t->p[P_LD_FLT]) >> 15) + 300) * 40503u + 7u;
     }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
@@ -819,7 +834,7 @@ UI_SMALL static void graph_scope(uint16_t c)
 #define EV_BOT (EV_H - 18)                           /* the axis (the stages' names under it) */
 #define EV_X0 6
 #define EV_X1 233
-static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
+static int32_t ev_live_now(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
 {
     uint32_t i, best = NVOICE, age = 0;
     for (i = 0; i < NVOICE; i++) {
@@ -829,8 +844,27 @@ static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the newest soundi
     }
     if (best == NVOICE)
         return -1;
-    *stage = t->v[best].stage;
-    return (int32_t)(((int64_t)t->v[best].env * 1000) >> 24);
+    {
+        const voice_t *v = &t->v[best];
+        uint32_t st = v->stage;                          /* (read once each: the audio may move them) */
+        int32_t e = v->env;
+        *stage = st;
+        if (st < 1u || st > 3u)
+            return -1;
+        return clamp((int32_t)(((int64_t)e * 1000) >> 24), 0, 1000);
+    }
+}
+static void live_take(const track_t *t)
+{
+    g_live.lv = ev_live_now(t, &g_live.stage);
+    g_live.lfo_ph = t->lfo_ph;
+    g_live.lfo_val = t->lfo_val;
+}
+static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the snapshot (the selected track's) */
+{
+    (void)t;
+    *stage = g_live.stage;
+    return g_live.lv;
 }
 UI_SMALL static void graph_env(const track_t *t)
 {
@@ -842,7 +876,7 @@ UI_SMALL static void graph_env(const track_t *t)
     uint16_t c = TE_COL[TSLOT(song.sel)], cm = TE_MID[TSLOT(song.sel)];
     static const char *const SN[4] = {"A", "D", "S", "R"};
     uint32_t stage = 0;
-    int32_t live = ev_live(t, &stage);
+    int32_t now = ev_live(t, &stage);
 #define EGY(lvl) (EV_BOT - (lvl) * (EV_BOT - EV_TOP) / 1000)
     /* the line: attack linear, decay and release exponential (as voice.c), sustain flat */
     for (x = EV_X0; x <= EV_X1; x++) {
@@ -851,13 +885,13 @@ UI_SMALL static void graph_env(const track_t *t)
             lvl = (x - EV_X0) * 1000 / (a ? a : 1);
         } else if (x <= xd) {
             for (e = 32768, i = 0; i < x - xa; i++)
-                e = (e * (32768 - 150733 / d)) >> 15;
+                e = (e * ev_k(d)) >> 15;
             lvl = sus + ((1000 - sus) * e >> 15);
         } else if (x <= xr) {
             lvl = sus;
         } else {
             for (e = 32768, i = 0; i < x - xr; i++)
-                e = (e * (32768 - 150733 / r)) >> 15;
+                e = (e * ev_k(r)) >> 15;
             lvl = sus * e >> 15;
             if (x == EV_X1)
                 lvl = 0;
@@ -906,8 +940,8 @@ UI_SMALL static void graph_env(const track_t *t)
         cv_text(cx - text_w(&FONT_S, SN[i]) / 2, EV_BOT + 3, &FONT_S, SN[i], i == hot ? C_BLACK : C_GRAY);
     }
     /* the voice playing: a marker on the line */
-    if (live >= 0) {
-        int32_t mx = EV_X0, best = 9999, ly = EGY(live), lo, hi;
+    if (now >= 0) {
+        int32_t mx = EV_X0, best = 9999, ly = EGY(now), lo, hi;
         lo = stage == 1u ? EV_X0 : stage == 2u ? xa : xr;
         hi = stage == 1u ? xa : stage == 2u ? xr : EV_X1;
         for (x = lo; x <= hi; x++) {
@@ -1100,7 +1134,7 @@ static void graph_lfo_shape(const track_t *t)
     sh_line(sh_y, x0, x1, !lfo2 && (hot == 0 || hot == 1) ? C_WHITE : c);
     sh_handle(x0, sh_y[x0], !lfo2 && hot == 2);
     if (t->p[P_LTRIG] || sh_sounding(t)) {           /* where the LFO is now, in its first cycle */
-        uint32_t d = t->lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25);
+        uint32_t d = g_live.lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25);
         int32_t lx = x0 + (int32_t)((d >> 24) * (uint32_t)w / cyc);
         if (lx >= x0 && lx <= x1)
             sh_now(lx, sh_y[lx], top, bot);
@@ -1127,12 +1161,12 @@ static void sh_env_curve(const track_t *t, int16_t *ly, int32_t x0, int32_t x1, 
         if (x <= xa) {
             lvl = (x - x0) * 1000 / a;
         } else if (x <= xd) {
-            e = x == xa + 1 ? (32768 * (32768 - 150733 / d)) >> 15 : (e * (32768 - 150733 / d)) >> 15;
+            e = x == xa + 1 ? (32768 * ev_k(d)) >> 15 : (e * ev_k(d)) >> 15;
             lvl = sus + ((1000 - sus) * e >> 15);
         } else if (x <= xr) {
             lvl = sus;
         } else {
-            e = x == xr + 1 ? (32768 * (32768 - 150733 / r)) >> 15 : (e * (32768 - 150733 / r)) >> 15;
+            e = x == xr + 1 ? (32768 * ev_k(r)) >> 15 : (e * ev_k(r)) >> 15;
             lvl = x == x1 ? 0 : sus * e >> 15;
         }
         ly[x] = (int16_t)(axis - lvl * amp / 1000);
@@ -1210,7 +1244,7 @@ static void graph_filter_shape(const track_t *t)
     int32_t y0 = top + 30;                                       /* 0 dB */
     uint16_t c = TE_COL[TSLOT(song.sel)];
     uint32_t st = 0;
-    int32_t live = ev_live(t, &st);
+    int32_t now = ev_live(t, &st);
     for (x = SH_X0; x <= SH_X1; x++) {
         int32_t dn = 16 + (x - SH_X0) * 120 / (SH_X1 - SH_X0) - note, db, bump = pk * 64 / (64 + dn * dn * 2);
         if (ty == 0)                                             /* 12 dB an octave: a dB a semitone */
@@ -1237,8 +1271,8 @@ static void graph_filter_shape(const track_t *t)
         cv_slab(xe - 4, bot - 9, 9, 9, 2, C_AMB);
         cv_text(clamp(xe > xc ? xe - 32 : xe + 7, 2, 210), bot - 23, &FONT_S, "ENV", C_GRAY);
     }
-    if (live >= 0) {                                              /* the cutoff now */
-        int32_t nn = note + env * live / 1000 + ((t->lfo_val * lfo) >> 15), xm = SH_NX(clamp(nn, 16, 136));
+    if (now >= 0) {                                              /* the cutoff now */
+        int32_t nn = note + env * now / 1000 + ((g_live.lfo_val * lfo) >> 15), xm = SH_NX(clamp(nn, 16, 136));
         sh_now(xm, sh_y[xm], top - 2, bot);
     }
     sh_handle(xc, sh_y[xc], hot == 1);
@@ -1391,6 +1425,7 @@ UI_SMALL static void draw_graph(void)
         ui.graph_top = 1;                            /* the next graph draws its top rows again */
         return;
     }
+    live_take(t);                                    /* (2.8.6) one reading of what plays, for every band */
     sig = graph_signature();
     if (!ui.force && sig == ui.graph_sig)
         return;
