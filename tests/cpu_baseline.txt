@@ -191,6 +191,7 @@ cpu/SFX/13_FIRE 1844
 cpu/SFX/14_ROCKFALL 2450
 cpu/SFX/15_TAR_PIT 2181
 cpu/SFX/16_SQUAWK 549
+cpu/SFX/17_ENCOUNTER 1061
 cpu/mix/3parts_heavy_now_drums 2952
 cpu/mix/3parts_phys_noise_drums 3263
 cpu/mix/idle 548

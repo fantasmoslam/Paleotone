@@ -584,6 +584,8 @@ static void proj_apply(const project_t *p, int all)
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];
         uint32_t e = k < NPART ? s->engine % NENGINES : 0u;
+        int enc;                                        /* (a SAMPLE STEPS track, now SFX ENCOUNTER: its old locks on
+                                                         * the engine's values meant SAMPLE's, so they are dropped) */
         t->eng_req = (uint8_t)e;
         t->user = 0;                                    /* (no user preset slot is saved) */
         t->lk_n = 0;                                    /* (the locks in force: the values come from the project) */
@@ -596,6 +598,16 @@ static void proj_apply(const project_t *p, int all)
             t->p[P_AHOLD] = 0;                          /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
                                                          * is KBD HOLD now, so it starts OFF (no note held by surprise) */
         t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset == 0xFFu ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
+        enc = e == ENGI_SAMPLE && t->p[P_E0] == SMP_SET_STEPS;
+        if (enc) {                                      /* PALEOTONE: the SAMPLE set STEPS (the encounter kit) is retired:
+                                                         * the same hits, synthesised, on SFX (eng_sfx.c ENCNTR) */
+            const preset_t *q = &SFX_PRESETS[SFX_PRESET_ENC];
+            e = ENGI_SFX;
+            t->eng_req = (uint8_t)e;
+            t->preset = (uint8_t)SFX_PRESET_ENC;
+            for (i = 0; i < 8u; i++)
+                t->p[P_E0 + i] = q->e[i];
+        }
         memcpy(t->step, s->step, sizeof t->step);
         memset(t->fill, 0, sizeof t->fill);
         for (i = 0; i < NSTEP; i++) {                   /* the nudges and conditions (3 means normal: 0) */
@@ -607,7 +619,7 @@ static void proj_apply(const project_t *p, int all)
         for (i = 0; i < NLOCK; i++) {
             const plock_t *l = &s->lock[i];
             uint32_t id = l->param;
-            if (l->step < NSTEP && id < P_COUNT && p_lockable(id)) {
+            if (l->step < NSTEP && id < P_COUNT && p_lockable(id) && !(enc && id >= P_E0 && id <= P_E7)) {
                 const param_desc_t *d = k == TRK_DRUM && id == P_E0 ? &DRUM_KIT_DESC :
                                         id >= P_E0 && id <= P_E7 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
                 t->lock[i].step = l->step;
