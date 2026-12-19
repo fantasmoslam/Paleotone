@@ -44,7 +44,7 @@ int main(int argc, char **argv)
     tap(B_PLAY); frames(90); shot("tracks-playing");
     tap(B_PLAY); frames(10);
     sel_track(4); home(); turn(EN_PRESET, -1); frames(2); shot("presets-bar");
-    turn(EN_PRESET, 1); frames(60); home();
+    home();                                             /* (HOME closes the browser: track 5 keeps MENAGERIE) */
     sel_track(0); home();
     hold(B_FX, 40); shot("layer-fx"); let(B_FX); home();
     hold(B_EDIT, 40); shot("layer-edit"); let(B_EDIT); home();
@@ -91,5 +91,8 @@ int main(int argc, char **argv)
     home(); tap(B_REC); frames(6); shot("rec-ready"); tap(B_REC); frames(6); home();
     hold(B_HOME, 60); let(B_HOME); frames(3); shot("menu");
     hold(B_HOME, 60); let(B_HOME); home();
+    sel_track(0); home(); turn(EN_PRESET, -1); frames(2);   /* last, as it changes track 1's sound: the browser, */
+    for (i = 0; i < 12; i++) turn(EN_SELECT, -1);       /* up to the top type, SETS (a set picked, none loaded) */
+    frames(2); shot("browser-sets"); home();
     return 0;
 }
