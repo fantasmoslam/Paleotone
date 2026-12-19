@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     PALEOTONE's landing page, at the site's root (web/make_paleotone_site.py). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PALEOTONE</title>
+<meta name="description" content="PALEOTONE is free, prehistoric synth firmware for the M-VAVE FM-1: six tracks, creature calls, drones and war drums on a live groovebox. Play it in your browser or install it from Chrome.">
+<meta property="og:title" content="PALEOTONE: prehistoric synth firmware for the M-VAVE FM-1">
+<meta property="og:description" content="Six tracks, SAURUS creature calls, ROAR drones and war drums, on a groovebox you play live. Free and open source.">
+<meta property="og:image" content="https://fantasmoslam.github.io/Paleotone/webapp/art/clayborn-everywhere.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="webapp/art/skull.png">
+<link rel="stylesheet" href="webapp/site.css">
+<style>
+  .hero { text-align: center; padding: 46px 0 30px; }
+  .hero .skull { width: 140px; height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(246, 172, 62, .4)); margin-bottom: 16px; }
+  .hero .logo { display: block; width: min(560px, 88vw); height: auto; margin: 0 auto; image-rendering: pixelated;
+                filter: drop-shadow(0 0 12px rgba(246, 172, 62, .35)); }
+  .hero .tagline { font: 26px/1.2 Clayborn, monospace; letter-spacing: .08em; margin: 16px 0 10px; }
+  .hero .lede { max-width: 620px; margin: 0 auto 24px; color: var(--dim); font-size: 17px; }
+  .hero .btns { justify-content: center; margin-bottom: 26px; }
+  .hero .btn { font-size: 24px; }
+  .big { margin: 0 0 30px; text-align: center; }
+  .big img { display: block; width: 100%; max-width: 760px; margin: 0 auto; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center; margin: 0 0 30px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 30px; }
+  @media (max-width: 760px) { .ways { grid-template-columns: 1fr; } }
+  .way { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 0 0 8px 8px;
+         padding: 18px 18px 16px; display: flex; flex-direction: column; }
+  .way h3 { margin: 0 0 8px; color: var(--c); }
+  .way p { color: var(--dim); flex: 1; }
+  .way .btn { align-self: flex-start; font-size: 19px; }
+  .creatures { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+  .creatures span { font: 15px/1 Clayborn, monospace; letter-spacing: .05em; padding: 6px 8px 4px; border-radius: 3px;
+                    background: var(--tile); color: var(--t5); box-shadow: inset 0 0 0 1px var(--line); }
+  .creatures.roar span { color: var(--t4); }
+  audio { width: 100%; margin: 4px 0 8px; }
+  section.s { margin: 0 0 34px; }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="home" href="./"><img src="webapp/art/skull.png" alt=""><span>PALEOTONE</span></a>
+  <nav><a href="webapp/emu/">Play</a><a href="webapp/guide/">Guide</a><a href="webapp/installer/">Install</a><a href="https://github.com/fantasmoslam/Paleotone">Source</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <img class="skull" src="webapp/art/skull.png" alt="">
+    <img class="logo" src="webapp/art/wordmark.png" alt="PALEOTONE">
+    <p class="tagline">Prehistoric synth for the M-VAVE FM-1</p>
+    <p class="lede">Turn your little FM-1 into a groovebox from the age of giants. Play a T. rex on one key and a flock of
+      pterosaurs on the next, roll thunder over a war-drum march, and loop it all live. It's free, and you can try it right
+      here in your browser.</p>
+    <div class="btns">
+      <a class="btn go" href="webapp/emu/">Play it in your browser</a>
+      <a class="btn amber" href="webapp/installer/">Install on your FM-1</a>
+      <a class="btn" href="webapp/guide/">Read the guide</a>
+    </div>
+    <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <aside class="alpha" role="note"><b>Preview.</b> This page shows a branch under review, not the published release.</aside>
+
+  <figure class="big"><img src="webapp/art/clayborn-everywhere.png" alt="PALEOTONE's screens: the boot art, the six tracks, SAURUS's values, the envelope, the piano roll, the drum roll, MIX, SONG and the drum grid" width="1520" height="1520">
+    <figcaption>Real screens from the FM-1.</figcaption></figure>
+
+  <section class="s two">
+    <div>
+      <h2>What is PALEOTONE?</h2>
+      <p>The <b>M-VAVE FM-1</b> is a pocket synth with 27 keys and a colour screen. <b>PALEOTONE</b> is new firmware for it.
+        Install it from a web page in about a minute, and your FM-1 wakes up as a prehistoric groovebox.</p>
+      <p>Six tracks play at once: three synths, a track of creature calls, a track of sounds from the ancient world, and a drum
+        machine. Hit REC and play. Your loop keeps going while you stack more on top, one pass at a time. Hold FX and a key to
+        rewind, stutter, freeze or tape-stop the whole mix, and let go to snap back. When you've got a few loops you like,
+        chain them into a song.</p>
+      <p>Stuck for an idea? Turn PRESETS and scroll through over 200 sounds, each with a dinosaur or western name, from
+        RATTLESNAKE and HONKY TONK to STEGOSAURUS and LA BREA. Or load one of twelve ready-made songs and start jamming over it.</p>
+      <p>It's free and open source, built on <b>SLOOP</b> by isod89 and <b>Felucca</b> by Leo Kuroshita, so everything SLOOP
+        can do is in here too.</p>
+    </div>
+    <figure><img class="shot" src="webapp/guide/img/tracks.png" alt="The TRACKS screen: six tracks, ECHO CANYON, PERMAFROST, BEDROCK, PREHISTORIA, MENAGERIE, CHUCKWAGON" width="480" height="480">
+      <figcaption>Six tracks, all playing at once.</figcaption></figure>
+  </section>
+
+  <section class="s">
+    <h2>What's inside</h2>
+    <div class="tiles">
+      <div class="tile" style="--c: var(--t1)"><b>6 tracks</b><span>synths, creatures, the wild world and drums, all at once</span></div>
+      <div class="tile" style="--c: var(--t2)"><b>200+</b><span>sounds, from RATTLESNAKE to STEGOSAURUS</span></div>
+      <div class="tile" style="--c: var(--t3)"><b>SAURUS</b><span>twenty creatures to call, roar and shriek</span></div>
+      <div class="tile" style="--c: var(--t4)"><b>ROAR</b><span>drones and war drums that march on by themselves</span></div>
+      <div class="tile" style="--c: var(--t5)"><b>12 sets</b><span>ready-made songs, six from the Old West and six from the Cretaceous</span></div>
+      <div class="tile" style="--c: var(--t6)"><b>Live</b><span>loop, overdub, punch in effects, undo, and build a song</span></div>
+    </div>
+  </section>
+
+  <section class="s two">
+    <figure><img class="shot" src="webapp/art/sound-browser.png" alt="The sound browser: the kinds down the left with SAUR lit and MENAGERIE picked; and at the top, SETS, with BOOT HILL picked" width="980" height="480">
+      <figcaption>Turn PRESETS to browse the sounds. SETS, at the top, loads a whole song.</figcaption></figure>
+    <div>
+      <h2>Creatures on the keys</h2>
+      <p><b>SAURUS</b> is a synth made for animals, not instruments. Every note is one call: a bellow, a bark, a hoot or a
+        shriek. Make the beast bigger with SIZE, let its voice swoop, give it a growl, or make it WILD. Pick MENAGERIE and every
+        key is a different creature, so you can play a whole herd.</p>
+      <div class="creatures"><span>TYRANT KING</span><span>SICKLE CLAW</span><span>SKY SCREAMER</span><span>DUCKBILL</span><span>LONGNECK</span><span>RUNT</span><span>MOSASAUR</span><span>SCAVENGERS</span><span>BULLFROG</span><span>NESTLINGS</span></div>
+      <p><b>ROAR</b> is for the big stuff. Hold a note for a drone that rumbles under everything, or start a war-drum ensemble
+        that keeps marching by itself. Turn on RING and the drones hang in the air between the beats.</p>
+      <div class="creatures roar"><span>FAULT LINE</span><span>PRIMORDIAL</span><span>LONGHORNS</span><span>OUTLAWS</span><span>TORCHLIGHT</span><span>JUGGERNAUT</span><span>MOONRISE</span></div>
+      <p>And <b>SFX</b> puts the world around them on the keys: thunder, rain, a volcano, lava, footsteps, wings, a river and
+        quicksand. Sequence them like drums and a storm can roll in every fourth bar.</p>
+    </div>
+  </section>
+
+  <section class="s card">
+    <h2>Hear it</h2>
+    <p>This is VALLEY OF GIANTS, the demo song built into PALEOTONE. The valley wakes up, the creatures start calling, something
+      big hunts, and the tyrant gets the last word. Every sound is the firmware itself, on all six tracks.</p>
+    <p class="small">To play it on your FM-1: stop playback, tap GLO, tap SAVE until the screen says TOOLS, turn knob 3 (DEMO)
+      two clicks, then press PLAY.</p>
+    <audio controls preload="none" src="webapp/art/demo-song.mp3"></audio>
+    <p class="small"><a href="webapp/art/demo-song.mp3" download>Download the MP3</a></p>
+  </section>
+
+  <section class="s">
+    <h2>Three ways in</h2>
+    <div class="ways">
+      <div class="way" style="--c: var(--green)"><h3>Play</h3>
+        <p>No FM-1? No problem. The real firmware runs right in your browser. Play it with the mouse, your computer keyboard or a
+          MIDI keyboard.</p>
+        <a class="btn go" href="webapp/emu/">Play now</a></div>
+      <div class="way" style="--c: var(--amber)"><h3>Install</h3>
+        <p>All you need is Chrome or Edge, a USB cable and about a minute. The install page walks you through it, starting with
+          a backup of your projects.</p>
+        <a class="btn amber" href="webapp/installer/">Install</a></div>
+      <div class="way" style="--c: var(--t2)"><h3>Learn</h3>
+        <p>The guide shows you every button and page with real screens, from your first beat to a finished song.</p>
+        <a class="btn" href="webapp/guide/">Read the guide</a></div>
+    </div>
+  </section>
+
+  <aside class="alpha" role="note"><b>Before you install.</b> Back up your projects with the <a href="webapp/editor/">editor</a>.
+    If an install is interrupted, the FM-1 can be recovered: see the <a href="webapp/guide/#trouble">recovery notes</a>. M-VAVE's own
+    updater takes the FM-1 back to the official firmware at any time.</aside>
+</main>
+
+<footer><div class="wrap">
+  <p>PALEOTONE by <a href="https://github.com/fantasmoslam/Paleotone">fantasmoslam</a> ·
+    <a href="https://github.com/fantasmoslam/Paleotone">Source on GitHub</a> ·
+    <a href="https://github.com/fantasmoslam/Paleotone/issues">Report a bug</a> ·
+    <a href="webapp/editor/">Editor</a></p>
+  <p>Built on <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> by isod89 and contributors, and
+    <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita (@kurogedelic), Hügelton Instruments. PALEOTONE's
+    sound began in GHOULBOX by Jason Persinger. Typeface: Clayborn by Frank Baranowski (SIL OFL 1.1). The browser version follows
+    charlesvestal's X0X browser build. Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3</a>;
+    the other parts and their licences are in <a href="https://github.com/fantasmoslam/Paleotone/blob/main/LICENSING.md">LICENSING.md</a>.</p>
+  <p>M-VAVE and FM-1 are trademarks of their respective owners; PALEOTONE is not affiliated with them.</p>
+</div></footer>
+</body>
+</html>
