@@ -1203,12 +1203,17 @@ int main(int argc, char **argv)
     {   /* the menu in sections (2.4): SELECT the section, KNOB 1..3 its rows, PRESETS the cursor, OCT+ opens */
         uint32_t sec;
         ui.menu = 1; ui.menu_sel = 0; ui.force = 1; frame(); ppm("menu-screen");
-        check(mi_sec(ui.menu_sel) == MS_SCREEN, "menu: opens on SCREEN (COLOR, ZOOM, KNOB ACCEL)");
-        encs[panel.enc[EN_K3]] = -1; frame();               /* (2.7) row 3: KNOB ACCEL, left OFF */
-        check(ui.menu_sel == MI_ACCEL && knob_accel_off == 1u && (lights_word() >> 27 & 1u),
-              "menu SCREEN: KNOB 3 left: KNOB ACCEL OFF, saved with the settings (bit 27)");
+        check(mi_sec(ui.menu_sel) == MS_SCREEN, "menu: opens on SCREEN (COLOR, ZOOM, SHAPES, KNOB ACCEL)");
+        check(!shapes_off, "menu SCREEN: SHAPES ON by default (2.8.6)");
+        encs[panel.enc[EN_K3]] = -1; frame();               /* (2.8.6) row 3: SHAPES, left OFF */
+        check(ui.menu_sel == MI_SHAPES && shapes_off == 1u && !shapes_on(), "menu SCREEN: KNOB 3 left: SHAPES OFF");
         encs[panel.enc[EN_K3]] = 1; frame();
-        check(knob_accel_off == 0u && !(lights_word() >> 27 & 1u), "menu SCREEN: KNOB 3 right: KNOB ACCEL ON");
+        check(shapes_off == 0u && shapes_on(), "menu SCREEN: KNOB 3 right: SHAPES ON");
+        encs[panel.enc[EN_K4]] = -1; frame();               /* (2.7) row 4: KNOB ACCEL, left OFF */
+        check(ui.menu_sel == MI_ACCEL && knob_accel_off == 1u && (lights_word() >> 27 & 1u),
+              "menu SCREEN: KNOB 4 left: KNOB ACCEL OFF, saved with the settings (bit 27)");
+        encs[panel.enc[EN_K4]] = 1; frame();
+        check(knob_accel_off == 0u && !(lights_word() >> 27 & 1u), "menu SCREEN: KNOB 4 right: KNOB ACCEL ON");
         lights_from_word(0);
         check(knob_accel_off == 0u, "menu SCREEN: a settings word from before 2.7 reads KNOB ACCEL ON");
         {   /* (2.7.1) the SEQ section: STEP ADVANCE (ON), DRUM PREVIEW (OFF); between AUDIO and SYSTEM */

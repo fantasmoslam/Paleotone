@@ -123,6 +123,9 @@ UI_SMALL static int32_t panel_enc(uint32_t role)
 /* user settings that survive a reset */
 #define SETTINGS_MAGIC 0x53455433u              /* "SET3" */
 struct { uint32_t magic, palette, lowcut, zoom; } settings __attribute__((section(".noinit")));
+/* (2.8.6) menu SHAPES: 1 = OFF, the LFO, DEST and FILTER pages as values only (2.8.5's look). Kept in the settings'
+ * zoom word, bit 1 (project.c persist_t: zoom was 0 / 1), so any older settings read ON */
+static uint8_t shapes_off;
 
 /* the lights (menu LIGHTS / KEYS / NOTES), for playing in the dark: kept in flash with the settings
  * (project.c persist_t.lights), read at every boot; not in .noinit, so nothing there moves. The same

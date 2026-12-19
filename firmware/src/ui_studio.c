@@ -1022,14 +1022,31 @@ UI_SMALL static void rec_screen_draw(void)
         if (count) {                                    /* the count-in: 4, 3, 2, 1 */
             te_digit(96, 4, 30, 54, 6, 4u - (ci_beat > 3u ? 3u : ci_beat), C_WHITE);
             te_disc(60, 31, 12, TE_RED);
+#ifdef PALEO_CLAYBORN
+            cv_text(140, 10, &FONT_M, "count-in", TE_G4);
+            cv_text(140, 34, &FONT_M, "rec: cancel", TE_G3);
+#else
             cv_text(144, 14, &FONT_S, "count-in", TE_G4);
             cv_text(144, 34, &FONT_S, "rec: cancel", TE_G3);
+#endif
         } else {
             te_disc(28, 30, 18, blink ? TE_RED : TE_DIM[3]);
             te_disc(28, 30, 7, C_BLACK);
+#ifdef PALEO_CLAYBORN
+            {   /* (2.8.6) high visibility: each line large where it fits */
+                const char *const ln[3] = {L1[m], L2[m], L3[m]};
+                const uint16_t lc[3] = {C_WHITE, TE_G4, TE_G3};
+                uint32_t i;
+                for (i = 0; i < 3u; i++) {
+                    const felucca_font_t *f = text_w(&FONT_M, ln[i]) <= 178 ? &FONT_M : &FONT_S;
+                    cv_text(58, (int32_t)i * 21 + (f == &FONT_M ? 0 : 2), f, ln[i], lc[i]);
+                }
+            }
+#else
             cv_text(60, 6, &FONT_S, L1[m], C_WHITE);
             cv_text(60, 24, &FONT_S, L2[m], TE_G4);
             cv_text(60, 42, &FONT_S, L3[m], TE_G3);
+#endif
         }
         cv_blit(0, 42);
     }

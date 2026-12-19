@@ -1069,7 +1069,8 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             settings.magic = SETTINGS_MAGIC;
             settings.palette = p.palette;
             settings.lowcut = p.lowcut;
-            settings.zoom = p.zoom;
+            settings.zoom = p.zoom & 1u;
+            shapes_off = (uint8_t)((p.zoom >> 1) & 1u);   /* (2.8.6) menu SHAPES */
             if (p.panel.magic == PANEL_MAGIC)
                 panel = p.panel;
             if (p.magic == PERSIST_MAGIC)
@@ -1272,7 +1273,7 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
     p->magic = PERSIST_MAGIC;
     p->palette = settings.palette;
     p->lowcut = settings.lowcut;
-    p->zoom = settings.zoom;
+    p->zoom = (settings.zoom & 1u) | (uint32_t)(shapes_off != 0u) << 1;   /* (2.8.6) bit 1: SHAPES OFF */
     p->panel = panel;
     p->lights = lights_word();
 #if FELUCCA_ARRANGER
@@ -1333,7 +1334,7 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     memset(&p, 0, sizeof p);
     memcpy(&p, raw, n);
-    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || !panel_valid(&p.panel))
+    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 3u || !panel_valid(&p.panel))
         return 2;
 #if FELUCCA_ARRANGER
     if (!arr_valid(&p.arrangement, 15u))
@@ -1346,7 +1347,8 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
     persist_saved = p;
     settings.palette = p.palette;
     settings.lowcut = p.lowcut;
-    settings.zoom = p.zoom;
+    settings.zoom = p.zoom & 1u;
+    shapes_off = (uint8_t)((p.zoom >> 1) & 1u);   /* (2.8.6) menu SHAPES */
     panel = p.panel;
 #if FELUCCA_ARRANGER
     arrangement = p.arrangement;
