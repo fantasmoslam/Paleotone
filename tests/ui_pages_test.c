@@ -2043,14 +2043,44 @@ int main(int argc, char **argv)
         encs[panel.enc[EN_K1]] = -1; frames(2);
         ok &= preset_pos(&total) == c0;                                         /* KNOB 1: as PRESETS */
         nr = brw_runs(r, &total);
-        ri = brw_run_of(r, nr, c0);
+        ri = brw_run_of(r, nr, BRW_S0 + c0);
         encs[panel.enc[EN_SELECT]] = 1; frames(2);
-        ok &= preset_pos(&total) == r[(ri + 1u) % nr].first && brw_shown() && !ui.menu;   /* SELECT: the next type */
+        ok &= brw_cur() == r[(ri + 1u) % nr].first && preset_pos(&c1) == r[(ri + 1u) % nr].first - BRW_S0 &&
+              brw_shown() && !ui.menu;                                          /* SELECT: the next type, loaded */
         encs[panel.enc[EN_SELECT]] = -2; frames(2);
-        ok &= preset_pos(&total) == r[(ri + nr - 1u) % nr].first;              /* two back: the one before */
+        ok &= brw_cur() == r[(ri + nr - 1u) % nr].first;                       /* two back: the one before */
         for (k = 0; k < nr; k++)
             ok &= r[k].len > 0 && (k == 0u || r[k].first == r[k - 1u].first + r[k - 1u].len);
-        ok &= r[nr - 1u].first + r[nr - 1u].len == total;                      /* the runs: the whole list, in order */
+        ok &= r[nr - 1u].first + r[nr - 1u].len == total && !strcmp(r[0].name, "SETS") && r[0].len == NPSETS;
+        {   /* SETS: reaching one loads nothing; KNOB 4 right arms, right again loads the band */
+            uint32_t e1 = trk[0].eng_req, p1 = trk[0].preset, kk, n = 0;
+            const pset_t *ps = &PSETS[1];
+            static track_t keep_t[NTRK];
+            static int16_t keep_g[G_COUNT];
+            memcpy(keep_t, trk, sizeof keep_t);
+            memcpy(keep_g, song.g, sizeof keep_g);
+            while (brw_cur() != 0u && n++ < 40u) { encs[panel.enc[EN_SELECT]] = -1; frames(2); }
+            encs[panel.enc[EN_PRESET]] = 1; frames(2);
+            ok &= brw_in_sets && brw_cur() == 1u && trk[0].eng_req == e1 && trk[0].preset == p1;
+            encs[panel.enc[EN_K4]] = 1; frames(2);
+            ok &= brw_arm && trk[0].eng_req == e1 && trk[0].preset == p1;     /* armed only */
+            ui.force = 1; frame(); ppm("browser-sets");
+            encs[panel.enc[EN_K4]] = 1; frames(2);
+            ok &= !brw_arm && song.g[G_BPM] == ps->bpm && TDRUM->p[P_E0] == ps->kit;
+            for (kk = 0; kk < NPART; kk++) {
+                uint32_t e = base_at(ps->snd[kk], &n);
+                ok &= trk[kk].eng_req == e && trk[kk].preset == n && trk[kk].p[P_SLEN] == 64;
+            }
+            for (kk = 0, n = 0; kk < 64u; kk++) n += trk[0].step[kk].time == ST_NOTE;
+            ok &= n > 3u;                                                       /* its lead's notes */
+            encs[panel.enc[EN_K4]] = 1; frames(BRW_ARM_MS / 16u + 4u);
+            ok &= !brw_arm;                                                     /* an arm left: gone */
+            encs[panel.enc[EN_SELECT]] = 1; frames(2);
+            ok &= !brw_in_sets;
+            memcpy(trk, keep_t, sizeof keep_t);                             /* (the tests after it: as before) */
+            memcpy(song.g, keep_g, sizeof keep_g);
+            sync_reload = 1; frames(2);
+        }
         encs[panel.enc[EN_ALGO]] = 1; frames(2);
         ok &= song.sel == 2u && brw_shown();                                    /* ALGORITHM: the next track */
         k = (uint32_t)cur_fam() * 256u + ui.page + (ui.home ? 65536u : 0u);
