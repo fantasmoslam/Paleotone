@@ -1766,6 +1766,13 @@ async function midiRestarts() {
       `fm1ota.js (#3): the page's own MIDIAccess holds the keyboard through its restart (reproduced: ${e && e.code})`);
   }
   if (typeof MidiSession !== "function") { ok(false, "fm1ota.js (#3): MidiSession: Chrome's MIDI in a disposable document"); return; }
+  {   /* PALEOTONE's installer page too: with the page's own access, held all along, Chrome on Windows never showed the
+         FM-1's loader port ("the update loader did not appear within 33 s", the FM-1 left in its loader) */
+    const p = readFileSync(join(HERE, "paleotone_install.html"), "utf8");
+    ok(/new MidiSession\(document, navigator\)/.test(p) && /new Updater\(midi, log, \{ session \}\)/.test(p) &&
+       /await session\.release\(\)/.test(p) && !/navigator\.requestMIDIAccess\(\{/.test(p),
+       "paleotone_install.html: a MidiSession, let go while the FM-1 restarts");
+  }
   {   /* with a MidiSession: let go 40 ms after the last answer, before the keyboard leaves; a new one once it is back */
     const chrome = new Chrome(), kbd = new Kbd(chrome, image), doc = page(chrome, kbd);
     const session = new MidiSession(doc, null), log = [], w = watch();
