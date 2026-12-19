@@ -53,12 +53,12 @@ _Static_assert(MI_LIGHTS - MI_COLOR <= 4 && MI_KEYS - MI_LIGHTS <= 4 && MI_LOWCU
                MI_CPU1 - MI_DMAP <= 4 && MI_COUNT - MI_CPU1 <= 4, "SMK-37: four rows a section (K5..K8)");
 #define MS_GAP 10                                  /* (ten tabs: those around this one that fit, < > for the rest) */
 #else
-enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB,
+enum { MI_COLOR, MI_ZOOM, MI_SHAPES, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB,
 #if FELUCCA_CDC
        MI_SERIAL,
 #endif
        MI_RATE, MI_FRESO, MI_ADV, MI_DPREV, MI_CPU1, MI_PANEL, MI_LCLEAR, MI_ABOUT, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "SHAPES", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO",
 #if FELUCCA_CDC
                                               "USB SERIAL",
@@ -119,6 +119,9 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
         }
         return PALETTES[settings.palette % NPALETTES].name;
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
+#if !BOARD_SMK37
+    case MI_SHAPES: return shapes_off ? "OFF" : "ON";   /* (2.8.6) the envelopes, waves and filters drawn */
+#endif
     case MI_ACCEL: return knob_accel_off ? "OFF" : "ON";   /* (2.7) the knobs speed up with a fast turn */
     case MI_LIGHTS: return LIGHTS_NAME[lights_lvl % LIGHTS_N];
     case MI_KEYS:
@@ -257,7 +260,16 @@ UI_SMALL static void draw_menu(void)
         fmt_int(t + str_len(t), (int32_t)sec + 1);
         str_cpy(t + str_len(t), "/", 2);
         fmt_int(t + str_len(t), MS_COUNT);
+#ifdef PALEO_CLAYBORN
+        {   /* (2.8.6) the section's name, its number in bones */
+            int32_t bw = bone_page(238, 1, 18, sec + 1u, MS_COUNT, 0);
+            t[str_len(MS_NAME[sec])] = 0;
+            cv_text(232 - bw - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
+            bone_page(238, 1, 18, sec + 1u, MS_COUNT, 1);
+        }
+#else
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
+#endif
     }
     cv_blit(0, Y_HEAD);
     lcd_fill(0, H_HEAD, 240, 1, C_BLACK);
@@ -353,13 +365,26 @@ UI_SMALL static void draw_menu(void)
                 if (cur)
                     cv_rect(0, y, 2, MI_DY - 6, C_WHITE);
                 st_tab(6, y, 26, 16, k, &FONT_S, cur ? C_WHITE : KN_COL[r & 3u], C_BLACK);
-                cv_text(38, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+#ifdef PALEO_CLAYBORN
+                if (text_w(&FONT_M, MI_NAME[i]) <= 236 - 38)   /* (2.8.6) the name in FONT_M where it fits */
+                    cv_text(38, y - 3, &FONT_M, MI_NAME[i], cur ? C_WHITE : C_GRAY);
+                else
+#endif
+                    cv_text(38, y, &FONT_S, MI_NAME[i], cur ? C_WHITE : C_GRAY);
                 if (v[0] && text_w(&FONT_L, v) <= 222) {
                     xv = cv_text(14, y + 16, &FONT_L, v, cur && vc == C_HI ? C_WHITE : vc == C_HI ? C_AMB : vc);
+#ifdef PALEO_CLAYBORN
+                } else if (v[0] && text_w(&FONT_M, v) <= 222) {   /* (2.8.6) too wide for the large type: FONT_M */
+                    xv = cv_text(14, y + 20, &FONT_M, v, cur && vc == C_HI ? C_WHITE : vc);
+#endif
                 } else if (v[0]) {                      /* (too wide for the large type: WHITE KEYS) */
                     xv = cv_text(14, y + 24, &FONT_S, v, cur && vc == C_HI ? C_WHITE : vc);
                 } else {
+#ifdef PALEO_CLAYBORN
+                    xv = cv_text(14, y + 20, &FONT_M, "OCT+ OPENS", cur ? C_WHITE : C_DIM);
+#else
                     xv = cv_text(14, y + 24, &FONT_S, "OCT+ OPENS", cur ? C_WHITE : C_DIM);
+#endif
                 }
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;
@@ -432,6 +457,12 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         ui.force = 1;
         break;
     }
+#if !BOARD_SMK37
+    case MI_SHAPES:                                    /* (2.8.6) right ON, left OFF; OCT+ toggles */
+        shapes_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !shapes_off);
+        ui.force = 1;
+        break;
+#endif
     case MI_ACCEL:                                     /* (2.7) right ON, left OFF; OCT+ toggles (ui_input.c accel) */
         knob_accel_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !knob_accel_off);
         break;

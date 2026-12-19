@@ -55,8 +55,11 @@ int main(int argc, char **argv)
     hold(B_SAVE, 40); shot("layer-song"); let(B_SAVE); home();
     home();
     page("ENV", FAM_ENV); shot("page-env");
+    page("ENV DEST", FAM_ENV); shot("page-envdest");
     page("LFO", FAM_LFO); shot("page-lfo");
+    page("LFO 2", FAM_LFO); shot("page-lfo2");
     page("FX", FAM_FX); shot("page-fx");
+    page("FILTER", FAM_FX); shot("page-filter");
     page("TAPE", FAM_FX); shot("page-tape");
     page("EDIT 1", FAM_EDIT); shot("page-edit");
     page("VOICE", FAM_EDIT); shot("page-voice");

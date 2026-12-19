@@ -217,6 +217,13 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
+/* a decay or release stage n px long: its step a px, Q15 (k^n = exp(-4.6), ~99 % of the way). (2.8.6) at most 4 px
+ * (a stage of a few ms) it was below 0: the line swung past the axis and through the values under it; 0: at once */
+static int32_t ev_k(int32_t n)
+{
+    int32_t k = 32768 - 150733 / (n > 0 ? n : 1);
+    return k > 0 ? k : 0;
+}
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
     int32_t a = 4 + t->p[P_ATK] * 50 / 127, d = 6 + t->p[P_DEC] * 50 / 127, r = 6 + t->p[P_REL] * 60 / 127;
@@ -229,7 +236,7 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
     py = top;
     for (i = 1; i <= d; i++) {                                          /* decay: exponential to SUS */
         int32_t lvl;
-        e = (e * (32768 - 150733 / d)) >> 15;           /* k^d = exp(-4.6) */
+        e = (e * ev_k(d)) >> 15;           /* k^d = exp(-4.6) */
         lvl = sus + ((1000 - sus) * e >> 15);
         cv_line(px, py, x1 + i, EGY(lvl), c);
         px = x1 + i;
@@ -240,7 +247,7 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
     py = EGY(sus);
     e = 32768;
     for (i = 1; i <= r; i++) {                                          /* release: exponential to 0 */
-        e = (e * (32768 - 150733 / r)) >> 15;
+        e = (e * ev_k(r)) >> 15;
         cv_line(px, py, x3 + i, EGY(sus * e >> 15), c);
         px = x3 + i;
         py = EGY(sus * e >> 15);
@@ -459,9 +466,30 @@ UI_SMALL static uint32_t str_hash(uint32_t h, const char *s)
 UI_SMALL static int big_page(const page_t *pg)            /* (2.6: the INSERT pages too: their middle stayed empty) */
 {
     return (pg->graph == GR_NONE || pg->graph == GR_INS || pg->graph == GR_ADSR || pg->graph == GR_LFO ||
-            pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_SCALE) && pg->scope != SC_SONG && pg->scope != SC_DRUM;
-            /* RAPTOR: the curves and bars give way to the values, large (the owner: readability) */
+            pg->graph == GR_FX || pg->graph == GR_SLCR || pg->graph == GR_SCALE || pg->graph == GR_EDST ||
+            pg->graph == GR_LDST || pg->graph == GR_AFLT || pg->graph == GR_TFLT) && pg->scope != SC_SONG &&
+           pg->scope != SC_DRUM;
+            /* RAPTOR: the curves and bars give way to the values, large (the owner: readability). 2.8.6: the shape
+             * pages draw their shape over the values, small (graph_shape), unless menu SHAPES is OFF */
 }
+/* (2.8.6) the LFO, DEST and FILTER pages drawn as their shape, the ENV page's shape taller (menu SHAPES; PALEOTONE) */
+static int shapes_on(void)
+{
+#ifdef PALEO_CLAYBORN
+    return !shapes_off;
+#else
+    (void)shapes_off;
+    return 0;
+#endif
+}
+/* (2.8.6) what plays now, read once a redraw (live_take, draw_graph): the audio runs while a page draws (in two
+ * bands), so each band reading the voices for itself drew the marker in two places (the line broken in two, an arp
+ * held: all over the page). The ENV's newest voice: its level and stage; the LFO: its phase and value */
+static struct {
+    int32_t lv;                  /* 0..1000; -1: none sounding */
+    uint32_t stage, lfo_ph;
+    int32_t lfo_val;
+} g_live;
 static int32_t ev_live(const track_t *t, uint32_t *stage);
 UI_SMALL static uint32_t graph_signature(void)
 {
@@ -489,6 +517,18 @@ UI_SMALL static uint32_t graph_signature(void)
         uint32_t st = 0;
         int32_t lv = ev_live(t, &st);
         h ^= (uint32_t)(lv + 1) / 16u * 2654435761u + st * 40503u;
+    }
+    h ^= (uint32_t)shapes_on() * 0x9E3779B9u;          /* (2.8.6) menu SHAPES */
+    if (shapes_on() && pg->graph == GR_LFO) {        /* the LFO's marker: where it is in its cycle (16 places) */
+        uint32_t st = 0;
+        if (t->p[P_LTRIG] || ev_live(t, &st) >= 0)
+            h ^= (((g_live.lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25)) >> 28) + 1u) * 2654435761u;
+    }
+    if (shapes_on() && pg->graph == GR_AFLT) {       /* FILTER: the cutoff now (a semitone) */
+        uint32_t st = 0;
+        int32_t lv = ev_live(t, &st);
+        if (lv >= 0)
+            h ^= (uint32_t)(t->p[P_ED_FLT] * lv / 1000 + ((g_live.lfo_val * t->p[P_LD_FLT]) >> 15) + 300) * 40503u + 7u;
     }
     if (pg->graph == GR_SLCR && t->p[P_SLCR])        /* the SLICER's step playing */
         h ^= (sl[song.sel].idx + 1u) * 2654435761u;
@@ -789,12 +829,12 @@ UI_SMALL static void graph_scope(uint16_t c)
  * knob's 0..127, so turning one moves only that stage; SUS: what is left, its level the height). The knob just
  * turned: its stage's rock lit, its handle and its name under the axis in the accent. While the track sounds, a
  * marker rides the line where its newest voice is. Under it the four values, 2 x 2, as large as they fit */
-#define EV_H 82                                      /* the shape's band, from Y_BIG */
+#define EV_H (shapes_on() ? 116 : 82)               /* the shape's band, from Y_BIG (2.8.6 SHAPES: two thirds of it) */
 #define EV_TOP 6
-#define EV_BOT 64                                    /* the axis */
+#define EV_BOT (EV_H - (shapes_on() ? 23 : 18))      /* the axis (the stages' names under it; SHAPES: in FONT_M) */
 #define EV_X0 6
 #define EV_X1 233
-static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
+static int32_t ev_live_now(const track_t *t, uint32_t *stage)   /* the newest sounding voice's level 0..1000, -1 none */
 {
     uint32_t i, best = NVOICE, age = 0;
     for (i = 0; i < NVOICE; i++) {
@@ -804,8 +844,27 @@ static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the newest soundi
     }
     if (best == NVOICE)
         return -1;
-    *stage = t->v[best].stage;
-    return (int32_t)(((int64_t)t->v[best].env * 1000) >> 24);
+    {
+        const voice_t *v = &t->v[best];
+        uint32_t st = v->stage;                          /* (read once each: the audio may move them) */
+        int32_t e = v->env;
+        *stage = st;
+        if (st < 1u || st > 3u)
+            return -1;
+        return clamp((int32_t)(((int64_t)e * 1000) >> 24), 0, 1000);
+    }
+}
+static void live_take(const track_t *t)
+{
+    g_live.lv = ev_live_now(t, &g_live.stage);
+    g_live.lfo_ph = t->lfo_ph;
+    g_live.lfo_val = t->lfo_val;
+}
+static int32_t ev_live(const track_t *t, uint32_t *stage)   /* the snapshot (the selected track's) */
+{
+    (void)t;
+    *stage = g_live.stage;
+    return g_live.lv;
 }
 UI_SMALL static void graph_env(const track_t *t)
 {
@@ -817,7 +876,7 @@ UI_SMALL static void graph_env(const track_t *t)
     uint16_t c = TE_COL[TSLOT(song.sel)], cm = TE_MID[TSLOT(song.sel)];
     static const char *const SN[4] = {"A", "D", "S", "R"};
     uint32_t stage = 0;
-    int32_t live = ev_live(t, &stage);
+    int32_t now = ev_live(t, &stage);
 #define EGY(lvl) (EV_BOT - (lvl) * (EV_BOT - EV_TOP) / 1000)
     /* the line: attack linear, decay and release exponential (as voice.c), sustain flat */
     for (x = EV_X0; x <= EV_X1; x++) {
@@ -826,13 +885,13 @@ UI_SMALL static void graph_env(const track_t *t)
             lvl = (x - EV_X0) * 1000 / (a ? a : 1);
         } else if (x <= xd) {
             for (e = 32768, i = 0; i < x - xa; i++)
-                e = (e * (32768 - 150733 / d)) >> 15;
+                e = (e * ev_k(d)) >> 15;
             lvl = sus + ((1000 - sus) * e >> 15);
         } else if (x <= xr) {
             lvl = sus;
         } else {
             for (e = 32768, i = 0; i < x - xr; i++)
-                e = (e * (32768 - 150733 / r)) >> 15;
+                e = (e * ev_k(r)) >> 15;
             lvl = sus * e >> 15;
             if (x == EV_X1)
                 lvl = 0;
@@ -874,15 +933,16 @@ UI_SMALL static void graph_env(const track_t *t)
     }
     for (i = 0; i < 4; i++) {
         int32_t cx = (bx[i] + bx[i + 1]) / 2, w = 15;
+        const felucca_font_t *f = shapes_on() ? &FONT_M : &FONT_S;   /* (2.8.6 SHAPES: the names larger) */
         if (bx[i + 1] - bx[i] < 12)                   /* a stage too short for its name: none */
             continue;
         if (i == hot)
-            cv_slab(cx - w / 2, EV_BOT + 4, w, 14, 3, C_WHITE);
-        cv_text(cx - text_w(&FONT_S, SN[i]) / 2, EV_BOT + 3, &FONT_S, SN[i], i == hot ? C_BLACK : C_GRAY);
+            cv_slab(cx - (w + 4 * shapes_on()) / 2, EV_BOT + 4, w + 4 * shapes_on(), shapes_on() ? 18 : 14, 3, C_WHITE);
+        cv_text(cx - text_w(f, SN[i]) / 2, EV_BOT + 3 - shapes_on(), f, SN[i], i == hot ? C_BLACK : C_GRAY);
     }
     /* the voice playing: a marker on the line */
-    if (live >= 0) {
-        int32_t mx = EV_X0, best = 9999, ly = EGY(live), lo, hi;
+    if (now >= 0) {
+        int32_t mx = EV_X0, best = 9999, ly = EGY(now), lo, hi;
         lo = stage == 1u ? EV_X0 : stage == 2u ? xa : xr;
         hi = stage == 1u ? xa : stage == 2u ? xr : EV_X1;
         for (x = lo; x <= hi; x++) {
@@ -924,6 +984,364 @@ UI_SMALL static void graph_env_page(const track_t *t)
 }
 
 #ifdef PALEO_CLAYBORN
+/* (2.8.6) PALEOTONE SHAPES: the LFO, DEST and FILTER pages as the shape they make, as the ENV page: the shape over the
+ * top two thirds (Y_BIG .. + EV_H) in the track's colour, its rock under the line, the knob just turned lit in the
+ * accent; under it the values, two rows of two, each its name, value and unit on one line (graph_values) */
+#define SH_X0 EV_X0
+#define SH_X1 EV_X1
+static int16_t sh_y[240], sh_y2[240];               /* the line's row at each x: the shape, a second (a ghost, a small one) */
+/* the rock between a line and its axis (above or below it), as graph_env's: layers darker with depth, seams wavy */
+static void sh_fill(const int16_t *ly, int32_t x0, int32_t x1, int32_t axis, uint16_t c)
+{
+    int32_t x, y;
+    for (x = x0; x <= x1; x++) {
+        int32_t a = ly[x], b = axis, down = 1;
+        if (a > b)
+            a = axis, b = ly[x], down = 0;
+        for (y = a; y <= b; y++) {
+            int32_t depth = down ? y - ly[x] : ly[x] - y, k;
+            int32_t wav = (SINE[((uint32_t)x * 9u + (uint32_t)y * 3u) & 1023u] >> 13);   /* -4..4 */
+            if (depth < 2)
+                continue;
+            k = (depth + wav + 6) / 12;
+            if (k > 3)
+                k = 3;
+            cv_pset(x, y, rgb565_scale(c, 5u - (uint32_t)k, 10u));
+        }
+    }
+}
+static void sh_line(const int16_t *ly, int32_t x0, int32_t x1, uint16_t c)   /* 2 px */
+{
+    int32_t x;
+    for (x = x0 + 1; x <= x1; x++) {
+        cv_line(x - 1, ly[x - 1], x, ly[x], c);
+        cv_line(x - 1, ly[x - 1] - 1, x, ly[x] - 1, c);
+    }
+}
+static void sh_handle(int32_t x, int32_t y, int hot)   /* a bone handle (the accent: the knob just turned) */
+{
+    cv_slab(x - 4, y - 5, 9, 9, 2, hot ? C_WHITE : C_AMB);
+    cv_slab(x - 2, y - 3, 5, 5, 1, C_BLACK);
+}
+static void sh_now(int32_t x, int32_t y, int32_t top, int32_t bot)   /* what plays now: a line down, a marker */
+{
+    cv_rect(x, top - 4, 1, bot - top + 4, C_WHITE);
+    cv_slab(x - 4, y - 5, 9, 9, 2, C_WHITE);
+}
+static void sh_tag(int32_t cx, const char *s, int hot)   /* a name under the axis, centred on cx; lit: on a slab */
+{
+    int32_t w = text_w(&FONT_M, s), x = clamp(cx - w / 2, 3, 237 - w);   /* (2.8.6: FONT_M, for reading at a distance) */
+    if (hot)
+        cv_slab(x - 3, EV_BOT + 4, w + 6, 18, 3, C_WHITE);
+    cv_text(x, EV_BOT + 2, &FONT_M, s, hot ? C_BLACK : C_GRAY);
+}
+static int32_t sh_hot(void) { return ui.hot_t ? (int32_t)ui.hot_col : -1; }
+
+/* the values under a shape: two rows of two (KNOB 1 2 / 3 4), dotted rules, no bands; each its name on the left, its
+ * value 2x (1x if it does not fit) and unit on the right, on one line; the knob just turned lit, a bar on its left */
+#define SV_Y (EV_H + 2)
+#define SV_H 25
+static void graph_values(void)
+{
+    uint32_t c;
+    cv_dots(0, EV_H, 240, C_LINE);
+    cv_dots(0, SV_Y + SV_H, 240, C_LINE);
+    cv_vdots(120, SV_Y + 2, 2 * SV_H - 3, C_LINE);
+    for (c = 0; c < 4u; c++) {
+        int32_t cx = (int32_t)(c & 1u) * 120, cy = SV_Y + 1 + (int32_t)(c >> 1) * SV_H, vk = 2, uw, vw, lw;
+        int hot = ui.big_c[c] == C_WHITE;
+        uint16_t vc = ui.big_c[c] == C_DIM ? C_DIM : C_BIGV;
+        const char *v = ui.big_v[c];
+        if (!ui.big_l[c][0])
+            continue;
+        uw = ui.big_u[c][0] ? text_w(&FONT_S, ui.big_u[c]) + 2 : 0;
+        lw = text_w(&FONT_M, ui.big_l[c]);
+        if (TEXT_KW(v, 2) > 112 - 8 - lw - 6 - uw)
+            vk = 1;
+        vw = TEXT_KW(v, vk);
+        if (hot)
+            cv_rect(cx + 1, cy + 3, 2, SV_H - 6, C_WHITE);
+        cv_text(cx + 6, cy + SV_H - 22, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
+        text_k(cx + 114 - uw - vw, cy + SV_H - 2 - 12 * vk, v, hot ? C_WHITE : vc, (uint32_t)vk);
+        if (uw)
+            cv_text(cx + 116 - uw, cy + SV_H - 18, &FONT_S, ui.big_u[c], hot ? C_WHITE : C_DIM);
+    }
+}
+
+/* the LFO's value at phase ph, -32768..32767 (S&H: a step a cycle, its level from the cycle's number, as random) */
+static int32_t sh_lfo_at(const track_t *t, uint32_t ph, uint32_t cyc)
+{
+    if (t->p[P_LWAVE] == 4)
+        return (int32_t)(((cyc + 1u) * 2654435761u) >> 16) - 32768;
+    return lfo_wave((track_t *)t, ph);
+}
+/* the LFO over a window from x0 to x1: cyc_q8 cycles (Q8) from its PHASE, its depth amp (px, signed) about axis, UNI
+ * one way from it; fade: the px it grows over from the left (0: none) */
+static void sh_lfo_curve(const track_t *t, int16_t *ly, int32_t x0, int32_t x1, int32_t axis, int32_t amp,
+                         uint32_t cyc_q8, int32_t fade)
+{
+    int32_t x, w = x1 - x0 > 0 ? x1 - x0 : 1;
+    uint32_t ph0 = (uint32_t)t->p[P_LPHASE] << 25;
+    for (x = x0; x <= x1; x++) {
+        uint32_t q = (uint32_t)(x - x0) * cyc_q8 / (uint32_t)w;          /* cycles in, Q8 (32-bit: 228 x 2048) */
+        uint32_t ph = ph0 + (q << 24);
+        int32_t v = sh_lfo_at(t, ph, (q >> 8) + (ph0 + ((q & 255u) << 24) < ph0));   /* (the cycle it is in) */
+        if (t->p[P_LPOL])
+            v = (v + 32768) >> 1;
+        if (fade && x - x0 < fade)
+            v = v * (x - x0) / fade;
+        ly[x] = (int16_t)(axis - v * amp / 32768);
+    }
+}
+/* the window's cycles, Q8: SYNC OFF two; SYNC a note value: one bar of them (at most eight shown) */
+static uint32_t sh_lfo_cycles(const track_t *t)
+{
+    static const uint16_t PUL[11] = {0, 384, 192, 96, 48, 24, 12, 8, 6, 4, 3};   /* (voice.c LSYNC_PULSES) */
+    uint32_t q;
+    if (!t->p[P_LSYNC])
+        return 2u << 8;
+    q = (96u << 8) / PUL[(uint32_t)t->p[P_LSYNC] % 11u];
+    return q > (8u << 8) ? 8u << 8 : q;
+}
+static int sh_sounding(const track_t *t)            /* a voice of the track sounding */
+{
+    uint32_t st = 0;
+    return ev_live(t, &st) >= 0;
+}
+/* LFO and LFO 2: the wave over two cycles (SYNC: a bar, its beats ruled); its start PHASE a handle; FADE a dotted ramp
+ * the wave grows inside; POL: about a middle axis (BI) or up from the floor (UNI); TRIG NOTE: a line at the start (it
+ * starts there each note). While the track sounds (or the LFO runs free), a marker where it is in its cycle */
+static void graph_lfo_shape(const track_t *t)
+{
+    int32_t top = EV_TOP + 2, bot = EV_BOT, x0 = SH_X0, x1 = SH_X1, w = x1 - x0, hot = sh_hot(), b;
+    int lfo2 = cur_page()->id[0] == P_LSYNC, uni = t->p[P_LPOL] != 0;
+    int32_t axis = uni ? bot : (top + bot) / 2, amp = uni ? bot - top : (bot - top) / 2;
+    int32_t fade = t->p[P_LFADE] ? 4 + t->p[P_LFADE] * 150 / 127 : 0;
+    uint32_t cyc = sh_lfo_cycles(t);
+    uint16_t c = TE_COL[TSLOT(song.sel)];
+    sh_lfo_curve(t, sh_y, x0, x1, axis, amp, cyc, fade);
+    for (b = 1; b < (t->p[P_LSYNC] ? 4 : 2); b++)    /* the beats of the bar, or where a cycle ends */
+        cv_vdots(x0 + w * b / (t->p[P_LSYNC] ? 4 : 2), top - 4, bot - top + 4, C_LINE);
+    sh_fill(sh_y, x0, x1, axis, c);
+    if (fade) {
+        uint16_t fc = !lfo2 && hot == 3 ? C_WHITE : C_DIM;
+        cv_line(x0, axis, x0 + fade, axis - amp, fc);
+        if (!uni)
+            cv_line(x0, axis, x0 + fade, axis + amp, fc);
+    }
+    cv_rect(x0 - 2, axis, w + 5, 1, C_GRAY);
+    if (!t->p[P_LTRIG])
+        cv_rect(x0, top - 4, 1, bot - top + 4, lfo2 && hot == 1 ? C_WHITE : C_AMB);
+    sh_line(sh_y, x0, x1, !lfo2 && (hot == 0 || hot == 1) ? C_WHITE : c);
+    sh_handle(x0, sh_y[x0], !lfo2 && hot == 2);
+    if (t->p[P_LTRIG] || sh_sounding(t)) {           /* where the LFO is now, in its first cycle */
+        uint32_t d = g_live.lfo_ph - ((uint32_t)t->p[P_LPHASE] << 25);
+        int32_t lx = x0 + (int32_t)((d >> 24) * (uint32_t)w / cyc);
+        if (lx >= x0 && lx <= x1)
+            sh_now(lx, sh_y[lx], top, bot);
+    }
+    if (lfo2) {
+        sh_tag(36, t->p[P_LSYNC] ? "1 BAR" : "RATE", hot == 0);
+        sh_tag(126, t->p[P_LTRIG] ? "FREE RUN" : "RESTARTS", hot == 1);
+        sh_tag(212, uni ? "UNI" : "BI", hot == 2);
+    } else {
+        sh_tag(x0 + 14, "PHS", hot == 2);
+        if (fade)
+            sh_tag(clamp(x0 + fade, x0 + 56, 150), "FADE", hot == 3);
+        sh_tag(204, t->p[P_LSYNC] ? "1 BAR" : "2 CYCLES", hot == 0);
+    }
+}
+
+/* the ENV's shape from x0 to x1 (its stages as graph_env's, in proportion), its peak amp px (signed) from axis */
+static void sh_env_curve(const track_t *t, int16_t *ly, int32_t x0, int32_t x1, int32_t axis, int32_t amp)
+{
+    int32_t w = x1 - x0, a = 1 + t->p[P_ATK] * w * 23 / 100 / 127, d = 1 + t->p[P_DEC] * w * 23 / 100 / 127;
+    int32_t r = 1 + t->p[P_REL] * w * 27 / 100 / 127, sus = t->p[P_SUS] * 1000 / 127, xa = x0 + a, xd = xa + d;
+    int32_t xr = x1 - r, x, lvl, e = 32768;
+    for (x = x0; x <= x1; x++) {                     /* (decay and release: one step of the exponential a px) */
+        if (x <= xa) {
+            lvl = (x - x0) * 1000 / a;
+        } else if (x <= xd) {
+            e = x == xa + 1 ? (32768 * ev_k(d)) >> 15 : (e * ev_k(d)) >> 15;
+            lvl = sus + ((1000 - sus) * e >> 15);
+        } else if (x <= xr) {
+            lvl = sus;
+        } else {
+            e = x == xr + 1 ? (32768 * ev_k(r)) >> 15 : (e * ev_k(r)) >> 15;
+            lvl = x == x1 ? 0 : sus * e >> 15;
+        }
+        ly[x] = (int16_t)(axis - lvl * amp / 1000);
+    }
+}
+/* ENV DEST, LFO DEST: the shape as the destination just turned (else the filter) gets it, as deep as its depth (a
+ * negative depth: hanging from the top), the full depth a dotted ghost behind; on the right each destination's shape,
+ * small, the one turned lit */
+static void graph_dest_shape(const track_t *t, int lfo)
+{
+    static const uint8_t EID[3] = {P_ED_FLT, P_ED_PIT, P_ED_SHP}, LID[4] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP};
+    static const char *const ENM[3] = {"FLT", "PIT", "SHP"}, *const LNM[4] = {"PIT", "FLT", "SHP", "AMP"};
+    static const char *const EFULL[3] = {"FILTER", "PITCH", "SHAPE"}, *const LFULL[4] = {"PITCH", "FILTER", "SHAPE", "LEVEL"};
+    const uint8_t *id = lfo ? LID : EID;
+    int32_t n = lfo ? 4 : 3, hot = sh_hot(), sel, k, amt, axis, top = EV_TOP + 2, bot = EV_BOT, x1 = 156, full, x;
+    uint16_t c = TE_COL[TSLOT(song.sel)];
+    char b[20];
+    int32_t pc;
+    sel = hot >= 0 && hot < n ? hot : (lfo ? 1 : 0);
+    amt = t->p[id[sel]];
+    if (lfo) {
+        axis = t->p[P_LPOL] ? bot : (top + bot) / 2;
+        full = t->p[P_LPOL] ? bot - top : (bot - top) / 2;
+        sh_lfo_curve(t, sh_y2, SH_X0, x1, axis, amt < 0 ? -full : full, 2u << 8, 0);
+        sh_lfo_curve(t, sh_y, SH_X0, x1, axis, full * amt / 63, 2u << 8, 0);
+    } else {
+        axis = amt >= 0 ? bot : top;
+        full = bot - top;
+        sh_env_curve(t, sh_y2, SH_X0, x1, axis, amt < 0 ? -full : full);
+        sh_env_curve(t, sh_y, SH_X0, x1, axis, full * amt / 63);
+    }
+    for (x = SH_X0 + 1; x <= x1; x += 2)              /* the full depth: a ghost */
+        cv_pset(x, sh_y2[x], C_DIM);
+    cv_rect(SH_X0 - 2, axis, x1 - SH_X0 + 3, 1, C_GRAY);
+    sh_fill(sh_y, SH_X0, x1, axis, c);
+    sh_line(sh_y, SH_X0, x1, amt ? c : C_DIM);
+    str_cpy(b, (lfo ? LFULL : EFULL)[sel], 8);       /* "FILTER +62%" */
+    pc = amt * 100 / 64;
+    k = (int32_t)str_len(b);
+    b[k++] = ' ';
+    b[k++] = pc < 0 ? '-' : '+';
+    fmt_int(b + k, pc < 0 ? -pc : pc);
+    k = (int32_t)str_len(b);
+    b[k++] = '%';
+    b[k] = 0;
+    sh_tag((SH_X0 + x1) / 2, b, 1);
+    for (k = 0; k < n; k++) {                         /* each destination, small */
+        int32_t rh = (bot - top + 16) / n, y0 = top - 4 + k * rh, d = t->p[id[k]], m, i;
+        if (k == sel)
+            cv_slab(162, y0, 76, rh - 2, 3, TE_G1);
+        if (lfo) {
+            m = y0 + rh / 2;
+            sh_lfo_curve(t, sh_y2, 200, 234, m, (rh / 2 - 3) * d / 63, 2u << 8, 0);
+        } else {
+            m = d >= 0 ? y0 + rh - 5 : y0 + 3;
+            sh_env_curve(t, sh_y2, 200, 234, m, (rh - 8) * d / 63);
+        }
+        cv_rect(200, m, 35, 1, C_LINE);
+        for (i = 201; i <= 234; i++)
+            cv_line(i - 1, sh_y2[i - 1], i, sh_y2[i], d ? (k == sel ? C_WHITE : c) : C_DIM);
+        cv_text(165, y0 + rh / 2 - 11, &FONT_M, (lfo ? LNM : ENM)[k], k == sel ? C_WHITE : C_GRAY);
+    }
+}
+
+/* the x of a MIDI note on the filters' axis: 16..136 (20 Hz .. 20 kHz) across the width */
+#define SH_NX(n) (SH_X0 + ((n) - 16) * (SH_X1 - SH_X0) / 120)
+/* ANALOG's FILTER: its response (LP, BP, HP; RES the peak at the cutoff; drawn to look as eng_analog.c's filter
+ * sounds, not measured), the cutoff a handle. Under it how far the ENV takes the cutoff (ENV DEST FLT: a unit a
+ * semitone at the envelope's peak) and the LFO's span either side (LFO DEST FLT). While the track sounds, the cutoff
+ * where the ENV and LFO have it now */
+static void graph_filter_shape(const track_t *t)
+{
+    int32_t top = EV_TOP + 10, bot = EV_BOT, x, hot = sh_hot(), ty = t->p[P_FTYPE] % 3, note = t->p[P_E4];
+    int32_t pk = t->p[P_E5] * 18 / 127, xc = SH_NX(clamp(note, 16, 136)), env = t->p[P_ED_FLT], lfo = t->p[P_LD_FLT];
+    int32_t y0 = top + 30;                                       /* 0 dB */
+    uint16_t c = TE_COL[TSLOT(song.sel)];
+    uint32_t st = 0;
+    int32_t now = ev_live(t, &st);
+    for (x = SH_X0; x <= SH_X1; x++) {
+        int32_t dn = 16 + (x - SH_X0) * 120 / (SH_X1 - SH_X0) - note, db, bump = pk * 64 / (64 + dn * dn * 2);
+        if (ty == 0)                                             /* 12 dB an octave: a dB a semitone */
+            db = dn <= 0 ? bump : -dn * 2 + bump;
+        else if (ty == 2)
+            db = dn >= 0 ? bump : dn * 2 + bump;
+        else
+            db = -(dn < 0 ? -dn : dn) + bump;
+        sh_y[x] = (int16_t)clamp(y0 - db * 2, top - 6, bot);
+    }
+    sh_fill(sh_y, SH_X0, SH_X1, bot, c);
+    cv_dots(SH_X0, y0, SH_X1 - SH_X0, C_LINE);
+    cv_vdots(xc, top - 6, bot - top + 6, C_LINE);
+    sh_line(sh_y, SH_X0, SH_X1, hot == 0 || hot == 2 ? C_WHITE : c);
+    if (lfo) {                                                    /* the LFO's span */
+        int32_t a = SH_NX(clamp(note - (lfo < 0 ? -lfo : lfo), 16, 136)), b = SH_NX(clamp(note + (lfo < 0 ? -lfo : lfo), 16, 136));
+        cv_dots(a, bot - 12, b - a, C_GRAY);
+        cv_rect(a, bot - 14, 1, 5, C_GRAY);
+        cv_rect(b, bot - 14, 1, 5, C_GRAY);
+    }
+    if (env) {                                                    /* the ENV's reach */
+        int32_t xe = SH_NX(clamp(note + env, 16, 136)), a = xc < xe ? xc : xe, b = xc < xe ? xe : xc;
+        cv_rect(a, bot - 7, b - a + 1, 5, rgb565_scale(c, 2u, 3u));
+        cv_slab(xe - 4, bot - 9, 9, 9, 2, C_AMB);
+        cv_text(clamp(xe > xc ? xe - 32 : xe + 7, 2, 210), bot - 23, &FONT_S, "ENV", C_GRAY);
+    }
+    if (now >= 0) {                                              /* the cutoff now */
+        int32_t nn = note + env * now / 1000 + ((g_live.lfo_val * lfo) >> 15), xm = SH_NX(clamp(nn, 16, 136));
+        sh_now(xm, sh_y[xm], top - 2, bot);
+    }
+    sh_handle(xc, sh_y[xc], hot == 1);
+    cv_rect(SH_X0 - 2, bot + 1, SH_X1 - SH_X0 + 5, 2, C_GRAY);
+    sh_tag(20, ty == 0 ? "LP" : ty == 1 ? "BP" : "HP", hot == 0);
+    sh_tag(clamp(xc, 44, 196), "CUT", hot == 1);
+    sh_tag(220, "20K", 0);
+}
+/* FX > FILTER, the track's (one knob, fx.c djf_block): left a low-pass closing from the top, right a high-pass from
+ * the bottom, the middle open; its corner a handle. The value on one line under it */
+static void graph_tflt_shape(const track_t *t)
+{
+    int32_t top = EV_TOP + 8, bot = EV_BOT + SV_H, v = t->p[P_TFLT], x, cut = -1;
+    uint16_t c = TE_COL[TSLOT(song.sel)];
+    if (v)                                                        /* the corner, as a note (djf_block: 1.4 a step) */
+        cut = v < 0 ? 127 + v * 45 / 32 : v * 45 / 32;
+    for (x = SH_X0; x <= SH_X1; x++) {
+        int32_t n = 16 + (x - SH_X0) * 120 / (SH_X1 - SH_X0), db = 0;
+        if (v < 0 && n > cut)
+            db = -(n - cut) * 2;
+        if (v > 0 && n < cut)
+            db = -(cut - n) * 2;
+        sh_y[x] = (int16_t)clamp(top + 10 - db, top - 6, bot);
+    }
+    sh_fill(sh_y, SH_X0, SH_X1, bot, c);
+    sh_line(sh_y, SH_X0, SH_X1, c);
+    if (cut >= 0) {
+        int32_t xc = clamp(SH_NX(clamp(cut, 16, 136)), SH_X0, SH_X1);
+        sh_handle(xc, sh_y[xc], sh_hot() == 0);
+    }
+    cv_rect(SH_X0 - 2, bot + 1, SH_X1 - SH_X0 + 5, 2, C_GRAY);
+    cv_text(4, bot + 2, &FONT_M, "LOW", v < 0 ? C_WHITE : C_GRAY);
+    {
+        const char *m = v < 0 ? "LOW-PASS" : v > 0 ? "HIGH-PASS" : "OPEN";
+        cv_text(120 - text_w(&FONT_M, m) / 2, bot + 2, &FONT_M, m, C_GRAY);
+    }
+    cv_text(236 - text_w(&FONT_M, "HIGH"), bot + 2, &FONT_M, "HIGH", v > 0 ? C_WHITE : C_GRAY);
+    cv_dots(0, SV_Y + SV_H, 240, C_LINE);
+    {   /* the value, one line */
+        const char *s = ui.big_v[0];
+        int32_t cy = SV_Y + SV_H + 1, hot = ui.big_c[0] == C_WHITE;
+        if (hot)
+            cv_rect(1, cy + 3, 2, SV_H - 6, C_WHITE);
+        cv_text(6, cy + SV_H - 22, &FONT_M, ui.big_l[0], hot ? C_WHITE : C_GRAY);
+        text_k(234 - TEXT_KW(s, 2), cy + SV_H - 2 - 24, s, hot ? C_WHITE : C_BIGV, 2u);
+    }
+}
+/* a shape page (SHAPES ON): its shape, then its values; 0: not one */
+static int graph_shape(void)
+{
+    const page_t *pg = cur_page();
+    const track_t *t = TSEL;
+    if (!shapes_on())
+        return 0;
+    switch (pg->graph) {
+    case GR_ADSR: graph_env(t); break;
+    case GR_LFO: graph_lfo_shape(t); break;
+    case GR_EDST: graph_dest_shape(t, 0); break;
+    case GR_LDST: graph_dest_shape(t, 1); break;
+    case GR_AFLT: graph_filter_shape(t); break;
+    case GR_TFLT: graph_tflt_shape(t); return 1;
+    default: return 0;
+    }
+    graph_values();
+    return 1;
+}
+#endif
+#ifdef PALEO_CLAYBORN
 /* PALEOTONE: a page the drum track has no use for (ENV, LFO, the sound's pages): what it is and where the drums' pages
  * are, over the layers of rock: the Dilophosaurus walking on them (a step a beat while the song plays), its fossil in
  * them */
@@ -940,6 +1358,10 @@ UI_SMALL static void graph_drum_note(void)
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
+#ifdef PALEO_CLAYBORN
+    if (graph_shape())                               /* (2.8.6) SHAPES: the shape pages */
+        return;
+#endif
     if (cur_page()->graph == GR_ADSR) {
         graph_env_page(TSEL);
         return;
@@ -977,10 +1399,15 @@ UI_SMALL static void graph_big(void)
         if (hot)
             cv_rect(0, y0 + 2, 2, ST_ROW - 4, C_WHITE);
         st_tab(5, y0 + 4, 17, 17, kn, &FONT_S, kc, C_BLACK);
-        st_text_m(28, y0 + 13, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
         for (vk = 4; vk > 1 && TEXT_KW(v, vk) + uw > 136; vk--)
             ;
         xv = 236 - TEXT_KW(v, vk) - uw;
+#ifdef PALEO_CLAYBORN
+        if (text_w(&FONT_L, ui.big_l[c]) <= xv - 34)    /* (2.8.6) the name as large as it fits: FONT_L, else M */
+            st_text_m(28, y0 + 15, &FONT_L, ui.big_l[c], hot ? C_WHITE : C_GRAY);
+        else
+#endif
+            st_text_m(28, y0 + 13, &FONT_M, ui.big_l[c], hot ? C_WHITE : C_GRAY);
         x = text_k(xv, y0 + ST_ROW - 3 - 12 * vk, v, vc, (uint32_t)vk);
         if (uw)
             cv_text(x + 3, y0 + ST_ROW - 3 - 12, &FONT_S, ui.big_u[c], C_GRAY);
@@ -1004,6 +1431,7 @@ UI_SMALL static void draw_graph(void)
         ui.graph_top = 1;                            /* the next graph draws its top rows again */
         return;
     }
+    live_take(t);                                    /* (2.8.6) one reading of what plays, for every band */
     sig = graph_signature();
     if (!ui.force && sig == ui.graph_sig)
         return;
@@ -1115,6 +1543,70 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     return k;
 }
 
+#ifdef PALEO_CLAYBORN
+/* (2.8.6) PALEOTONE: the page's place in its family as a roman numeral of bones: I a bone upright, V two leaning
+ * together, X two crossed, each bone a shaft with a knuckle at each end. bone_numeral draws n (1..39) at x, h px
+ * tall, and returns the x after it; c 0: only measures */
+static void knuckle(int32_t x, int32_t y, int32_t o, uint16_t c)   /* a bone's end: two round knobs, a notch between */
+{
+    cv_rect(x - 2, y, 6, 1, c);                          /* (x, x + 1: the shaft; o: -1 the top end, 1 the bottom) */
+    cv_rect(x - 3, y + o, 8, 1, c);
+    cv_rect(x - 3, y + 2 * o, 3, 1, c);
+    cv_rect(x + 2, y + 2 * o, 3, 1, c);
+}
+static void bone(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* a bone from end to end */
+{
+    cv_line(x0, y0, x1, y1, c);
+    cv_line(x0 + 1, y0, x1 + 1, y1, c);
+    knuckle(x0, y0, -1, c);
+    knuckle(x1, y1, 1, c);
+}
+static int32_t bone_numeral(int32_t x, int32_t y, int32_t h, uint32_t n, uint16_t c)
+{
+    int32_t w5 = h * 2 / 3;                              /* V and X: two thirds as wide as tall */
+    while (n) {
+        uint32_t g = n >= 10u ? 10u : n == 9u ? 9u : n >= 5u ? 5u : n == 4u ? 4u : 1u;
+        if (g == 9u || g == 4u) {                        /* IX, IV: I then X or V */
+            if (c)
+                bone(x + 3, y + 2, x + 3, y + h - 3, c);
+            x += 10;
+            g = g == 9u ? 10u : 5u;
+            n -= g - 1u;
+        } else {
+            n -= g;
+        }
+        if (g == 1u) {
+            if (c)
+                bone(x + 3, y + 2, x + 3, y + h - 3, c);
+            x += 10;
+        } else if (g == 5u) {
+            if (c) {
+                bone(x + 3, y + 2, x + w5 / 2 + 2, y + h - 3, c);
+                bone(x + w5 + 1, y + 2, x + w5 / 2 + 2, y + h - 3, c);
+            }
+            x += w5 + 8;
+        } else {                                         /* X */
+            if (c) {
+                bone(x + 3, y + 2, x + w5 + 1, y + h - 3, c);
+                bone(x + w5 + 1, y + 2, x + 3, y + h - 3, c);
+            }
+            x += w5 + 8;
+        }
+    }
+    return x;
+}
+#define C_BONE RGB(242, 232, 212)
+/* (2.8.6) the page's place in bones: only its numeral (k of n: n not drawn, kept for the callers), its right edge
+ * at xr, its top at y. Returns its width; draw 0: only measures */
+static int32_t bone_page(int32_t xr, int32_t y, int32_t h, uint32_t k, uint32_t n, int draw)
+{
+    int32_t w = bone_numeral(0, 0, h, k, 0) - 2;
+    (void)n;
+    if (draw)
+        bone_numeral(xr - w, y, h, k, C_BONE);
+    return w;
+}
+#endif
 UI_SMALL static void draw_foot(void)
 {
     char s[48], pn[16], en[10], ti[20];
@@ -1165,6 +1657,18 @@ UI_SMALL static void draw_foot(void)
         cv_icon(x, 5, engine_icon(ename), tc);
         x += 14;
     }
+#ifdef PALEO_CLAYBORN
+    {   /* (2.8.6) the page's place: its numeral in bone, large, then how many in its family, small and dim */
+        int32_t pw = 0, tw = text_w(&FONT_S, ti);
+        if (pnn > 1u)
+            pw = bone_page(0, 0, 18, pk, pnn, 0) + 4;
+        fit(en, ename, &FONT_S, 226 - pw - tw - x);
+        cv_text(x, 4, &FONT_S, en, tc);
+        cv_text(236 - pw - tw, 4, &FONT_S, ti, C_AMB);
+        if (pnn > 1u)
+            bone_page(238, 3, 18, pk, pnn, 1);
+    }
+#else
     {
         int32_t pw = pnn > 1u ? (int32_t)pnn * 7 + 4 : 0, tw = text_w(&FONT_S, ti), k;
         fit(en, ename, &FONT_S, 226 - pw - tw - x);
@@ -1173,6 +1677,7 @@ UI_SMALL static void draw_foot(void)
         for (k = 0; k < (int32_t)pnn && pnn > 1u; k++)  /* the pips: this page lit */
             cv_slab(236 - pw + 4 + k * 7, 7, 5, 9, 2, k + 1 == (int32_t)pk ? C_AMB : rgb565_scale(tc, 1u, 2u));
     }
+#endif
     {
         char pf[16];
         str_cpy(pf, pn[0] ? pn : ename, sizeof pf);

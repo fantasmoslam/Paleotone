@@ -468,11 +468,18 @@
   <section class="g" id="pages">
     <h2><span class="n">14</span>Every page, knob by knob</h2>
     <p>Tap a button for its pages; tap again (or turn SELECT) for the next. The top of a page shows the tempo and the track; the
-      bottom shows the engine, the sound and the page (ENV 1/2…). Values are drawn large, with a bar under each.</p>
+      bottom shows the engine, the sound and the page (ENV 1/2…). Values are drawn large, with a bar under each. The pages that
+      shape the sound over time or across the frequencies (ENV, ENV DEST, LFO, LFO 2, LFO DEST and both FILTER pages) draw that
+      shape across the top, with their values in two rows under it; the knob you turn lights its part of the shape. While the
+      track sounds, a marker follows the envelope, the LFO and the filter's cutoff. MENU › SCREEN › SHAPES OFF shows these
+      pages as large values only.</p>
     <div class="shots">
-      <figure><img class="shot" src="img/page-env.png" alt="ENV page: ATK 18 ms, DEC 230 ms, SUS 88, REL 185 ms" loading="lazy" width="480" height="480"><figcaption>ENV</figcaption></figure>
-      <figure><img class="shot" src="img/page-lfo.png" alt="LFO page: RATE 1.18 Hz, WAVE SIN, PHS 0, FADE 1.0 ms" loading="lazy" width="480" height="480"><figcaption>LFO</figcaption></figure>
+      <figure><img class="shot" src="img/page-env.png" alt="ENV page: the envelope's shape over ATK 18 ms, DEC 230 ms, SUS 88, REL 185 ms" loading="lazy" width="480" height="480"><figcaption>ENV</figcaption></figure>
+      <figure><img class="shot" src="img/page-envdest.png" alt="ENV DEST page: the envelope as the filter gets it (FLT +75), PIT 0, SHP 0, ESYNC OFF" loading="lazy" width="480" height="480"><figcaption>ENV · DEST (the filter envelope)</figcaption></figure>
+      <figure><img class="shot" src="img/page-lfo.png" alt="LFO page: a sine over two cycles, RATE 1.18 Hz, WAVE SIN, PHS 0, FADE 1.0 ms" loading="lazy" width="480" height="480"><figcaption>LFO</figcaption></figure>
+      <figure><img class="shot" src="img/page-lfo2.png" alt="LFO 2 page: SYNC OFF, TRIG NOTE (restarts each note), POL BI" loading="lazy" width="480" height="480"><figcaption>LFO 2</figcaption></figure>
       <figure><img class="shot" src="img/page-fx.png" alt="FX page: DST 8, CHO 16, DLY 14, REV 36" loading="lazy" width="480" height="480"><figcaption>FX</figcaption></figure>
+      <figure><img class="shot" src="img/page-filter.png" alt="FX FILTER page: the track filter's response, open (FILT OFF)" loading="lazy" width="480" height="480"><figcaption>FX · FILTER</figcaption></figure>
       <figure><img class="shot" src="img/page-tape.png" alt="TAPE page: TAPE 0, CRSH 0, AMB 0, CRKL 31" loading="lazy" width="480" height="480"><figcaption>FX · TAPE</figcaption></figure>
       <figure><img class="shot" src="img/page-edit.png" alt="EDIT OSC page on ANALOG: WAVE SYNC, SYNC 14, MIX 31, NOIS 0" loading="lazy" width="480" height="480"><figcaption>EDIT</figcaption></figure>
       <figure><img class="shot" src="img/page-voice.png" alt="VOICE page: VCE POLY, GLD 1.0 ms, GLMOD RATE, PRIO LAST" loading="lazy" width="480" height="480"><figcaption>EDIT · VOICE</figcaption></figure>
@@ -531,12 +538,12 @@
   <section class="g" id="menu">
     <h2><span class="n">16</span>The HOME menu</h2>
     <div class="row">
-      <figure><img class="shot" src="img/menu.png" alt="MENU, SCREEN 1/5: K1 COLOR STRATA, K2 ZOOM OFF, K3 KNOB ACCEL ON" loading="lazy" width="480" height="480"></figure>
+      <figure><img class="shot" src="img/menu.png" alt="MENU, SCREEN 1/5: K1 COLOR STRATA, K2 ZOOM OFF, K3 SHAPES ON, K4 KNOB ACCEL ON" loading="lazy" width="480" height="480"></figure>
       <div>
         <p><b>Hold HOME</b> for the menu; hold it again (or OCT−) to leave. SELECT moves between its sections, KNOB 1–3 set what
           each line shows.</p>
         <div class="tbl"><table>
-          <tr><td>SCREEN</td><td>COLOR (STRATA, the interface's own, comes first; then TERMINAL, the green look before it, JUNGLE, VOLCANO, CRYPT and HI-CON), ZOOM, KNOB ACCEL</td></tr>
+          <tr><td>SCREEN</td><td>COLOR (STRATA, the interface's own, comes first; then TERMINAL, the green look before it, JUNGLE, VOLCANO, CRYPT and HI-CON), ZOOM, SHAPES (ON: the envelope, LFO and filter pages drawn as their shape; OFF: their values only), KNOB ACCEL</td></tr>
           <tr><td>LIGHTS</td><td>how bright the keys and buttons glow</td></tr>
           <tr><td>AUDIO</td><td>output and USB audio settings</td></tr>
           <tr><td>SEQ</td><td>the sequencer's settings</td></tr>
