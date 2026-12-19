@@ -3,8 +3,11 @@
 /* Host test of firmware/src/ota.c: a fake M-UPGRADE serves a real .fwsc over
  * the SysEx protocol (pack7, cmd 0x30 reads, 0xE0000000 -> "success") and a
  * simulated NOR plays the flash.
- *   cc -o ota_test tests/ota_test.c && ./ota_test FILE.fwsc
+ *   cc -o ota_test tests/ota_test.c && ./ota_test FILE.fwsc [DEVICE.fwsc]
+ * DEVICE.fwsc: the device's flash head from that package instead (M-VAVE's FM-1 V16 served to an FM-1 that came
+ * with V15: ./ota_test FM-1_V16.fwsc FM-1_V15.fwsc; not in the tree, M-VAVE's files)
  */
+#define _GNU_SOURCE                      /* memmem */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +37,7 @@ static int recovery_active;
 #define OTA_IDENTITY (recovery_active ? T_RECOVERY : FELUCCA_ID)
 
 static uint8_t nor[0x100000];
-static uint8_t *logical;
+static uint8_t *logical, *dev_head;
 static size_t logical_len;
 static uint8_t rx[1024];                 /* one pending host frame (7-bit bytes) */
 static uint32_t rx_len, rx_full;
@@ -207,7 +210,7 @@ static int area_erased(void)
 static void reset_dev(void)
 {
     memset(nor, 0xFF, sizeof nor);
-    memcpy(nor, logical + 0x400, 0x4000);                 /* device flash head = package flash.bin head */
+    memcpy(nor, dev_head ? dev_head : logical + 0x400, 0x4000);   /* device flash head = package flash.bin head */
 #if BOARD_SMK37
     memcpy(nor + 0x4060, logical + 0x400 + 0x4060, 0xC0);  /* and its region table: it runs this build */
 #endif
@@ -215,22 +218,33 @@ static void reset_dev(void)
     mute_after = 0xFFFFFFFFu; corrupt_at = NULL; bad_erase = 0; erases = 0;
 }
 
-int main(int argc, char **argv)
+static uint8_t *load_logical(const char *path, size_t *len)    /* a .fwsc without its marker bytes */
 {
-    FILE *f;
-    uint8_t *raw;
+    FILE *f = fopen(path, "rb");
+    uint8_t *raw, *l;
     size_t n, i;
-    int bad = 0, rc;
-    if (argc < 2) { printf("usage: ota_test FILE.fwsc\n"); return 2; }
-    f = fopen(argv[1], "rb");
-    if (!f) { perror(argv[1]); return 2; }
+    if (!f) { perror(path); exit(2); }
     raw = malloc(0x200000);
     n = fread(raw, 1, 0x200000, f);
     fclose(f);
-    logical = malloc(n);
-    for (i = 0; i < 20; i++) memcpy(logical + i * 47, raw + i * 48, 47);   /* drop the marker bytes */
-    memcpy(logical + 20 * 47, raw + 20 * 48, n - 20 * 48);
-    logical_len = n - 20;
+    l = malloc(n);
+    for (i = 0; i < 20; i++) memcpy(l + i * 47, raw + i * 48, 47);
+    memcpy(l + 20 * 47, raw + 20 * 48, n - 20 * 48);
+    free(raw);
+    *len = n - 20;
+    return l;
+}
+
+int main(int argc, char **argv)
+{
+    int bad = 0, rc;
+    if (argc < 2) { printf("usage: ota_test FILE.fwsc [DEVICE.fwsc]\n"); return 2; }
+    logical = load_logical(argv[1], &logical_len);
+    if (argc > 2) {
+        size_t dn;
+        dev_head = load_logical(argv[2], &dn) + 0x400;
+        printf("  the device's flash head: %s's\n", argv[2]);
+    }
 
     /* handshake outside a session */
     reset_dev();
@@ -254,7 +268,8 @@ int main(int argc, char **argv)
     rc = ota_session();
     printf("  %u requests\n", requests);
     bad += check("session commits", rc == 0 && committed);
-    bad += check("headers + loader + confirm, no head reads", requests >= 10 && requests <= 30);
+    if (memmem(logical, logical_len, "FELUCCA-LOADER-1", 16))   /* (M-VAVE's loader: the head is read too) */
+        bad += check("headers + loader + confirm, no head reads", requests >= 10 && requests <= 30);
     {
         uint8_t *h = nor + T_AREA, *p = committed_parm;
         uint32_t k, zero = 1;
@@ -292,6 +307,44 @@ int main(int argc, char **argv)
         mute_after = total - 1;                            /* answer everything but the confirmation */
         rc = ota_session();
         bad += check("no 'success' -> -13, no commit, area clean", rc == -13 && !committed && area_erased());
+    }
+
+    /* the official loader's head check (ota_same_key): a head that is not this flash's (M-VAVE's V16 on a V15 FM-1)
+     * passes when it keeps this chip's key; another key is refused. Our packages' heads have the same layout */
+    if (!dev_head) {
+        static uint8_t b[512];
+        uint32_t key, off, blob = 0;
+        reset_dev();
+        bad += check("same head: this chip's key (0x980F)", ota_head_key(0, 0, b, &key) == 0 && key == 0x980Fu &&
+                     ota_same_key(0x400u, b) == 0);
+        for (off = 32; off < 0x400u && !blob; off += 32u) {   /* where isd_config.ini's blob is */
+            memcpy(b, nor + off, 32);
+            ota_jl_enc(b, 32);
+            if (!memcmp(b + 16, "isd_config.ini", 15)) blob = ota_rd32(b + 4);
+        }
+        reset_dev();
+        nor[0x100] ^= 0x5A; nor[0x2000] ^= 0x5A;          /* another SPL: the same key */
+        requests = 0;
+        bad += check("another SPL, this chip's key: passes", blob && ota_same_key(0x400u, b) == 0 && requests <= 6);
+        reset_dev();
+        {   /* another key in this flash's isd_config.ini (its CRC redone) */
+            uint8_t *k = nor + blob;
+            uint32_t c;
+            for (c = 0; c < 16u; c++) k[16 + c] ^= 0xFF;
+            c = ota_crc16(k, 32, 0);
+            k[32] = (uint8_t)c; k[33] = (uint8_t)(c >> 8);
+        }
+        bad += check("another chip key -> -5", ota_head_key(0, 0, b, &key) == 0 && key != 0x980Fu &&
+                     ota_same_key(0x400u, b) == -5);
+        reset_dev();
+        nor[blob + 3] ^= 0x01;                             /* this flash's isd_config.ini damaged */
+        bad += check("no key in this flash -> -5", ota_same_key(0x400u, b) == -5);
+        reset_dev();
+        corrupt_at = logical + 0x400 + 0x4000 + 5;        /* the app area does not decrypt with the key */
+        bad += check("app area not of this key -> -5", ota_same_key(0x400u, b) == -5);
+        reset_dev();
+        mute_after = 1;                                    /* the host gone while it is checked */
+        bad += check("host gone -> -4", ota_same_key(0x400u, b) == -4);
     }
 
 #if BOARD_SMK37

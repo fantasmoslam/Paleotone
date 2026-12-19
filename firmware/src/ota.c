@@ -283,6 +283,64 @@ UI_SMALL static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, ui
     return 0;
 }
 
+/* The chip key in a flash head (the JLFS top entries, ENC 0xFFFF -> isd_config.ini's blob: ldr_chip_key in
+ * ldr_core.c, the loader's copy), from the package's flash.bin at fl_off (pkg) or from this flash. b: 34 B of room.
+ * 0 ok, -4 read, -5 no key there */
+UI_SMALL static int ota_head_key(uint32_t pkg, uint32_t fl_off, uint8_t *b, uint32_t *key)
+{
+    uint32_t off, i, a, sum, k;
+    for (off = 32; off < 0x400u; off += 32u) {
+        if (pkg ? ota_read(fl_off + off, b, 32) : ota_fread(off, b, 32))
+            return -4;
+        ota_jl_enc(b, 32);
+        if (ota_crc16(b + 2, 30, 0) != ota_rd16(b))
+            return -5;
+        if (ota_memeq(b + 16, (const uint8_t *)"isd_config.ini", 15)) {
+            a = ota_rd32(b + 4);
+            if (a < 0x400u || a > 0x4000u - 34u)
+                return -5;                                  /* (inside the head, as every head has it) */
+            if (pkg ? ota_read(fl_off + a, b, 34) : ota_fread(a, b, 34))
+                return -4;
+            if (ota_crc16(b, 32, 0) != ota_rd16(b + 32))
+                return -5;
+            for (i = 0, sum = 0; i < 16u; i++)
+                sum += b[i];
+            sum &= 0xFFu;
+            sum = sum >= 0xE0u ? 0xAAu : sum <= 0x10u ? 0x55u : sum;
+            for (i = 0, k = 0; i < 16u; i++)
+                if ((uint32_t)(b[16 + i] ^ b[15 - i]) < sum)
+                    k |= 1u << i;
+            *key = k;
+            return 0;
+        }
+        if (ota_rd16(b + 14))
+            return -5;                                      /* the last entry: no isd_config.ini */
+    }
+    return -5;
+}
+
+/* An official package whose head is not this flash's: M-VAVE's FM-1 V16 (FM-1_016) brought a new head (SPL,
+ * isd_config) and a new flash layout, and M-UPGRADE takes a V15 FM-1 there. Its official loader writes the head
+ * with the package, so the head must keep THIS chip's key: the package head's isd_config.ini gives the key of
+ * this flash's, and the package's app area (flash.bin 0x4000) decrypts with it (the check our own loader makes,
+ * ldr_core.c). Another key: -5, as before, nothing erased. b: 512 B of room */
+UI_SMALL static int ota_same_key(uint32_t fl_off, uint8_t *b)
+{
+    uint32_t mine, theirs, i, k;
+    int rc;
+    if ((rc = ota_head_key(0, 0, b, &mine)) != 0 || (rc = ota_head_key(1, fl_off, b, &theirs)) != 0)
+        return rc;
+    if (mine != theirs)
+        return -5;
+    if (ota_read(fl_off + 0x4000u, b, 32))
+        return -4;
+    for (i = 0, k = mine; i < 32u; i++) {                  /* SFC, the app area's first block (offset 0) */
+        b[i] ^= (uint8_t)k;
+        k = ((k << 1) ^ (k & 0x8000u ? 0x1021u : 0u)) & 0xFFFFu;
+    }
+    return ota_crc16(b + 2, 30, 0) == ota_rd16(b) ? 0 : -5;
+}
+
 #if BOARD_SMK37
 /* SMK-37 Pro: the board check (before anything is erased). The FM-1's official package has the same head
  * (0x0-0x3FFF) and the same official update loader as the SMK-37 Pro's, so the head check alone lets it
@@ -350,14 +408,16 @@ UI_SMALL static int ota_stage(void)                       /* steps 1..6; 0 = hos
     if ((rc = ota_board_check(hdr, fl_off, fl_len, official)) != 0)
         return rc;                                  /* another board's package: nothing staged, nothing erased */
 #endif
-    if (official) {                    /* the official loader writes the head: it must equal ours */
+    if (official) {                    /* the official loader writes the head: ours, or one with this chip's key */
         ota_show(2, 0);
         for (i = 0; i < 0x4000u; i += 512u) {
             if (ota_read(fl_off + i, b, 512) || ota_fread(i, mine, 512))
                 return -4;
             if (!ota_memeq(b, mine, 512))
-                return -5;
+                break;
         }
+        if (i < 0x4000u && (rc = ota_same_key(fl_off, b)) != 0)
+            return rc;
     }
     /* 4. stage the package's loader: erase, body, verify, head last */
     ota_show(3, 0);
