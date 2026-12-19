@@ -138,7 +138,7 @@
       <a class="ed" href="../guide/">Read the guide</a>
       <a class="ed" href="../editor/">Open the editor</a>
     </div>
-    <p class="small" style="margin-top:10px"><a href="../editor/sloop-editor.html" download="sloop-editor-2.8.6.html" data-t="edOffline"></a></p>
+    <p class="small" style="margin-top:10px"><a href="../editor/sloop-editor.html" download="sloop-editor-2.8.7.html" data-t="edOffline"></a></p>
   </section>
 
   <section class="card fb" id="feedback">
@@ -1128,7 +1128,7 @@ const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textCont
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = {"version": "2.8.6", "product": "FM-1_988", "pkg": "../../firmware/paleotone-fm1-2.8.6.fwsc", "sha256": "b9c3c216ebe3158b3629d97393b16f4a9dcd0fca102ba996c467e8d0e42b5ba8"};
+const meta = {"version": "2.8.7", "product": "FM-1_988", "pkg": "../../firmware/paleotone-fm1-2.8.7.fwsc", "sha256": "fad47494592930152a3a006276b8dce918f9644b9f655ec0d1e51aded72cd221"};
 
 let writing = false;
 const lockAll = (on) => {
@@ -1178,14 +1178,20 @@ const failed = (e) => {
   log(String(e && e.stack || e));
 };
 
+/* Chrome's MIDI in a disposable document (MidiSession, fm1ota.js; as SLOOP Pro's installer): held only while the page
+   talks to the FM-1, let go while it restarts into its update loader ("Felucca Update") and into PALEOTONE, and once
+   it is done. With the page's own MIDI access, held all along, Chrome kept the FM-1 open while it left the USB and
+   never showed the loader's new port: "the update loader did not appear within 33 s", the FM-1 left in its loader */
+const session = new MidiSession(document, navigator);
+window.addEventListener("pagehide", () => { session.release(); });
 $("go").addEventListener("click", async () => {
   if (writing) return;
   lockAll(true);
   let midi;
-  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
-  catch (e) { sayK("denied"); lockAll(false); return; }
+  try { midi = await session.open(); }
+  catch (e) { sayK("denied"); log(String(e && e.message || e)); await session.release(); lockAll(false); return; }
   try {
-    const up = new Updater(midi, log);
+    const up = new Updater(midi, log, { session });
     const ota = await up.find((id) => /^ota-/i.test(id.model), true);
     if (ota) {
       ota.link.close();
@@ -1194,6 +1200,7 @@ $("go").addEventListener("click", async () => {
       await up.install(image, meta.product, step, true);
     }
   } catch (e) { failed(e); }
+  await session.release();                         /* (done or not: the FM-1 is not held between two clicks) */
   lockAll(false);
 });
 
