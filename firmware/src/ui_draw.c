@@ -1596,16 +1596,14 @@ static int32_t bone_numeral(int32_t x, int32_t y, int32_t h, uint32_t n, uint16_
     return x;
 }
 #define C_BONE RGB(242, 232, 212)
-/* (2.8.6) "page k of n" in bones, its right edge at xr, its top at y: k h px tall in bone, a dot, n smaller and dim.
- * Returns its width; c 0: only measures */
+/* (2.8.6) the page's place in bones: only its numeral (k of n: n not drawn, kept for the callers), its right edge
+ * at xr, its top at y. Returns its width; draw 0: only measures */
 static int32_t bone_page(int32_t xr, int32_t y, int32_t h, uint32_t k, uint32_t n, int draw)
 {
-    int32_t hs = h * 7 / 9, w = bone_numeral(0, 0, h, k, 0) + 3 + bone_numeral(0, 0, hs, n, 0) - 2;
-    if (draw) {
-        int32_t bx = bone_numeral(xr - w, y, h, k, C_BONE);
-        cv_rect(bx - 1, y + h - 5, 2, 2, C_GRAY);
-        bone_numeral(bx + 2, y + h - hs, hs, n, C_GRAY);
-    }
+    int32_t w = bone_numeral(0, 0, h, k, 0) - 2;
+    (void)n;
+    if (draw)
+        bone_numeral(xr - w, y, h, k, C_BONE);
     return w;
 }
 #endif
