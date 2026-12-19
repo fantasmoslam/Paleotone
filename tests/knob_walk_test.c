@@ -34,6 +34,7 @@ static void snap(snap_t *s)
 /* the values a turn changed (a new sound, PRESETS: one), their names into what */
 static uint32_t changed(char *what, size_t n)
 {
+    uint32_t snd = 0;
     static const char *const XN[12] = {"MODE", "START", "QUANT", "track", "page", "home", "step page", "cursor",
                                        "drum page", "drum cursor", "rec arm", "zoom"};
     uint32_t c = 0, k, i;
@@ -45,6 +46,7 @@ static uint32_t changed(char *what, size_t n)
     for (k = 0; k < NTRK; k++) {
         if (s0.eng[k] != s1.eng[k] || s0.preset[k] != s1.preset[k]) {
             NOTE(" t%u sound", k);
+            snd = 1;
             continue;
         }
         for (i = 0; i < P_COUNT; i++)
@@ -57,9 +59,12 @@ static uint32_t changed(char *what, size_t n)
             }
     }
     for (i = 0; i < 12u; i++)
-        if (s0.x[i] != s1.x[i] && !(i >= 4u && i <= 9u && s0.x[3] != s1.x[3]) && !(i == 8u && s0.x[4] != s1.x[4]))
+        if (s0.x[i] != s1.x[i] && !(i >= 4u && i <= 9u && s0.x[3] != s1.x[3]) && !(i == 8u && s0.x[4] != s1.x[4]) &&
+            !(i == 4u && snd))
             NOTE(" %s", XN[i]);                   /* (ALGORITHM: the new track's page, ui.c page_fix, is the same move;
-                                                   * 2.8.5, SELECT between the drums' SOUND and PATTERN: their page too) */
+                                                   * 2.8.5, SELECT between the drums' SOUND and PATTERN: their page too;
+                                                   * PALEOTONE, the sound browser: a new sound's engine without the page
+                                                   * it was opened over moves to its neighbour, the same move) */
 #undef NOTE
     return c;
 }

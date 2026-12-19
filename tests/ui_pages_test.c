@@ -103,6 +103,9 @@ static void up_name(uint32_t k, char *b) { str_cpy(b, k ? "MY PAD" : "MY LEAD", 
 static void up_slot_label(char *b, uint32_t k) { fmt_int(b, (int32_t)k + 1); }
 static void up_ui(uint32_t op, uint32_t k) { (void)op; (void)k; }
 static void settings_save(void) {}
+#if !BOARD_SMK37
+#include "../firmware/src/ui_browse.c"
+#endif
 #include "../firmware/src/ui_song.c"
 #include "../firmware/src/ui_studio.c"
 #include "../firmware/src/icons.c"
@@ -1991,6 +1994,9 @@ int main(int argc, char **argv)
         preset_go(0); frames(2);                       /* the first favourite: the list stands there */
         cur = preset_pos(&total1);
         ok &= cur == 0u && trk[1].eng_req == e0 && trk[1].preset == p0;
+        encs[panel.enc[EN_PRESET]] = 1; frames(4);    /* PALEOTONE: PRESETS opens the sound browser, the sound stays */
+        cur = preset_pos(&total1);
+        ok &= cur == 0u && brw_shown();
         encs[panel.enc[EN_PRESET]] = 1; frames(4);    /* PRESETS: the next one in the list, the second favourite */
         cur = preset_pos(&total1);
         ok &= cur == 1u;
@@ -2017,6 +2023,62 @@ int main(int argc, char **argv)
         for (k = 0; k < FAV_N; k++) fav[k] = FAV_NONE;
         fav_at = -1; fav_dirty = 0;
         go_home(); frames(2);
+    }
+    {   /* PALEOTONE: the sound browser (ui_browse.c). A PRESETS turn opens it on any page (the turn changes nothing);
+         * PRESETS / KNOB 1 the next sound, SELECT the next type's first, ALGORITHM the track; HOME tapped closes it (no
+         * menu, no HOME page), another button closes it and acts, PLAY keeps it; it closes by itself; the drum track:
+         * its kits; NOTES: PRESETS still zooms */
+        uint32_t total, c0, c1, k, nr, ri;
+        brw_run_t r[BRW_NRUN];
+        int ok = 1;
+        brw_close(); ui.menu = 0; song.sel = 1; go_home(); frames(2);   /* (the favourites' turns above opened it) */
+        set_engine_of(&trk[1], TRK_DEF[1][0]); apply_preset_to(&trk[1], TRK_DEF[1][1]); frames(2);
+        c0 = preset_pos(&total);
+        encs[panel.enc[EN_PRESET]] = 1; frames(2);
+        ok &= brw_shown() && preset_pos(&total) == c0;                         /* opened, the sound kept */
+        ui.force = 1; frame(); ppm("browser");
+        encs[panel.enc[EN_PRESET]] = 1; frames(2);
+        c1 = preset_pos(&total);
+        ok &= c1 == (c0 + 1u) % total;                                          /* the next one, loaded */
+        encs[panel.enc[EN_K1]] = -1; frames(2);
+        ok &= preset_pos(&total) == c0;                                         /* KNOB 1: as PRESETS */
+        nr = brw_runs(r, &total);
+        ri = brw_run_of(r, nr, c0);
+        encs[panel.enc[EN_SELECT]] = 1; frames(2);
+        ok &= preset_pos(&total) == r[(ri + 1u) % nr].first && brw_shown() && !ui.menu;   /* SELECT: the next type */
+        encs[panel.enc[EN_SELECT]] = -2; frames(2);
+        ok &= preset_pos(&total) == r[(ri + nr - 1u) % nr].first;              /* two back: the one before */
+        for (k = 0; k < nr; k++)
+            ok &= r[k].len > 0 && (k == 0u || r[k].first == r[k - 1u].first + r[k - 1u].len);
+        ok &= r[nr - 1u].first + r[nr - 1u].len == total;                      /* the runs: the whole list, in order */
+        encs[panel.enc[EN_ALGO]] = 1; frames(2);
+        ok &= song.sel == 2u && brw_shown();                                    /* ALGORITHM: the next track */
+        k = (uint32_t)cur_fam() * 256u + ui.page + (ui.home ? 65536u : 0u);
+        tap(B_HOME); frames(4);
+        ok &= !brw_shown() && !ui.menu && k == (uint32_t)cur_fam() * 256u + ui.page + (ui.home ? 65536u : 0u);   /* HOME:
+                                                                                 * closed, nothing else */
+        open_family(FAM_ENV); ui.force = 1; frames(3);
+        encs[panel.enc[EN_PRESET]] = -1; frames(2);
+        ok &= brw_shown() && cur_fam() == FAM_ENV;                              /* from a page too */
+        tap(B_PLAY); frames(2);
+        ok &= brw_shown() && (transport_req || song.playing);                   /* PLAY plays, it stays */
+        transport_req = 0; song.playing = 0;
+        tap(B_LFO); frames(2);
+        ok &= !brw_shown() && cur_fam() == FAM_LFO;                             /* LFO: closed and open */
+        encs[panel.enc[EN_PRESET]] = 1; frames(2);
+        ok &= brw_shown();
+        frames(BRW_MS / 16u + 4u);
+        ok &= !brw_shown();                                                     /* by itself */
+        song.sel = TRK_DRUM; go_home(); frames(2);
+        TDRUM->p[P_E0] = 0;
+        k = drum_kit();
+        encs[panel.enc[EN_PRESET]] = 1; frames(2);
+        encs[panel.enc[EN_PRESET]] = 1; frames(2);
+        ok &= brw_shown() && drum_kit() == k + 1u;                              /* the drum track: its kits */
+        TDRUM->p[P_E0] = (int16_t)k;
+        tap(B_HOME); frames(4);
+        check(ok, "PALEOTONE sound browser: PRESETS opens it anywhere (nothing changes), PRESETS / K1 sound, SELECT type, ALGO track, HOME / a button / time close it, PLAY plays, drum kits");
+        song.sel = 1; go_home(); frames(2);
     }
     {   /* 2.7: the favourites in the settings' side record (after the theme): kept; a 2.7 beta's record (the theme
          * alone, the rest erased) or a damaged one: none */
