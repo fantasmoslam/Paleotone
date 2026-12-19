@@ -260,7 +260,16 @@ UI_SMALL static void draw_menu(void)
         fmt_int(t + str_len(t), (int32_t)sec + 1);
         str_cpy(t + str_len(t), "/", 2);
         fmt_int(t + str_len(t), MS_COUNT);
+#ifdef PALEO_CLAYBORN
+        {   /* (2.8.6) the section's name, its number in bones */
+            int32_t bw = bone_page(238, 1, 18, sec + 1u, MS_COUNT, 0);
+            t[str_len(MS_NAME[sec])] = 0;
+            cv_text(232 - bw - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
+            bone_page(238, 1, 18, sec + 1u, MS_COUNT, 1);
+        }
+#else
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
+#endif
     }
     cv_blit(0, Y_HEAD);
     lcd_fill(0, H_HEAD, 240, 1, C_BLACK);

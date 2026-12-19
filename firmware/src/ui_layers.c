@@ -679,11 +679,13 @@ UI_SMALL static void punch_tiles_draw(const tile_t *tl, uint32_t *cache)
     }
 }
 
-static char hdr_r[12] = "";                              /* (2.7.2) a value shown top right of a layer's header (FX: the fade) */
+static char hdr_r[12] = "";
+static uint8_t hdr_pk, hdr_pn;                          /* (2.8.6) a layer's page k of n, drawn in bones top right */                              /* (2.7.2) a value shown top right of a layer's header (FX: the fade) */
 UI_SMALL static void layer_title(const char *name, const char *sub, uint16_t col, uint32_t *cache)
 {
     uint32_t locked = ly_lock != LY_PLAY;
     uint32_t sig = studio_hash(studio_hash(col, name), sub) + (ui.msg_t ? studio_hash(3u, ui.msg) : 0u) + locked * 7919u +
+                   hdr_pk * 131u + hdr_pn * 1009u +
                    (locked ? 0u : studio_hash(104729u, hdr_r));
     if (!ui.force && sig == *cache)
         return;
@@ -695,9 +697,13 @@ UI_SMALL static void layer_title(const char *name, const char *sub, uint16_t col
         const char *sb = ui.msg_t ? ui.msg : sub;
         st_tab(2, 4, nw, 30, name, &FONT_L, col, C_BLACK);
 #ifdef PALEO_CLAYBORN
-        if (text_w(&FONT_M, sb) <= room)
+        if (text_w(&FONT_M, sb) <= room) {
             st_text_m(x, 19, &FONT_M, sb, ui.msg_t ? C_WHITE : TE_G4);
-        else
+            if (hdr_pn > 1u && !ui.msg_t && !locked) {  /* (2.8.6) the page in bones, after its word */
+                int32_t xe = x + text_w(&FONT_M, sb) + 8;
+                bone_page(xe + bone_page(0, 0, 22, hdr_pk, hdr_pn, 0), 8, 22, hdr_pk, hdr_pn, 1);
+            }
+        } else
 #endif
         st_text_m(x, 19, &FONT_S, sb, ui.msg_t ? C_WHITE : TE_G4);
     }
@@ -736,6 +742,7 @@ UI_SMALL static void layer_screen_draw(void)
     }
     for (i = 0; i < 4u; i++)
         v[i][0] = 0;
+    hdr_pk = hdr_pn = 0;
     hdr_r[0] = 0;                                        /* (2.7.2) no header readout unless a layer sets one (FX: the fade) */
     memset(tl, 0, sizeof tl);
     for (i = 0; i < 16u; i++) {
@@ -877,8 +884,14 @@ UI_SMALL static void layer_screen_draw(void)
             p[2] = (char)('0' + (len + 15u) / 16u);
             str_cpy(sub, "page ", sizeof sub);
             str_cpy(sub + 5, p, 4);
+#ifdef PALEO_CLAYBORN
+            hdr_pk = (uint8_t)(page + 1u);              /* (2.8.6) the page in bones, top right */
+            hdr_pn = (uint8_t)((len + 15u) / 16u);
+            str_cpy(sub, is_drum(t) ? "oct: page" : "page", sizeof sub);
+#else
             if (is_drum(t))
-                str_cpy(sub + 8, "  oct: page", sizeof sub - 8u);   /* (2.7.1: the black keys are the sounds) */
+                str_cpy(sub + 8, "  oct: page", sizeof sub - 8u);
+#endif   /* (2.7.1: the black keys are the sounds) */
         } else if (is_drum(t)) {
             str_cpy(sub, "black keys: sound", sizeof sub);
         }

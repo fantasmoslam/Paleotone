@@ -1595,6 +1595,19 @@ static int32_t bone_numeral(int32_t x, int32_t y, int32_t h, uint32_t n, uint16_
     }
     return x;
 }
+#define C_BONE RGB(242, 232, 212)
+/* (2.8.6) "page k of n" in bones, its right edge at xr, its top at y: k h px tall in bone, a dot, n smaller and dim.
+ * Returns its width; c 0: only measures */
+static int32_t bone_page(int32_t xr, int32_t y, int32_t h, uint32_t k, uint32_t n, int draw)
+{
+    int32_t hs = h * 7 / 9, w = bone_numeral(0, 0, h, k, 0) + 3 + bone_numeral(0, 0, hs, n, 0) - 2;
+    if (draw) {
+        int32_t bx = bone_numeral(xr - w, y, h, k, C_BONE);
+        cv_rect(bx - 1, y + h - 5, 2, 2, C_GRAY);
+        bone_numeral(bx + 2, y + h - hs, hs, n, C_GRAY);
+    }
+    return w;
+}
 #endif
 UI_SMALL static void draw_foot(void)
 {
@@ -1650,15 +1663,12 @@ UI_SMALL static void draw_foot(void)
     {   /* (2.8.6) the page's place: its numeral in bone, large, then how many in its family, small and dim */
         int32_t pw = 0, tw = text_w(&FONT_S, ti);
         if (pnn > 1u)
-            pw = bone_numeral(0, 0, 18, pk, 0) + 3 + bone_numeral(0, 0, 14, pnn, 0) + 2;
+            pw = bone_page(0, 0, 18, pk, pnn, 0) + 4;
         fit(en, ename, &FONT_S, 226 - pw - tw - x);
         cv_text(x, 4, &FONT_S, en, tc);
         cv_text(236 - pw - tw, 4, &FONT_S, ti, C_AMB);
-        if (pnn > 1u) {
-            int32_t bx = bone_numeral(238 - pw + 4, 3, 18, pk, RGB(242, 232, 212));
-            cv_rect(bx - 1, 13, 2, 2, C_GRAY);
-            bone_numeral(bx + 2, 7, 14, pnn, C_GRAY);
-        }
+        if (pnn > 1u)
+            bone_page(238, 3, 18, pk, pnn, 1);
     }
 #else
     {
