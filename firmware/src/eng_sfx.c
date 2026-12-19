@@ -255,25 +255,25 @@ static void sfx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
 /* {SOUND, SIZE, LEN, TONE, MOVE, DENS, THMP, WILD}; the ADSR is not used (the engine's own envelope) */
 #define SFXP(snd, rev) {snd, 64, 64, 64, 64, 64, 64, 30}, {0, 64, 127, 64}, 0, 0, FX(0, 0, 0, rev)
 static const preset_t SFX_PRESETS[] = {
-    {"DINO WORLD", SFXP(0, 60)},
-    {"THUNDER", SFXP(1, 70)},
-    {"RUMBLE", SFXP(2, 60)},
-    {"WIND HOWL", SFXP(3, 50)},
-    {"RAIN", SFXP(4, 40)},
-    {"VOLCANO", SFXP(5, 50)},
-    {"LAVA", SFXP(6, 30)},
-    {"QUAKE", SFXP(7, 40)},
-    {"FOOTSTEP", SFXP(8, 50)},
-    {"WINGS", SFXP(9, 40)},
-    {"INSECTS", SFXP(10, 30)},
-    {"FAR ROAR", SFXP(11, 80)},
-    {"RIVER", SFXP(12, 40)},
-    {"FIRE", SFXP(13, 30)},
-    {"ROCKFALL", SFXP(14, 60)},
-    {"TAR PIT", SFXP(15, 40)},
-    {"SQUAWK", SFXP(16, 60)},
+    {"PREHISTORIA", SFXP(0, 60)},
+    {"THUNDERCLAP", SFXP(1, 70)},
+    {"TREMOR", SFXP(2, 60)},
+    {"BLUE NORTHER", SFXP(3, 50)},
+    {"CLOUDBURST", SFXP(4, 40)},
+    {"ERUPTION", SFXP(5, 50)},
+    {"LAVA FLOW", SFXP(6, 30)},
+    {"AFTERSHOCK", SFXP(7, 40)},
+    {"FOOTFALL", SFXP(8, 50)},
+    {"WINGBEAT", SFXP(9, 40)},
+    {"CRITTERS", SFXP(10, 30)},
+    {"MILES AWAY", SFXP(11, 80)},
+    {"RIO GRANDE", SFXP(12, 40)},
+    {"CAMPFIRE", SFXP(13, 30)},
+    {"LANDSLIDE", SFXP(14, 60)},
+    {"QUICKSAND", SFXP(15, 40)},
+    {"BUZZARD", SFXP(16, 60)},
     /* the encounter kit with a beat (Paleotone's PATTERNS[11] BEAT) and the HALL, as the SAMPLE preset it replaces */
-    {"ENCOUNTER", {SFX_ENC, 64, 64, 64, 64, 64, 64, 20}, {0, 64, 127, 64}, 0, 0, FX(0, 20, 15, 95), PAT(12)},
+    {"FACE TO FACE", {SFX_ENC, 64, 64, 64, 64, 64, 64, 20}, {0, 64, 127, 64}, 0, 0, FX(0, 20, 15, 95), PAT(12)},
 };
 
 enum { SFX_PRESET_ENC = 17 };                     /* ENCOUNTER (project.c: a stored SAMPLE STEPS track loads as it) */

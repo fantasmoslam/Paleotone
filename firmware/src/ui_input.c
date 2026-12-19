@@ -1812,6 +1812,11 @@ UI_SMALL static void ui_input(void)
             panel_enc(EN_K1 + k);
         enc_hold |= 15u << EN_K1;
     }
+#if !BOARD_SMK37
+    if (brw_shown() && brw_input(&pressed, home == BT_TAP))   /* PALEOTONE: the sound browser takes its knobs; HOME
+                                                     * tapped closes it (and is eaten) */
+        home = BT_NONE;
+#endif
 #if FELUCCA_ARRANGER
     if (on_song_page()) {
         song_screen_input(pressed, home);
@@ -1890,7 +1895,15 @@ UI_SMALL static void ui_input(void)
         ui.zoom = (uint8_t)(clamp((int32_t)(int8_t)ui.zoom + (s > 0 ? 1 : -1), -1, 2));
         ui.force = 1;
     }
-    if ((s = panel_enc(EN_PRESET)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
+    s = panel_enc(EN_PRESET);
+#if !BOARD_SMK37
+    if (s != 0 && !rec_wait && !ft_on) {               /* PALEOTONE: a PRESETS turn opens the sound browser (ui_browse.c),
+                                                     * on every page; the turn that opens it changes nothing */
+        brw_open();
+        s = 0;
+    }
+#endif
+    if (s != 0 && (ui.home || cur_page()->graph == GR_BROWSE || cur_fam() == FAM_TRK)) {
         /* PRESETS browses the selected part's presets (all engines, then user presets) on HOME, the PRESETS
          * page and TRACKS only (the drum track: its kits); elsewhere a stray turn would throw away the sound
          * being edited. Every detent counts */

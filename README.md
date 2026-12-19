@@ -30,9 +30,9 @@ TERMINAL look is still in MENU > COLOR.)
 | | |
 |---|---|
 | **Six tracks** | three synths, SFX (the prehistoric world's sounds), CALLS (SAURUS) and drums, each with its own colour |
-| **SAURUS** | the creature voice: one note is one call (CALL, SIZE, SWOOP, LEN, GROWL, BRTH, MOUTH, WILD); twenty creatures, and CALL KIT with every one of them on the keys |
+| **SAURUS** | the creature voice: one note is one call (CALL, SIZE, SWOOP, LEN, GROWL, BRTH, MOUTH, WILD); twenty creatures, and MENAGERIE with every one of them on the keys |
 | **ROAR** | drones, war drums and rituals, with its RING page back (EDIT > RING, on or off) |
-| **PRESETS by kind** | 200+ sounds in ten kinds: BASS, KEYS, ORGN, PAD, LEAD, PLCK, DRUM, FX, and SAUR and ROAR for the creatures and the drones. Turning PRESETS names the sound and its kind at the top of the screen and in a big bar over the knobs (SAUR TYRANT ROAR) |
+| **PRESETS by kind** | 200+ sounds in ten kinds: BASS, KEYS, ORGN, PAD, LEAD, PLCK, DRUM, FX, and SAUR and ROAR for the creatures and the drones. Turning PRESETS opens a sound browser: the kinds down the left, their sounds on the right, for any track. Every sound has a dinosaur or western name (SAUR TYRANT KING), and SETS loads one of twelve ready-made six-track songs |
 | **Big text** | Clayborn everywhere, values large on every value page, messages as big as they fit |
 | **Demo song** | VALLEY OF GIANTS on all six tracks: the first power-on plays it, TOOLS > DEMO brings it back |
 | **Everything SLOOP does** | the sequencer, song mode, punch-in effects, the piano roll, parameter locks, the editor |

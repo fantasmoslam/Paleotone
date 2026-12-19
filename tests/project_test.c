@@ -538,7 +538,7 @@ int main(void)
     pt_set(&q.t[1], P_E0, 5);
     proj_apply(&q, 1);
     ok = trk[2].eng_req == ENGI_SFX && trk[2].preset == SFX_PRESET_ENC && trk[2].p[P_E0] == SFX_ENC &&
-         str_eq(SFX_PRESETS[SFX_PRESET_ENC].name, "ENCOUNTER") && trk[2].p[P_REV] == 41 &&
+         str_eq(SFX_PRESETS[SFX_PRESET_ENC].name, "FACE TO FACE") && trk[2].p[P_REV] == 41 &&
          !memcmp(trk[2].step, q.t[2].step, sizeof trk[2].step) && trk[2].lock[0].step == LOCK_FREE &&
          trk[2].lock[1].step == 3 && trk[1].eng_req == ENGI_SAMPLE && trk[1].p[P_E0] == 5;
     bad += check("apply: a SAMPLE STEPS track (the retired encounter kit) loads as SFX ENCOUNTER, steps and sends kept", ok);

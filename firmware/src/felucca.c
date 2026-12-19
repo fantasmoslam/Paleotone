@@ -112,6 +112,9 @@
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */
 #include "panel.c"
 #include "ui.c"
+#if !BOARD_SMK37
+#include "ui_browse.c"        /* PALEOTONE (FM-1): the sound browser a PRESETS turn opens */
+#endif
 #include "ui_song.c"
 #include "ui_studio.c"
 #include "icons.c"           /* parameter icons (FELUCCA_ICONS), used by ui_draw.c */

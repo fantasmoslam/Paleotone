@@ -83,6 +83,9 @@ CC0_SETS = [("PIANO", "oneshot"), ("FLUTE", "sus"), ("SAX", "sus"),
 USR_V0 = 5                                   # eng_sample.c SMP_USR_V0: the SET value of USR1 (1.0's, fixed)
 NUSR = 3                                     # the user slots USR1..3
 PRESET_NAME = {"JUNGLE": "JUNGLE NIGHT", "STEPS": "ENCOUNTER", "STONE": "LITHOPHONE", "STORM": "TROPIC STORM"}   # DINOBOX
+# the names the PRESETS list shows (the dinosaur and western names; a preset's set name stays SMP_SET_NAMES')
+SHOWN_NAME = {"PIANO": "HONKY TONK", "FLUTE": "SHEPHERD", "SAX": "SALOON", "JUNGLE NIGHT": "NOCTURNE",
+              "ENCOUNTER": "FACE TO FACE", "LITHOPHONE": "SKIPSTONE", "TROPIC STORM": "HURRICANE"}
 # DINOBOX: sets written ready to use by tools/gen_dino_samples.py: kept at the file's own rate, whole, at the
 # file's own level (a kit's far footstep stays quieter than its near one), the C3 = 60 names; "loop" files loop
 # end to start seamlessly (rendered on a circle)
@@ -457,7 +460,7 @@ class Builder:
             loop = 0 if k == "kit" else 1
             pat = ", PAT(12)" if k == "kit" else ""     # a kit: Paleotone's PATTERNS[11] BEAT
             fx = ", " + GB_FX if name in PRESET_NAME else ""
-            L.append(f'    {{"{PRESET_NAME.get(name, name)}", {{{i}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{fx}{pat}}},')
+            L.append(f'    {{"{SHOWN_NAME.get(PRESET_NAME.get(name, name), PRESET_NAME.get(name, name))}", {{{i}, 0, 0, {loop}, 127, 0, 0, 0}}, {{{a}, {d}, {s_}, {r}}}, 0, 0{fx}{pat}}},')
         L.append("};")
         names = ", ".join(f'"{n}"' for n, _, _ in named)
         L.append("#define SMP_SET_NAMES_INIT " + names)

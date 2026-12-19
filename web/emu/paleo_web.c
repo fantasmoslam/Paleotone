@@ -123,6 +123,9 @@ static void up_name(uint32_t k, char *b) { (void)k; b[0] = 0; }
 static void up_slot_label(char *b, uint32_t k) { fmt_int(b, (int32_t)k + 1); }
 static void up_ui(uint32_t op, uint32_t k) { (void)op; (void)k; ui_message("NOT KEPT IN BROWSER"); }
 static void settings_save(void) {}
+#if !BOARD_SMK37
+#include "../../firmware/src/ui_browse.c"
+#endif
 #include "../../firmware/src/ui_song.c"
 #include "../../firmware/src/ui_studio.c"
 #include "../../firmware/src/icons.c"

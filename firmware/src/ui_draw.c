@@ -1892,6 +1892,18 @@ UI_SMALL static void ui_draw(void)
         ui.force = 1;
     }
 #endif
+#if !BOARD_SMK37
+    if (brw_shown()) {                                  /* PALEOTONE: the sound browser (ui_browse.c) */
+        brw_draw();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+    if (brw_left()) {                                   /* back from it */
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui.force = 1;
+    }
+#endif
     if (!ui.menu && (ui.layer != LY_PLAY || ui.hold_kind)) {   /* a layer held / a hold to confirm */
         if (ui.hold_kind)
             hold_screen_draw();

@@ -512,10 +512,13 @@ UI_SMALL static void drum_screen_draw(void)
         st_tab(2, 5, 36, 33, b, &FONT_L, TE_DRUM, C_BLACK);
         {
             char kn[16];
+            const felucca_font_t *kf = &FONT_L;
             str_cpy(kn, DRUM_KIT_NAMES[kit], sizeof kn);
-            while (kn[0] && text_w(&FONT_L, kn) > 128)
+            if (text_w(kf, kn) > 128)                  /* a long kit name (RATTLEBONES): the smaller font, whole */
+                kf = &FONT_M;
+            while (kn[0] && text_w(kf, kn) > 128)
                 kn[str_len(kn) - 1u] = 0;
-            st_text_m(46, 21, &FONT_L, kn, C_AMB);
+            st_text_m(46, 21, kf, kn, C_AMB);
         }
         {
             static const char *const PG[3] = {"grid", "kit", "sound"};
@@ -827,7 +830,14 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
             return;
         }
     }
-    if ((s = panel_enc(EN_PRESET))) TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + s, 0, DRUM_KITS - 1);
+#if !BOARD_SMK37
+    if ((s = panel_enc(EN_PRESET)) && !rec_wait && !ft_on)   /* PALEOTONE: PRESETS opens the sound browser (ui_browse.c) */
+        brw_open();
+    else
+#else
+    if ((s = panel_enc(EN_PRESET)))
+#endif
+        TDRUM->p[P_E0] = (int16_t)clamp(TDRUM->p[P_E0] + s, 0, DRUM_KITS - 1);
     for (k = 0; k < 4u; k++) if ((s = panel_enc(EN_K1 + k))) {
         ui.hot_col = (uint8_t)k;
         ui.hot_t = 40;

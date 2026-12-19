@@ -5,7 +5,11 @@ its order (a project stores the preset number). Run again after Paleotone's pres
 
   python3 tools/paleotone_sounds.py PALEOTONE_DIR
 
-tests/paleotone_cmp.c renders every preset here and in Paleotone through the engine and compares them."""
+tests/paleotone_cmp.c renders every preset here and in Paleotone through the engine and compares them.
+
+NOTE: the factory presets were renamed afterwards (dinosaur and western names, in the engines' arrays, ui_bank.h,
+ui.c's SFX entries and drums.c's kits; tests/preset_old_names.h keeps the old names). Running this again copies the
+old names back: rename them again before committing."""
 import re
 import sys
 from pathlib import Path

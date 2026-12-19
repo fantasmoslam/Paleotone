@@ -17,7 +17,7 @@
 #define DRUM_PAIR (DRUM_USR + SMP_USER_SLOTS)   /* USR3+4: one kit in two slots (the editor splits it), ~15 s */
 #define DRUM_SYN (DRUM_PAIR + 1u)                /* SLOOP 2.5: SYN1..SYN4, your synthesised kits (drum_synth.c dsu) */
 #define DRUM_KITS (DRUM_SYN + DSU_N)
-static const char *const DRUM_KIT_NAMES[] = {"DRUM KIT", "TRIBAL KIT", "WAR DRUMS", "BONE RATTLE", "RITUAL", DS_KIT_NAME_LIST,
+static const char *const DRUM_KIT_NAMES[] = {"CHUCKWAGON", "JUNGLE BEAT", "SIEGE", "RATTLEBONES", "OBSIDIAN", DS_KIT_NAME_LIST,
                                              "USR1", "USR2", "USR3", "USR4", "USR3+4",
                                              "SYN1", "SYN2", "SYN3", "SYN4"};
 static const char *const DRUM_KIT_STYLES[] = {"PALEOTONE", "PALEOTONE", "PALEOTONE", "PALEOTONE", "PALEOTONE", DS_KIT_STYLE_LIST,
