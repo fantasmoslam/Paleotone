@@ -73,7 +73,7 @@ int main(int argc, char **argv)
         uint32_t e, k;
         for (e = 0; e < NENGINES && ENGINES[e]->name[0] != 'R'; e++) ;
         sel_track(0);
-        for (k = 0; k < ENGINES[e]->npresets && strcmp(ENGINES[e]->presets[k].name, "PRIMEVAL"); k++) ;
+        for (k = 0; k < ENGINES[e]->npresets && strcmp(ENGINES[e]->presets[k].name, "PRIMORDIAL"); k++) ;
         set_engine_of(&trk[0], e); apply_preset_to(&trk[0], k % ENGINES[e]->npresets); trk[0].engine = trk[0].eng_req;
         page("EDIT 1", FAM_EDIT); shot("page-edit-roar");
         page("RING", FAM_EDIT); shot("page-ring");

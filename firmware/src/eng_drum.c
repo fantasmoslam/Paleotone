@@ -248,12 +248,12 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
 /* {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK, DRV}; every kit suggests the BEAT pattern (GM notes) */
 static const preset_t DRUM_PRESETS[] = {
-    {"DRUM KIT", {0, 64, 70, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 20), PAT(12)},   /* (core.h: SAMPLE PERC's too) */
+    {"CHUCKWAGON", {0, 64, 70, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 20), PAT(12)},   /* (core.h: SAMPLE PERC's too) */
     /* GHOULBOX presets (tools/ghoulbox_presets.py) */
-    {"TRIBAL KIT", {9, 66, 72, 58, 80, 95, 0, 10}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 70), PAT(22)},
-    {"WAR DRUMS", {9, 36, 40, 90, 60, 120, 1, 35}, {0, 100, 127, 100}, 0, 0, FX(20, 0, 0, 100), PAT(22)},
-    {"BONE RATTLE", {9, 92, 100, 30, 100, 90, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 15, 60), PAT(12)},
-    {"RITUAL", {9, 50, 30, 110, 40, 100, 1, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 10, 110), PAT(22)},
+    {"JUNGLE BEAT", {9, 66, 72, 58, 80, 95, 0, 10}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 70), PAT(22)},
+    {"SIEGE", {9, 36, 40, 90, 60, 120, 1, 35}, {0, 100, 127, 100}, 0, 0, FX(20, 0, 0, 100), PAT(22)},
+    {"RATTLEBONES", {9, 92, 100, 30, 100, 90, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 15, 60), PAT(12)},
+    {"OBSIDIAN", {9, 50, 30, 110, 40, 100, 1, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 10, 110), PAT(22)},
     /* GHOULBOX end */
 };
 

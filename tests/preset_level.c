@@ -9,8 +9,14 @@
 
 enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
+#include "preset_old_names.h"
 static int role_of(const char *n)
 {
+    for (size_t i = 0; i < sizeof PRESET_OLD_NAME / sizeof PRESET_OLD_NAME[0]; i++)
+        if (!strcmp(n, PRESET_OLD_NAME[i][0])) {
+            n = PRESET_OLD_NAME[i][1];
+            break;
+        }
     if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
         return R_BASS;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
