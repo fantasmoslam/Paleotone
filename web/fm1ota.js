@@ -448,7 +448,9 @@ export class Updater {
   // the return to the official firmware), also when the page did not identify the keyboard first
   async install(image, product, onStep, anyModel = false, opts = {}) {
     const step = onStep || (() => {}), t = this.t;
-    const dev = await this.find((id) => !IS_OTA(id));
+    // opts.dev: the running firmware the page already found (find()), used as it is: closing its ports and opening
+    // them again at once took Firefox longer than open's deadline ("did not open within 3 s", Windows)
+    const dev = opts.dev && !opts.dev.link.closed && !IS_OTA(opts.dev.id) ? opts.dev : await this.find((id) => !IS_OTA(id));
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     if (OTHER_SMK(dev.id)) { dev.link.close(); throw fail("other", `the keyboard runs a firmware with its own updater (${dev.id.text}): nothing was sent`, dev.id.text); }
     if (opts.refuseOldStock && OLD_STOCK(dev.id)) {
@@ -537,7 +539,7 @@ export class Updater {
   // SLOOP Pro: opts.verify (with opts.package): after the write, the keyboard is waited for and its identity checked,
   // as install() does (resolves to the identity)
   async resume(image, onStep, opts = {}) {
-    const ota = await this.find(IS_OTA, true);
+    const ota = opts.dev && !opts.dev.link.closed && IS_OTA(opts.dev.id) ? opts.dev : await this.find(IS_OTA, true);   // (opts.dev: as install's)
     if (!ota) return false;
     if (!OUR_LOADER(ota.id) && !opts.product) {
       ota.link.close();
