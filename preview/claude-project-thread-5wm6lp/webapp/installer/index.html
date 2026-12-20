@@ -138,7 +138,7 @@
       <a class="ed" href="../guide/">Read the guide</a>
       <a class="ed" href="../editor/">Open the editor</a>
     </div>
-    <p class="small" style="margin-top:10px"><a href="../editor/sloop-editor.html" download="sloop-editor-2.8.6.html" data-t="edOffline"></a></p>
+    <p class="small" style="margin-top:10px"><a href="../editor/sloop-editor.html" download="sloop-editor-2.8.7.html" data-t="edOffline"></a></p>
   </section>
 
   <section class="card fb" id="feedback">
@@ -804,7 +804,9 @@ class Updater {
   // the return to the official firmware), also when the page did not identify the keyboard first
   async install(image, product, onStep, anyModel = false, opts = {}) {
     const step = onStep || (() => {}), t = this.t;
-    const dev = await this.find((id) => !IS_OTA(id));
+    // opts.dev: the running firmware the page already found (find()), used as it is: closing its ports and opening
+    // them again at once took Firefox longer than open's deadline ("did not open within 3 s", Windows)
+    const dev = opts.dev && !opts.dev.link.closed && !IS_OTA(opts.dev.id) ? opts.dev : await this.find((id) => !IS_OTA(id));
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     if (OTHER_SMK(dev.id)) { dev.link.close(); throw fail("other", `the keyboard runs a firmware with its own updater (${dev.id.text}): nothing was sent`, dev.id.text); }
     if (opts.refuseOldStock && OLD_STOCK(dev.id)) {
@@ -893,7 +895,7 @@ class Updater {
   // SLOOP Pro: opts.verify (with opts.package): after the write, the keyboard is waited for and its identity checked,
   // as install() does (resolves to the identity)
   async resume(image, onStep, opts = {}) {
-    const ota = await this.find(IS_OTA, true);
+    const ota = opts.dev && !opts.dev.link.closed && IS_OTA(opts.dev.id) ? opts.dev : await this.find(IS_OTA, true);   // (opts.dev: as install's)
     if (!ota) return false;
     if (!OUR_LOADER(ota.id) && !opts.product) {
       ota.link.close();
@@ -1128,7 +1130,7 @@ const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textCont
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = {"version": "2.8.6", "product": "FM-1_988", "pkg": "../../firmware/paleotone-fm1-2.8.6.fwsc", "sha256": "ae19b9112dc1b38553a17110e3d2660c6fda6d805e3556aa8de9769b5603ea34"};
+const meta = {"version": "2.8.7", "product": "FM-1_988", "pkg": "../../firmware/paleotone-fm1-2.8.7.fwsc", "sha256": "ae19b9112dc1b38553a17110e3d2660c6fda6d805e3556aa8de9769b5603ea34"};
 
 let writing = false;
 const lockAll = (on) => {
@@ -1192,12 +1194,13 @@ $("go").addEventListener("click", async () => {
   catch (e) { sayK("denied"); log(String(e && e.message || e)); await session.release(); lockAll(false); return; }
   try {
     const up = new Updater(midi, log, { session });
-    const ota = await up.find((id) => /^ota-/i.test(id.model), true);
-    if (ota) {
-      ota.link.close();
-      sayK((await up.resume(image, step, { package: meta.product, anyModel: true })) ? "done" : "stopped");
+    /* one look at the ports: the FM-1 running (installed on that same connection), or left in its update loader
+       (the write resumes). Firefox closes a port for real, and opening it again at once can miss open's deadline */
+    const dev = (await up.find(null)) || (await up.find((id) => /^ota-/i.test(id.model), true));
+    if (dev && /^ota-/i.test(dev.id.model)) {
+      sayK((await up.resume(image, step, { package: meta.product, anyModel: true, dev })) ? "done" : "stopped");
     } else {
-      await up.install(image, meta.product, step, true);
+      await up.install(image, meta.product, step, true, { dev });
     }
   } catch (e) { failed(e); }
   await session.release();                         /* (done or not: the FM-1 is not held between two clicks) */
