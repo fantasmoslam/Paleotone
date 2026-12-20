@@ -349,12 +349,13 @@ $("go").addEventListener("click", async () => {
   catch (e) { sayK("denied"); log(String(e && e.message || e)); await session.release(); lockAll(false); return; }
   try {
     const up = new Updater(midi, log, { session });
-    const ota = await up.find((id) => /^ota-/i.test(id.model), true);
-    if (ota) {
-      ota.link.close();
-      sayK((await up.resume(image, step, { package: meta.product, anyModel: true })) ? "done" : "stopped");
+    /* one look at the ports: the FM-1 running (installed on that same connection), or left in its update loader
+       (the write resumes). Firefox closes a port for real, and opening it again at once can miss open's deadline */
+    const dev = (await up.find(null)) || (await up.find((id) => /^ota-/i.test(id.model), true));
+    if (dev && /^ota-/i.test(dev.id.model)) {
+      sayK((await up.resume(image, step, { package: meta.product, anyModel: true, dev })) ? "done" : "stopped");
     } else {
-      await up.install(image, meta.product, step, true);
+      await up.install(image, meta.product, step, true, { dev });
     }
   } catch (e) { failed(e); }
   await session.release();                         /* (done or not: the FM-1 is not held between two clicks) */
