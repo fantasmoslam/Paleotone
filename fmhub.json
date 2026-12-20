@@ -2,7 +2,7 @@
   "what": "Prehistoric synth firmware on the SLOOP groovebox: six tracks, SAURUS calls from twenty creatures, ROAR drones and war drums, 200+ sounds with dinosaur and western names in a sound browser, twelve ready-made sets, a demo song. The STRATA interface: bone and ochre on black, big text everywhere.",
   "author": "fantasmoslam",
   "kinds": ["groove"],
-  "sounds": "CC0: Versilian Studios VSCO-2 CE and VCSL (the piano, flute and sax samples); every other sound is synthesized",
+  "sounds": "CC0: Versilian Studios VSCO-2 CE and VCSL, and Sonic Pi (the piano, flute, sax and hip-hop pack samples); licensed: Greg Sullivan's Wurlitzer EP200 samples in assets/hiphop-pack/EPIANO, CC BY 3.0 (not in the firmware); own: the demo song MP3, recorded from the firmware; everything else is synthesized",
   "play": "https://fantasmoslam.github.io/Paleotone/webapp/emu/",
   "editor": "https://fantasmoslam.github.io/Paleotone/webapp/editor/",
   "cheat": "https://fantasmoslam.github.io/Paleotone/webapp/guide/",
