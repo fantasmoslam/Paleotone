@@ -82,8 +82,8 @@ def main(pkg, version, out):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = make_site.product_of(raw)
-    if not re.fullmatch(r"FM-1_9\d\d", product):
-        raise SystemExit(f"{pkg}: identity {product!r} is not an FM-1 Felucca package (FM-1_9xx)")
+    if not re.fullmatch(r"FM-1_9\d{2,14}", product):
+        raise SystemExit(f"{pkg}: identity {product!r} is not an FM-1 Felucca package (FM-1_9 and more digits)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{pkg}: no Felucca update loader in it")
     emu = ROOT / "build" / "emu"

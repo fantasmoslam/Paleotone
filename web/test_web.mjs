@@ -1668,7 +1668,7 @@ sys.stdout.buffer.write(b"".join(raw[i * 48:i * 48 + 47] for i in range(36)) + r
   const logical = py(`import sys; raw = open(sys.argv[1], "rb").read()
 sys.stdout.buffer.write(b"".join(raw[i * 48:i * 48 + 47] for i in range(20)) + raw[960:])`, pkg);
   ok(eq(logicalImage(raw), logical), "fm1pkg.js logicalImage");
-  ok(/^FM-1_9\d\d$/.test(productOf(raw)), "fm1pkg.js productOf");
+  ok(/^FM-1_9\d{2,14}$/.test(productOf(raw)), "fm1pkg.js productOf");
 }
 
 /* ------------- sloop-pro #3: Chrome's MIDI let go while the keyboard restarts (fm1ota.js, MidiSession) --- */
